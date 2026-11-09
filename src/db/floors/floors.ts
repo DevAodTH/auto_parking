@@ -134,6 +134,24 @@ export function countSlotsByType(floor: Floor): Record<string, number> {
   return out;
 }
 
+/** First floor with this id across all buildings. */
+export function findFloor(buildings: readonly Building[], floorId: string): Floor | undefined {
+  for (const b of buildings) {
+    const floor = b.floors.find((f) => f.id === floorId);
+    if (floor) return floor;
+  }
+  return undefined;
+}
+
+/** The slot with this id on the given floor, if both exist. */
+export function slotOf(buildings: readonly Building[], floorId: string, slotId: string): Slot | undefined {
+  return findFloor(buildings, floorId)?.slots.find((s) => s.id === slotId);
+}
+
+export function hasSlot(buildings: readonly Building[], floorId: string, slotId: string): boolean {
+  return slotOf(buildings, floorId, slotId) !== undefined;
+}
+
 export function countSlotsByStatus(floor: Floor): Record<SlotStatus, number> {
   const out: Record<SlotStatus, number> = { free: 0, occupied: 0, disabled: 0, unknown: 0 };
   for (const s of floor.slots) out[s.status] += 1;
