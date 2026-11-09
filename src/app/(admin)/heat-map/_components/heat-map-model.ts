@@ -68,6 +68,16 @@ export function metricOptionsFor(period: HeatMapPeriod): typeof METRIC_OPTIONS {
   return period === "30d" ? METRIC_OPTIONS : METRIC_OPTIONS.filter((m) => m.value === "count");
 }
 
+/** Heat data is seed data for floor b1, keyed by slot id; no other floor shows it, and an empty floor has none. */
+export function heatDataFor(floor: Floor, period: HeatMapPeriod): HeatMapData | null {
+  return floor.id === "b1" && floor.slots.length > 0 ? getHeatMap(period) : null;
+}
+
+/** The type filter in effect: null when the layout no longer has a slot of that type on the shown floor. */
+export function effectiveType(type: string | null, onFloor: Record<string, number>): string | null {
+  return type !== null && onFloor[type] ? type : null;
+}
+
 /** The slot of the floor that Figma shows selected first: the first one that has a detail card. */
 export function defaultSlotId(floor: Floor, data: HeatMapData | null): string | null {
   if (!data) return null;

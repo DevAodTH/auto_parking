@@ -10,7 +10,6 @@ import { audit } from "@/db/audit/audit";
 import { exportHeatMapInfo } from "@/db/audit/audit-actions";
 import { countSlotsByType, findFloor } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
-import { getHeatMap } from "@/db/reports/reports";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 
@@ -21,8 +20,10 @@ import {
   buildingOf,
   defaultSlotId,
   effectiveMetric,
+  effectiveType,
   floorOf,
   formatMetric,
+  heatDataFor,
   metricOptionsFor,
   PERIOD_OPTIONS,
   scopeText,
@@ -58,18 +59,20 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
   const building = buildingOf(buildings, state.buildingId);
   const floors = [...building.floors].sort((a, b) => a.order - b.order);
   const floor = floorOf(building, state.floorName);
-  const data = floor.slots.length > 0 ? getHeatMap(state.period) : null;
+  const data = heatDataFor(floor, state.period);
   const metric = effectiveMetric(state.period, state.metric);
   const slotId = floor.slots.some((s) => s.id === state.slot) ? state.slot : defaultSlotId(floor, data);
 
   const onFloor = countSlotsByType(floor);
+  // The edited layout may no longer have a slot of the type in the URL; fall back to all types.
+  const type = effectiveType(state.type, onFloor);
   const typeOptions = [
     { id: ALL_TYPES, label: "ทุกประเภทช่อง" },
     ...slotTypes
       .filter((t) => onFloor[t.id])
       .map((t) => ({ id: t.id, label: t.name })),
   ];
-  const slotCount = floor.slots.filter((s) => state.type === null || s.type === state.type).length;
+  const slotCount = floor.slots.filter((s) => type === null || s.type === type).length;
   // The rankings are for floor b1, as before; heat data is keyed by slot id.
   const b1Slots = findFloor(buildings, "b1")?.slots ?? [];
   const range = data ? (data.legend[metric] ?? data.legend.count) : null;
@@ -87,7 +90,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
         setToast((t) => ({ ...t, open: false }));
         return;
       }
-      await downloadHeatMapXlsx(exportRows(floor, state.period, state.type, slotTypes), fileName);
+      await downloadHeatMapXlsx(exportRows(floor, state.period, type, slotTypes), fileName);
       audit({
         actor: info.actor,
         role: info.role,
@@ -170,7 +173,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
             aria-label="ประเภทช่อง"
             className="w-42"
             options={typeOptions}
-            selected={state.type ?? ALL_TYPES}
+            selected={type ?? ALL_TYPES}
             onSelect={(id) => change({ type: id === ALL_TYPES ? null : id })}
           />
         </div>
@@ -195,7 +198,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
                 period={state.period}
                 data={data}
                 metric={metric}
-                type={state.type}
+                type={type}
                 selectedId={slotId}
                 onSelect={(id) => change({ slot: id })}
               />
@@ -208,9 +211,9 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
 
       {data && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <SlotDetailCard floor={floor} slots={b1Slots} period={state.period} metric={metric} type={state.type} slotId={slotId} />
-          <MostUsedCard slots={b1Slots} period={state.period} metric={metric} type={state.type} />
-          <LeastUsedCard slots={b1Slots} period={state.period} metric={metric} type={state.type} />
+          <SlotDetailCard floor={floor} slots={b1Slots} period={state.period} metric={metric} type={type} slotId={slotId} />
+          <MostUsedCard slots={b1Slots} period={state.period} metric={metric} type={type} />
+          <LeastUsedCard slots={b1Slots} period={state.period} metric={metric} type={type} />
         </div>
       )}
 
