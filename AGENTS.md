@@ -58,9 +58,9 @@ src/
 │  ├─ (admin)/   layout.tsx + _components/ + 403 · account · activity-log · audit-logs · dashboard ·
 │  │             financial-overview · heat-map · parking-layout · settings · users
 │  ├─ (auth)/    layout.tsx + _components/ + login · forgot-password · set-password
-│  ├─ (customer)/pay/   layout.tsx · page.tsx (ค้นทะเบียน) · _components/ (pay-search · pay-checkout)
+│  ├─ (customer)/pay/   layout.tsx · page.tsx (ค้นทะเบียน) · _components/ (pay-search-view · pay-checkout-view · pay-session-checkout-view)
 │  │                    [sessionId]/ → รายละเอียด · method · QR · Mobile Banking · success / failed / expired
-│  └─ kiosk/     layout.tsx · entry · exit (ยังเป็นหน้าเปล่า)
+│  └─ kiosk/     layout.tsx · entry · exit · _components/kiosk-gate-view.tsx (ใช้ร่วมกันทั้งทางเข้าและทางออก)
 ├─ components/
 │  ├─ tailgrids/core/   component ที่ใช้หลายหน้า (ดึงจาก TailGrids แล้วแปลงเป็น token ของเรา)
 │  ├─ admin-nav.ts      รายการเมนูของ Admin
@@ -69,9 +69,8 @@ src/
 ├─ config/site.ts       ชื่อแบรนด์ (siteConfig.brandName)
 ├─ db/                  store.ts (ชั้นกลางของ localStorage) · 1 โดเมน = 1 โฟลเดอร์ (ฟังก์ชันกลาง + seed JSON)
 │                       settings/ · prefs/ · audit/ · user/ · auth/ · boot/ · floors/ · slot-types/ · sessions/ · customer/ · payments/ · banks/ · reports/
-│                       (ตอนนี้ store.ts ใช้โดย settings · prefs · audit เท่านั้น)
-└─ utils/               cn.ts · id.ts (newSessionId) · user-agent.ts · generate-password.ts · reload-to.ts
-                        (ยังไม่มีตัว format วันที่ / เงิน / ระยะเวลา / ทะเบียน ให้เพิ่มเมื่อหน้าที่ต้องใช้ถูกสร้าง)
+│                       (store.ts ใช้โดย audit · settings · prefs · sessions · payments · slot-types · floors · แต่ละโดเมนมีไฟล์ `*-store.ts` ของตัวเอง)
+└─ utils/               cn.ts · id.ts (newSessionId) · format.ts (formatBaht · formatInt · formatShare · formatMinutes · signed) · thai-date.ts (shortDate · datesEndingOn) · user-agent.ts · generate-password.ts · reload-to.ts
 ```
 
 **กฎ**
@@ -79,8 +78,8 @@ src/
 2. `page.tsx` ทำแค่ 3 อย่าง: **เช็กสิทธิ์ของหน้า → อ่าน `searchParams` → render component**
    - หน้าที่ต้องอ่านข้อมูลจาก localStorage: `page.tsx` (Server Component) เช็กสิทธิ์ + อ่าน `searchParams` แล้วส่งต่อให้ Client Component (`"use client"`) ใน `_components/` เป็นคนอ่านข้อมูล
 3. **ห้ามเช็กสิทธิ์ราย page ใน `layout.tsx`** (layout ไม่ทำงานซ้ำเมื่อเปลี่ยนหน้า) · ไม่มีสิทธิ์ → redirect `/403`
-   - เช็กด้วย `await requirePage("<page-key>")` จาก `@/db/auth/auth` ใน `page.tsx` (Server Component, ไม่มี `"use client"`) · ต้องการสิทธิ์แก้ไขใส่ `requirePage("<page-key>", "edit")` · ไม่มี session → `/login` · สิทธิ์ไม่พอ → `/403`
-   - `requirePage` รับ array ได้ด้วย (ผ่านถ้ามีสิทธิ์ถึงระดับที่ขอในหน้าใดหน้าหนึ่ง) เช่น `requirePage(SETTINGS_PAGES)` ของหน้า Settings ที่เข้าได้เมื่อมีสิทธิ์อย่างน้อย 1 แท็บ
+   - เช็กด้วย `await requirePage("<page-key>")` จาก `@/db/auth/auth` ใน `page.tsx` (Server Component, ไม่มี `"use client"`) · สิทธิ์มี 2 ระดับ (ไม่มีสิทธิ์ / แก้ไขได้) จึงไม่มีอาร์กิวเมนต์ระดับสิทธิ์ · ไม่มี session → `/login` · สิทธิ์ไม่พอ → `/403`
+   - `requirePage` รับ array ได้ด้วย (ผ่านถ้ามีสิทธิ์ในหน้าใดหน้าหนึ่ง) เช่น `requirePage(SETTINGS_PAGES)` ของหน้า Settings ที่เข้าได้เมื่อมีสิทธิ์อย่างน้อย 1 แท็บ
    - `/account` ไม่มี page-key: ผู้ใช้ที่ login แล้วเปิดได้ทุกคน (`AccountView` อ่าน session แล้ว redirect ไป `/login` เองถ้าไม่มี)
    - page-key: `dashboard` · `parking-layout` · `financial-overview` · `activity-log` · `heat-map` · `users` · `audit-logs` · `settings.branch` · `settings.slot-types` · `settings.fees`
    - ต้องการข้อมูลผู้ใช้ที่ login อยู่ (ชื่อ, Role) ใช้ค่าที่ `requirePage` คืนมา หรือ `getCurrentUser()`
@@ -88,7 +87,7 @@ src/
 5. หาข้อมูลไม่เจอใน route แบบ `[id]` → เรียก `notFound()` จาก `next/navigation` ไม่เขียนหน้า "ไม่พบ" เอง
 6. component ที่ใช้หน้าเดียว → `app/(admin)/<page>/_components/` · ใช้ตั้งแต่ 2 หน้า → ย้ายไป `src/components/tailgrids/core/`
 7. หน้าห้าม import JSON ใน `src/db/` ตรง ๆ ให้เรียกผ่านฟังก์ชันกลาง (วันที่มี backend จะแก้ที่ฟังก์ชันเดียว) · import JSON ได้เฉพาะไฟล์ใน `src/db/` (`store.ts` และฟังก์ชันอ่าน seed)
-   - **ห้ามเรียก `localStorage` / `sessionStorage` ตรง ๆ นอก `src/db/store.ts`** หน้าและ component เรียกผ่านฟังก์ชันกลาง เช่น `getSessions()`, `getAuditLog()`, `getSettings()` / `setSettings()` เท่านั้น (ฟังก์ชันเขียน เช่น add / update จะเพิ่มเมื่อสร้างหน้าที่ต้องใช้) · **ข้อยกเว้นเดียว:** `next-themes` ใน `AdminThemeProvider` เขียน key `autoparking:v1:theme` เอง (ห้ามอ่านหรือเขียน key นี้จากที่อื่น ค่าธีมของบัญชีจริงอยู่ในโดเมน `prefs` ผ่าน `store.ts`)
+   - **ห้ามเรียก `localStorage` / `sessionStorage` ตรง ๆ นอก `src/db/store.ts`** หน้าและ component เรียกผ่านฟังก์ชันกลาง เช่น `getSessions()`, `getAuditLog()`, `getSettings()` / `setSettings()` เท่านั้น (ฟังก์ชันเขียนอยู่ในไฟล์ `*-store.ts` ของโดเมนนั้น เช่น `createSession()` · `updateSession()` · `recordMockPayment()` · `saveParkingLayout()` · hook อ่านคือ `useSessions()` · `usePayments()` · `useSlotTypes()` · `useParkingLayout()`) · **ข้อยกเว้นเดียว:** `next-themes` ใน `AdminThemeProvider` เขียน key `autoparking:v1:theme` เอง (ห้ามอ่านหรือเขียน key นี้จากที่อื่น ค่าธีมของบัญชีจริงอยู่ในโดเมน `prefs` ผ่าน `store.ts`)
    - 1 โดเมน = 1 โฟลเดอร์ `src/db/<โดเมน>/` (ฟังก์ชันกลาง `<โดเมน>.ts` + seed JSON) · import ผ่าน `@/db/<โดเมน>/<ไฟล์>` · `store.ts` อยู่ที่ `src/db/` ที่เดียว
    - **`src/db/user/credentials.json` import ได้เฉพาะ `src/db/auth/auth-actions.ts`** (ฝั่ง server) ห้าม client component หรือไฟล์ที่ client import ดึงไปใช้ เพราะรหัสผ่านจะหลุดไปอยู่ใน bundle ของ browser · ตรวจหลัง build ว่า `.next/static` ไม่มีเนื้อหาของไฟล์นี้
 8. mock ใช้ตัวเลขชุดเดียวกับ Figma (เช่น ทะเบียน `ผบ 9370`, ช่อง `B-07`, รายรับ `฿10,080`) · ห้ามใส่ข้อมูลจริงของคน
@@ -99,7 +98,10 @@ src/
 10. ทุกการเปลี่ยนแปลงสำคัญ, การเข้า / ออกจากระบบ และการ Export ต้องเรียก `audit()` กลาง · การแก้ผังที่ยังไม่บันทึกไม่ต้องลง log
 11. **กฎของ store** (`src/db/store.ts`)
     - key ขึ้นต้น `autoparking:v1:<โดเมน>` เพื่อ reset / migrate ได้
-      - ตอนนี้มี store แค่ `audit`, `settings` และ `prefs` · `sessions`, `payments`, `floors` (ช่องจอดอยู่ในชั้น) จะมี store เมื่อหน้าที่ต้องเขียนข้อมูลชุดนั้นถูกสร้าง
+      - ตอนนี้มี store 7 โดเมน: `audit` · `settings` · `prefs` · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
+      - `floors` เป็นข้อมูลตัวเดียวของผังที่จอด: หน้าที่แสดงผังหรือสถานะช่อง (Dashboard · Heat Map · Settings · Financial Overview · Kiosk · `/pay`) ต้องอ่านผ่าน `useParkingLayout()` ห้ามเรียก `getFloors()` ตรง ๆ (`getFloors()` ใช้ได้เฉพาะตัวตรวจ seed ฝั่ง server เช่น `loadSessions` · `slotIdsOfB1` ใน `reports.ts`)
+      - ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts` · `freeByType` · `paymentRows` · ตัวจัดอันดับ Heat Map) ต้องรับ `buildings` เป็น parameter แล้วให้ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server ห้าม import `parking-layout-store.ts` (เป็น client module)
+      - ตัวตรวจ session ฝั่ง browser (`sessions-store.ts`) รับช่องที่อยู่ในผังที่แก้หรือใน seed เพื่อให้การลบช่องไม่ทำให้ sessions ถูก reset · ข้อมูลความร้อนของ Heat Map เป็น seed ของชั้น `b1` เท่านั้น
     - อ่านครั้งแรกถ้ายังไม่มี key ให้ใช้ seed แล้วเขียนกลับ
     - ครอบทุกการอ่าน / เขียนด้วย `try/catch` และ fallback เป็น in-memory เมื่อ storage เต็มหรือถูกปิด
     - parse แล้วต้องตรวจรูปแบบข้อมูลก่อนใช้ (ผู้ใช้แก้ใน DevTools ได้) ถ้าไม่ผ่านให้ใช้ seed

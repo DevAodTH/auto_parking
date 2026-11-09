@@ -11,9 +11,17 @@
 
 > **ขอบเขตตอนนี้: หน้าบ้านอย่างเดียว** ยังไม่มี backend ข้อมูลทั้งหมดเป็น mock (JSON ใน `src/db/`)
 >
-> อัปเดตล่าสุด **6 พ.ย. 2026** · กำหนดส่ง **15 พ.ย. 2026** · แผนงานอยู่ใน ClickUp (space **Auto_Parking**)
+> อัปเดตล่าสุด **9 พ.ย. 2026** · กำหนดส่ง **15 พ.ย. 2026** · แผนงานอยู่ใน ClickUp (space **Auto_Parking**)
 
-**อัปเดตรอบนี้ (6 พ.ย.)**
+**อัปเดตรอบนี้ (9 พ.ย.)**
+- **ทุกหน้า Admin ทำครบแล้ว:** Dashboard · Financial Overview · Activity Log · Parking Heat Map · Parking Layout (โหมดดูและโหมดแก้ไข) · System Settings 3 แท็บ · Export Excel ของทุกหน้าเรียก Server Action ที่เช็กสิทธิ์ แล้วลง Audit Logs เป็น "ส่งออก"
+- **Customer Web กับ Kiosk ใช้ข้อมูลชุดเดียวกัน:** Kiosk ทางเข้า / ทางออกทำแล้ว (component เดียวกัน `kiosk-gate-view.tsx`) สร้าง session และรายการชำระลง localStorage ผ่าน store `sessions` · `payments` · ลูกค้าจ่ายเว็บแล้ว Kiosk เห็น และฝั่ง Admin (Financial / Activity Log / Dashboard) เห็นรายการเดียวกัน
+- **ผังที่จอดที่แก้ได้ เป็นข้อมูลตัวเดียวที่ทุกหน้าอ่าน:** ผังที่กดบันทึกจากหน้า Parking Layout เก็บใน store `floors` (`parking-layout-store.ts`) · Dashboard · Heat Map · Settings (ตัวนับช่องที่ใช้อยู่) · Financial Overview (ประเภทช่อง) · Kiosk · `/pay` อ่านผังที่แก้ผ่าน `useParkingLayout()` · ฟังก์ชันคำนวณรับ `buildings` เป็น parameter ไม่ import store เอง
+- **ตัวเลขที่เปลี่ยน:** การ์ด "ว่างแยกตามประเภท" บน Dashboard คำนวณจากผังแล้ว จึงเป็น 24/51 · 2/6 · 1/2 · 1/4 (เดิมเป็น fixture ตาม Figma 24/50 · 2/6 · 1/2 · 1/3) · Heat Map มีข้อมูลความร้อนของชั้น B1 เท่านั้น (เป็น seed ของ B1) ชั้นอื่นแสดง "ชั้นนี้ยังไม่มีช่องจอด" และช่องที่เพิ่มใหม่ในชั้น B1 แสดง 0
+- **store ใหม่:** `sessions` · `payments` · `slot-types` · `floors` (เดิมมี `audit` · `settings` · `prefs`) · sessions ยอมรับช่องที่อยู่ในผังที่แก้หรือใน seed ดังนั้นการลบช่องไม่ทำให้ sessions ถูก reset
+- **System Settings:** ประเภทช่องจอดจัดการได้ (ตัวนับช่องที่ใช้อยู่นับจากผังที่แก้) · ชื่อและโลโก้สาขา · ค่าจอดแยกตามประเภท · ชั่วโมงจอดฟรี
+
+**รอบก่อน (6 พ.ย.)**
 - **สิทธิ์เหลือ 2 ระดับ:** ไม่มีสิทธิ์ / แก้ไขได้ (เลิกใช้ "ดูได้" · ลบเฟรม 08.3 และ 10.25)
 - **System Settings:** เพิ่มหน้า Settings ครบ 3 แท็บ · กำหนดชั่วโมงจอดฟรีต่อการเข้าจอดหนึ่งครั้ง (ค่าเริ่มต้น 0 ชั่วโมง) และใช้คำนวณยอด Customer โดยชั่วโมงฟรีไม่เริ่มใหม่หลังชำระ
 - **ค่าจอด:** ตั้งราคาต่อชั่วโมงแยกตามประเภทช่องได้ · ถ้าเว้นว่างจะใช้ราคาตั้งต้นส่วนกลาง (เริ่มต้น 20 บาท/ชม. ทุกประเภท)
@@ -90,7 +98,8 @@ npm test           # รัน test ทั้งหมดครั้งเด�
 | Styling | Tailwind CSS + token ตาม [DESIGN-STYLE.md](./DESIGN-STYLE.md) |
 | UI components | TailGrids (ติดตั้งผ่าน `tailgrids.config.json` แล้วเก็บไว้ใน `src/components/tailgrids/core/`) ปรับสีและขนาดให้ตรง Figma ก่อนใช้ |
 | ไอคอน | lucide-react (import ตรง ไม่ต้องห่อเป็น component) |
-| ผังที่จอด | Fabric.js |
+| ผังที่จอด | SVG วาดด้วย React (`parking-layout/_components/floor-map-view.tsx`) · `fabric` ยังอยู่ใน `package.json` แต่ยังไม่มีโค้ดเรียกใช้ |
+| Primitive ของ component | react-aria-components (Dialog, Popover, Select ฯลฯ ที่ห่อไว้ใน `tailgrids/core/`) |
 | กราฟ | Recharts |
 | ธีม | next-themes (**สว่าง / มืด** ใช้กับ Admin เท่านั้น บันทึกผูกกับบัญชี) |
 | รวม className | clsx + tailwind-merge ผ่าน `cn()` ใน `src/utils/cn.ts` |
@@ -104,7 +113,7 @@ npm test           # รัน test ทั้งหมดครั้งเด�
 
 ```
 auto_parking/
-├─ public/
+├─ public/                        # banks/ (โลโก้ธนาคาร 6 แห่ง) · parking-layout/ (stairs.svg)
 ├─ src/
 │  ├─ app/                        # routing ของ Next.js
 │  │  ├─ layout.tsx               # root: <html lang="th">, ฟอนต์ (ThemeProvider อยู่ใน (admin) ไม่ใช่ที่นี่)
@@ -132,9 +141,9 @@ auto_parking/
 │  │  │  ├─ layout.tsx            # โครงหน้า auth (BrandPanel ซ้าย + ฟอร์มขวา)
 │  │  │  └─ _components/          # brand-panel · branch-name
 │  │  ├─ (customer)/
-│  │  │  └─ pay/                  # layout.tsx (ธีมสว่าง) · page.tsx (ค้นทะเบียน) · _components/pay-search.tsx · _components/pay-checkout.tsx
+│  │  │  └─ pay/                  # layout.tsx (ธีมสว่าง) · page.tsx (ค้นทะเบียน) · _components/pay-search-view.tsx · pay-checkout-view.tsx · pay-session-checkout-view.tsx
 │  │  │     └─ [sessionId]/       # checkout ใช้ sessionId สุ่ม
-│  │  └─ kiosk/                   # layout.tsx (ธีมสว่าง) · entry/ · exit/ (ยังเป็นหน้าเปล่า)
+│  │  └─ kiosk/                   # layout.tsx (ธีมสว่าง) · entry/ · exit/ · _components/kiosk-gate-view.tsx (ใช้ร่วมกันทั้งทางเข้าและทางออก)
 │  │
 │  ├─ components/
 │  │  ├─ tailgrids/core/          # component ที่ใช้หลายหน้า ดึงจาก TailGrids แล้วแปลงเป็น token ของเรา
@@ -146,7 +155,7 @@ auto_parking/
 │  │  └─ site.ts                  # ชื่อแบรนด์ (siteConfig.brandName)
 │  │
 │  ├─ db/                         # ข้อมูลแทนฐานข้อมูลไปก่อน · 1 โดเมน = 1 โฟลเดอร์ (ฟังก์ชันกลาง + seed)
-│  │  ├─ store.ts                 # ชั้นกลางของ localStorage (createStore / resetStore) · ใช้โดย prefs · settings · audit
+│  │  ├─ store.ts                 # ชั้นกลางของ localStorage (createStore / resetStore) · ใช้โดย audit · settings · prefs · sessions · payments · slot-types · floors
 │  │  ├─ settings/                # settings.ts · settings.json
 │  │  ├─ prefs/                   # prefs.ts (ธีมของแต่ละบัญชี)
 │  │  ├─ user/                    # users.ts (type + getUsers / getUserById / findUserByIdentifier)
@@ -158,17 +167,20 @@ auto_parking/
 │  │  │                           # login-attempts.ts · audit-info.ts · password-rules.ts · password-store.ts
 │  │  ├─ audit/                   # audit.ts (audit() + Audit Log ใน store) · audit-logs.json · audit-actions.ts (exportAuditInfo)
 │  │  ├─ boot/                    # boot.ts (BOOT_ID ฝั่ง server เท่านั้น) · boot-actions.ts (getBootId)
-│  │  ├─ floors/                  # floors.ts · floors.json (อาคาร / ชั้น / ช่องจอด)
-│  │  ├─ slot-types/              # slot-types.ts · slot-types.json
-│  │  ├─ sessions/                # sessions.ts · session-schema.ts · sessions.json (รถเข้า–ออก)
-│  │  ├─ customer/                # customer.ts · customer-sessions.json (mock Customer แยกจาก session หลัก)
-│  │  ├─ payments/                # payments.ts · payments.json
+│  │  ├─ floors/                  # floors.ts · floors.json (อาคาร / ชั้น / ช่องจอด · seed) · helper findFloor / slotOf / hasSlot
+│  │  │                           # parking-layout-store.ts (ผังที่แก้จาก Parking Layout · useParkingLayout / getParkingLayout / saveParkingLayout)
+│  │  ├─ slot-types/              # slot-types.ts · slot-types.json · slot-types-store.ts (useSlotTypes)
+│  │  ├─ sessions/                # sessions.ts · session-schema.ts · sessions.json (รถเข้า–ออก · seed) · sessions-store.ts (useSessions / createSession / updateSession)
+│  │  ├─ customer/                # customer.ts · customer-sessions.json (mock Customer แยกจาก session หลัก) · customer-store.ts (useCustomerSessions รวม seed Customer กับ sessions ที่เก็บไว้)
+│  │  ├─ payments/                # payments.ts · payments.json (seed) · payments-store.ts (usePayments · recordMockPayment)
 │  │  ├─ banks/                   # banks.ts · banks.json
 │  │  └─ reports/                 # reports.ts · activity.json · dashboard.json · financial.json · heat-map.json
 │  │
-│  └─ utils/                      # ฟังก์ชันช่วย (ยังไม่มีตัว format วันที่ / ฿ / ระยะเวลา / ทะเบียน ให้เพิ่มเมื่อหน้าที่ต้องใช้ถูกสร้าง)
+│  └─ utils/                      # ฟังก์ชันช่วย
 │     ├─ cn.ts                    # รวม className (clsx + tailwind-merge ที่รู้จัก token ของเรา)
 │     ├─ id.ts                    # newSessionId() รหัสสุ่มจาก Web Crypto
+│     ├─ format.ts                # formatBaht() · formatInt() · formatShare() · formatMinutes() · signed()
+│     ├─ thai-date.ts             # THAI_MONTHS · shortDate() · datesEndingOn()
 │     ├─ user-agent.ts            # describeUserAgent() → "Chrome 130 · Windows"
 │     ├─ generate-password.ts     # generatePassword() รหัสผ่านเริ่มต้นของผู้ใช้ใหม่
 │     └─ reload-to.ts             # reloadTo() โหลดหน้าใหม่ทั้งหน้า ล้างสถานะฝั่ง client (ใช้หลังตั้ง / เปลี่ยนรหัสผ่าน)
@@ -279,7 +291,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
   - จัดการระบบ: User & Permissions → System Settings → Audit Logs
 - ☑ ซ่อนเมนูที่ผู้ใช้ไม่มีสิทธิ์ · System Settings แสดงเมื่อมีสิทธิ์อย่างน้อย 1 แท็บ · หัวกลุ่มที่ไม่เหลือเมนูให้ซ่อนด้วย
 - ☑ Profile menu มี 3 รายการ: บัญชีของฉัน · ธีม (**สว่าง / มืด** บันทึกผูกกับบัญชี ไม่ใช่แค่ในเครื่อง) · ออกจากระบบ (มี dialog ยืนยัน · บันทึกลง Audit Logs เป็น "ออกจากระบบ")
-- ☐ ถ้ากดออกจากระบบขณะแก้ผังที่ยังไม่บันทึก ต้องมีให้เลือก "บันทึกและออก" หรือ "ออกโดยไม่บันทึก" (ยังไม่ได้ทำ เพราะ Parking Layout ยังไม่ได้สร้าง)
+- ☐ ถ้ากดออกจากระบบขณะแก้ผังที่ยังไม่บันทึก ต้องมีให้เลือก "บันทึกและออก" หรือ "ออกโดยไม่บันทึก"
+  - ทำแล้วบางส่วน: Parking Layout มี dialog "มีการแก้ไขที่ยังไม่บันทึก" (ปุ่ม "ออกโดยไม่บันทึก") เมื่อสลับกลับโหมดดู และเตือนก่อนปิด / refresh หน้า · ที่ยังขาดคือปุ่มออกจากระบบใน Sidebar ยังไม่ตรวจผังที่ยังไม่บันทึก
 
 ### 6.3 บัญชีของฉัน — อ๊อด
 
@@ -327,104 +340,117 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
   - ส่งออกทุกแถวที่ผ่านตัวกรอง (ไม่ใช่แค่หน้าที่เห็น) เป็น `.xlsx` พร้อม Toast มุมขวาบน และลงรายการ "ส่งออก" ใน log
   - Server Action `exportAuditInfo()` เช็กสิทธิ์ของ `audit-logs` ก่อน (ต้องเปิดหน้านี้ได้ คือ `edit`) · ไม่มีสิทธิ์ → ไม่ส่งออก
 - ☑ log **แก้ไขหรือลบไม่ได้**
-- ☐ มี `audit()` กลางให้ทุกหน้าเรียกใช้ (เขียนลง localStorage ผ่าน `src/db/store.ts` โดเมน `audit` หน้า Audit Logs จึงเห็นรายการจากการใช้งานจริงต่อจาก seed 20 เคส) · การ Export ทุกหน้าต้องเรียก `audit()` ด้วยการกระทำ "ส่งออก"
-  - ทำแล้วบางส่วน: `audit()` ใช้งานได้แล้ว (login · logout · Users · เปลี่ยนรหัสผ่าน · Export ของ Audit Logs เรียกใช้อยู่) · ที่ยังขาดคือ Export ของหน้าอื่น (Heat Map · Activity Log · Financial Overview) ยังไม่ได้ต่อ
-- ☐ การแก้ผังที่ยังไม่บันทึก **ไม่ลง log** บันทึกเฉพาะตอนกดบันทึก (ยังไม่ได้ทำ เพราะ Parking Layout ยังไม่ได้สร้าง)
+- ☑ มี `audit()` กลางให้ทุกหน้าเรียกใช้ (เขียนลง localStorage ผ่าน `src/db/store.ts` โดเมน `audit` หน้า Audit Logs จึงเห็นรายการจากการใช้งานจริงต่อจาก seed 20 เคส)
+  - เรียกจาก: login · logout · Users · เปลี่ยนรหัสผ่าน · Settings ทั้ง 3 แท็บ · Parking Layout (ตอนกดบันทึก) · Kiosk (บันทึกเวลาเข้า / ออก) · Customer Web (ชำระค่าจอด)
+  - Export ทุกหน้า (Audit Logs · Financial Overview · Activity Log · Heat Map) เรียก Server Action `exportAuditInfo()` · `exportFinancialInfo()` · `exportActivityInfo()` · `exportHeatMapInfo()` ใน `src/db/audit/audit-actions.ts` ซึ่งเช็กสิทธิ์ของหน้านั้นก่อน แล้วลง log "ส่งออก"
+- ☑ การแก้ผังที่ยังไม่บันทึก **ไม่ลง log** บันทึกเฉพาะตอนกดบันทึก
 
 ### 6.6 Dashboard — ตาล
 
 เฟรม: [12 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=156-28177) · [12.1–12.2 hover](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=156-28719) · [12.3–12.22 การ์ดเปรียบเทียบ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=174-33160) · [12.23–12.25 ช่วงวัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=176-37780) · [12.26–12.34 กำหนดเอง](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=183-38203) · [Components · Dashboard](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=156-28158) · [Components · Date range picker](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=196-40068)
 
-- ☐ ช่วงเวลาของทั้งหน้า: วันนี้ / เมื่อวาน / 7 วัน / 30 วัน / กำหนดเอง
-  - กำหนดเองใช้ปฏิทิน เลื่อนดูเดือนก่อนได้
-  - ปุ่ม "กำหนดเอง" ต้องแสดงสถานะเลือกอยู่ตลอดที่ปฏิทินเปิด
-- ☐ KPI 4 ใบ: ช่องว่างตอนนี้ · รายรับ · รถเข้า · เวลาจอดเฉลี่ย (+ % เทียบช่วงก่อน)
-- ☐ กราฟรถเข้า–ออกรายชั่วโมง (เข้า / ออก / เข้าเมื่อวาน) + hover tooltip
-- ☐ การ์ดช่องจอดตอนนี้ · รายรับ 14 วัน · การ์ดแจ้งเตือน (ไม่ทราบสถานะ / ปิดใช้งาน)
-- ☐ การ์ดเปรียบเทียบประเภทรถ:
+- ☑ ช่วงเวลาของทั้งหน้า: วันนี้ / เมื่อวาน / 7 วัน / 30 วัน / กำหนดเอง
+  - กำหนดเองใช้ปฏิทิน (Date Range Picker กลาง) เลื่อนดูเดือนก่อนได้
+  - ช่วงที่เลือกเก็บใน URL (`?range=7d` · `?range=custom&from=…&to=…`)
+- ☑ KPI 4 ใบ: ช่องว่างตอนนี้ · รายรับ · รถเข้า · เวลาจอดเฉลี่ย (+ % เทียบช่วงก่อน)
+- ☑ กราฟรถเข้า–ออกรายชั่วโมง (เข้า / ออก / เข้าเมื่อวาน) + hover tooltip
+- ☑ การ์ดช่องจอดตอนนี้ · รายรับ 14 วันล่าสุด · แจ้งเตือน (ไม่ทราบสถานะ / ปิดใช้งาน)
+  - ช่องจอดตอนนี้ แจ้งเตือน และ "ว่างแยกตามประเภท" คำนวณจากผังที่แก้ใน Parking Layout (ไม่ใช่ seed)
+  - "ว่างแยกตามประเภท" แสดงเฉพาะประเภทที่มีช่องในผัง ตามลำดับประเภทใน Settings · ตัวเลข seed เริ่มต้นคือ 24/51 · 2/6 · 1/2 · 1/4 ซึ่งต่างจากที่ Figma พิมพ์ (24/50 · 1/3) PM ตัดสินใจให้ตามผัง
+- ☑ การ์ดเปรียบเทียบประเภทรถ:
   - เลือก 2–4 ประเภท
   - เลือกช่วงวัน
   - สลับดูรถเข้า / เวลาจอดเฉลี่ย / รายรับ
   - ตารางสรุปด้านล่าง
-- ☐ ความเคลื่อนไหวล่าสุด (ข้อมูลวันนี้ 1 แถว = 1 รายการจอด เรียงตามการเคลื่อนไหวล่าสุด):
+- ☑ ความเคลื่อนไหวล่าสุด (ข้อมูลวันนี้ 1 แถว = 1 รายการจอด เรียงตามการเคลื่อนไหวล่าสุด):
   - คอลัมน์: เวลาเข้า · เวลาออก · เหตุการณ์ · ทะเบียน · ประเภทรถ · ช่องจอด · ค่าจอด
   - รถที่ยังจอดอยู่: เวลาออก = "ยังไม่ออก" · ค่าจอด = "ยังไม่ชำระ" (สีจาง)
   - แบ่งหน้าละ 10 แถว "แสดง 1–10 จาก 190" (เฟรม 12 และ 12.35) + ลิงก์ไป Activity Log
-- ☐ **ทำ Date Range Picker เป็น component กลาง** (Audit Logs และ Activity Log ใช้ตัวเดียวกัน)
-  - ทำแล้วบางส่วน: component กลางมีแล้วที่ `tailgrids/core/date-range-picker.tsx` และ Audit Logs ใช้อยู่ · ที่ยังขาดคือ Dashboard / Activity Log ยังไม่ได้เอาไปใช้
-- seed: `reports/dashboard.json` · `sessions/sessions.json` · `floors/floors.json` · `payments/payments.json` (ยังไม่มีหน้าไหนอ่าน) · Date Range Picker มีแล้วที่ `tailgrids/core/date-range-picker.tsx` (Audit Logs ใช้อยู่) · Pagination มีแล้วที่ `tailgrids/core/pagination.tsx`
+- ☑ **Date Range Picker เป็น component กลาง** (`tailgrids/core/date-range-picker.tsx`) ใช้ใน Dashboard · Activity Log · Audit Logs
+- seed: `reports/dashboard.json` · `sessions/sessions.json` · `floors/floors.json` (อ่านผ่าน store `floors`) · `payments/payments.json` · Pagination กลางอยู่ที่ `tailgrids/core/pagination.tsx`
+- หมายเหตุ: `getFreeByType()` และ `freeByType` ใน `dashboard.json` ไม่มีหน้าไหนเรียกแล้ว (เก็บไว้เป็นบันทึกตัวเลขตาม Figma)
 
 ### 6.7 Financial Overview — ตาล
 
 เฟรม: [13 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-24919) · [13.1 วันก่อน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-25483) · [13.2 รายเดือน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-26051) · [13.3 รายปี](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-26619) · [13.4 หน้า 2](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-27181) · [13.5 Export](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-27745) · [Components · Financial](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-24900)
 
-- ☐ มุมมอง รายวัน / รายเดือน / รายปี + ตัวเลือกวันที่ + ปุ่ม ‹ ›
-- ☐ KPI: รายรับรวม · จำนวนรายการชำระ · ค่าจอดเฉลี่ยต่อครั้ง · ช่วงที่รายรับสูงสุด
-- ☐ กราฟรายรับรายชั่วโมง / รายวัน / รายเดือน (ตามมุมมอง)
-- ☐ แยกรายรับตามประเภทช่องจอด และตามระยะเวลาจอด
-- ☐ ตารางรายการชำระ + แบ่งหน้า
-- ☐ Export Excel ตามช่วงที่เลือก (เฉพาะผู้มีสิทธิ์แก้ไขได้) · ลง Audit Logs
-- seed: `reports/financial.json` · `payments/payments.json` · `sessions/sessions.json` (ยังไม่มีหน้าไหนอ่าน)
+- ☑ มุมมอง รายวัน / รายเดือน / รายปี + ตัวเลือกวันที่ + ปุ่ม ‹ ›
+- ☑ KPI: รายรับรวม · จำนวนรายการชำระ · ค่าจอดเฉลี่ยต่อครั้ง · ช่วงที่รายรับสูงสุด
+- ☑ กราฟรายรับรายชั่วโมง / รายวัน / รายเดือน (ตามมุมมอง)
+- ☑ แยกรายรับตามประเภทช่องจอด และตามระยะเวลาจอด
+- ☑ ตารางรายการชำระ + แบ่งหน้า
+  - คอลัมน์ประเภทช่องอ่านจากผังที่แก้ (ช่องที่ถูกลบหรือประเภทที่ถูกลบจะแสดงว่าง ไม่ error)
+  - ความกว้างคอลัมน์ตามเฟรม 13 ที่ 1440px ไม่ล้นการ์ด
+- ☑ Export Excel ตามช่วงที่เลือก (เฉพาะผู้มีสิทธิ์แก้ไขได้) · ลง Audit Logs ผ่าน `exportFinancialInfo()`
+- seed: `reports/financial.json` · `payments/payments.json` · `sessions/sessions.json` · `floors/floors.json` · รายการชำระที่ลูกค้าจ่ายระหว่างใช้งานอยู่ใน store `payments`
 
 ### 6.8 Parking Layout — ริว
 
 เฟรม: [01 โหมดดู](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=16-3034) · [01.1 popover](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=7-158) · [01.2 ตัวกรอง](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=16-3776) · [01.3 กรองแล้ว](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=16-4596) · [01.4 เลือกชั้น](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=16-5381) · [01.5 ชั้นว่าง](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=19-6742) · [02 โหมดแก้ไข](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=16-6185) · [02.1 เลือกประเภท](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=10-744) · [02.2 วางเป็นแถว](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=16-7117) · [03 ตั้งค่าช่อง](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=11-1402) · [04 เพิ่มชั้น](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=12-2051) · [05 empty state](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=12-3024) · [06 states ประกอบ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=13-2950)
 
 **โหมดดู**
-- ☐ เลือกอาคาร / ชั้น (dropdown ค้นหาได้)
-- ☐ ตัวกรองประเภท + สถานะ (ช่องที่ไม่ตรงจาง 25%)
-- ☐ คลิกช่องเพื่อเปิด popover (เลขช่อง, ประเภท, สถานะ)
-- ☐ แผงขวา:
+- ☑ เลือกอาคาร / ชั้น (dropdown)
+- ☑ ตัวกรองประเภท + สถานะ (เลือกแล้วกดนำไปใช้)
+- ☐ คลิกช่องเพื่อเปิด popover (เลขช่อง, ประเภท, สถานะ) · ตอนนี้ hover ที่ช่องแสดงชื่อช่อง และแผงขวาแสดงรายละเอียดของชั้น · ยังไม่ได้เทียบกับเฟรม 01.1
+- ☑ แผงขวา:
   - ภาพรวมชั้น
   - อัตราการใช้งาน
   - ช่องว่างแยกประเภท
-  - แท็บรายการช่องจอด (คลิกแถวเพื่อไฮไลต์บนผัง)
+  - สัญลักษณ์สถานะ
+  - แท็บรายการช่องจอด (ค้นหาเลขช่อง · คลิกแถวเพื่อไฮไลต์บนผัง)
   - แท็บกิจกรรมล่าสุด
-- ☐ ซูม − / + / เต็มจอ
+- ☑ ซูม − / + / รีเซ็ต 100% / เต็มจอ (50%–200%)
 
 **โหมดแก้ไข**
-- ☐ แถบเครื่องมือ:
-  - วางวัตถุ: ช่องจอด, วางเป็นแถว, ทางเข้า–ออก, ประตูคนเดิน, ลูกศร, เสา, ลิฟต์, บันได
-  - จัดการวัตถุ: เลือก, เลื่อนผัง, หมุน, จัดแนว, คัดลอก, วาง, ลบ
-  - Undo / Redo
-  - กริด / Snap
-- ☐ วางเป็นแถว: เลือกประเภท + Prefix + เลขเริ่ม + จำนวน + ทิศทาง → แสดงตัวอย่างก่อนวาง
-- ☐ แผงตั้งค่าช่อง:
+- ☑ แถบเครื่องมือ:
+  - วางวัตถุ: ช่องจอด, วางเป็นแถว, ทางเข้า, ทางออก, ประตูคนเดิน, ลูกศร, เสา, ลิฟต์, บันได
+  - จัดการวัตถุ: เลือก, เลื่อนผัง, หมุน 90°, จัดแนวเข้ากริด, คัดลอก, วางสำเนา, ลบ
+  - ย้อนกลับ / ทำซ้ำ
+  - แสดงกริด / ยึดเข้ากริด (1 ช่องตาราง = 0.5 × 0.5 ม.)
+- ☑ วางเป็นแถว: ประเภท + Prefix + เลขเริ่ม + จำนวน + ทิศทาง → แสดงตัวอย่างเลขช่องก่อนวาง
+- ☑ แผงตั้งค่าช่อง:
   - เลขช่อง (เตือนเมื่อซ้ำในชั้นเดียวกัน)
-  - ประเภท
+  - ประเภท (ประเภทที่เพิ่มใน Settings เลือกได้)
   - ขนาด
-  - หมุน 0 / 45 / 90°
+  - หมุน 90° / 45°
   - ปิดใช้งาน / ซ่อมบำรุง
-  - ลบ / ทำสำเนา
-- ☐ เพิ่มชั้น: ชื่อ, ลำดับ, ขนาดพื้นที่ (ม.), อัปโหลดแปลน (PNG / JPG / PDF ≤ 10 MB)
-- ☐ แถบ "มีการแก้ไขที่ยังไม่บันทึก N รายการ" + ย้อนกลับทั้งหมด + บันทึก (ลง Audit Logs)
-- ☐ สถานะ ว่าง / ไม่ว่าง มาจากเซนเซอร์เท่านั้น ตั้งเองไม่ได้
-- ☐ **export `FloorMapView` (โหมดดูอย่างเดียว) ให้ฟ่าใช้ทำ Heat Map**
-- seed: `floors/floors.json` · `slot-types/slot-types.json` (ยังไม่มีหน้าไหนอ่าน)
+  - ลบ (มีกล่องยืนยัน) / ทำสำเนา
+- ☐ เพิ่มชั้น: ชื่อชั้น, ลำดับชั้น, ความกว้าง / ความยาวพื้นที่ (ม.) ทำแล้ว · ที่ยังขาดคืออัปโหลดแปลน (PNG / JPG / PDF ≤ 10 MB)
+- ☑ แถบ "มีการแก้ไขที่ยังไม่บันทึก N รายการ" + ย้อนกลับทั้งหมด + บันทึก (ลง Audit Logs ตอนกดบันทึกเท่านั้น) · เตือนก่อนปิด / refresh หน้า และมี dialog "ออกโดยไม่บันทึก" เมื่อสลับกลับโหมดดู
+- ☑ สถานะ ว่าง / ไม่ว่าง มาจากเซนเซอร์เท่านั้น ตั้งเองไม่ได้
+- ☑ ผังที่บันทึกเก็บใน store `floors` (`parking-layout-store.ts`) และทุกหน้าที่ใช้ผังอ่านจากที่นี่ (ดูข้อ 8) · ผังที่บันทึกต้องผ่านตัวตรวจ: ช่องต้องอยู่ในขอบเขตของชั้น ขนาด > 0 และชนิดช่องเป็นข้อความที่ไม่ว่าง
+- ☐ Heat Map ไม่ได้ใช้ `FloorMapView` ของหน้านี้ · Heat Map วาดเองใน `heat-map-canvas.tsx`
+- seed: `floors/floors.json` · `slot-types/slot-types.json` · store: `floors` · `slot-types`
 
 ### 6.9 Activity Log — ฟ่า
 
 เฟรม: [14 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=103-16043) · [14.1 วันที่](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-16362) · [14.2 เวลา](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-17301) · [14.3 ประเภทรถ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-18090) · [14.5–14.8 ค้นทะเบียน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-20414) · [14.9 ตามวัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-24597) · [14.10 Export](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-25730) · [14.11–14.13 ปฏิทิน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=114-20142) · [Components · Activity Log](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=103-15981)
 
-- ☐ ตัวกรอง: วันที่เริ่ม–สิ้นสุด · เวลาเริ่ม–สิ้นสุด · ประเภทรถ · ทะเบียน → ปุ่มค้นหา / ล้าง (ค่าเริ่มต้น 7 วันล่าสุด)
-- ☐ KPI: รถเข้า · รถออก · จอดอยู่ตอนนี้ · เวลาจอดเฉลี่ย
-- ☐ ตารางสีช่วงเวลาหนาแน่น (วัน × ชั่วโมง)
-- ☐ กราฟประเภทรถตามช่วงเวลา (สลับตามชั่วโมง / ตามวัน) + ตารางสรุปตามประเภท
-- ☐ ตารางรายการเข้า–ออก (สถานะมีแค่ **จอดอยู่ / ออกแล้ว**) + แบ่งหน้า
-- ☐ กรณีไม่พบผลลัพธ์ (14.8)
-- ☐ Export Excel ตามตัวกรอง · ลง Audit Logs
-- seed: `reports/activity.json` · `sessions/sessions.json` (ยังไม่มีหน้าไหนอ่าน) · ใช้ Date Range Picker และ Pagination กลางที่มีแล้ว
+- ☑ ตัวกรอง: วันที่เริ่ม–สิ้นสุด · เวลาเริ่ม–สิ้นสุด · ประเภทรถ · ทะเบียน → ปุ่มค้นหา / ล้าง (ค่าเริ่มต้น 7 วันล่าสุด)
+- ☑ KPI: รถเข้า · รถออก · จอดอยู่ตอนนี้ · เวลาจอดเฉลี่ย
+- ☑ ช่วงเวลาหนาแน่น (ตารางสี วัน × ชั่วโมง)
+- ☑ กราฟประเภทรถตามช่วงเวลา (สลับตามชั่วโมง / ตามวัน) + ตารางสรุปตามประเภท
+- ☑ ตารางรายการเข้า–ออก (สถานะมีแค่ **จอดอยู่ / ออกแล้ว**) + แบ่งหน้า
+- ☑ กรณีไม่พบผลลัพธ์ (14.8)
+- ☑ Export Excel ตามตัวกรอง · ลง Audit Logs ผ่าน `exportActivityInfo()`
+- seed: `reports/activity.json` · `sessions/sessions.json` · ใช้ Date Range Picker และ Pagination กลาง
 
 ### 6.10 Parking Heat Map — ฟ่า
 
 เฟรม: [15 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-22253) · [15.1 hover](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-22886) · [15.2 ชั่วโมงรวม](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-23519) · [15.3 อัตราการใช้](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-24152) · [15.4 7 วัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-24785) · [15.6 ประเภท](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-26052) · [15.8 เลือกช่อง](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-27286) · [15.9 Export Excel](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=350-46134) · [Components · Heat Map](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-22192)
 
-- ☐ ตัวกรอง: อาคาร · ชั้น · 7 / 30 / 90 วัน · ค่าที่ใช้ระบายสี (จำนวนครั้ง / ชั่วโมงจอดรวม / อัตราการใช้) · ประเภทช่อง
-- ☐ ผังระบายสี 6 ระดับ (ใช้ `FloorMapView` ของริว) + hover tooltip
-- ☐ คลิกช่องเพื่อเปิดรายละเอียด: จำนวนครั้ง, ชั่วโมงรวม, อัตราการใช้, เวลาจอดเฉลี่ย, สถานะตอนนี้, กราฟเวลาที่เริ่มจอด
-- ☐ อันดับช่องที่ใช้บ่อยที่สุด / น้อยที่สุด · ค่าเฉลี่ยตามแถว
-- ☐ **Export Excel** (ปุ่มทุกเฟรม 15–15.8) → Toast "กำลังสร้างไฟล์ Excel" บอกขอบเขตข้อมูล (เช่น 63 ช่องจอด · ชั้น B1 · 30 วัน) · ลง Audit Logs
-- seed: `reports/heat-map.json` · `floors/floors.json` (ยังไม่มีหน้าไหนอ่าน)
+- ☑ ตัวกรอง: อาคาร · ชั้น · 7 / 30 / 90 วัน · ค่าที่ใช้ระบายสี (จำนวนครั้ง / ชั่วโมงจอดรวม / อัตราการใช้) · ประเภทช่อง
+  - ชั่วโมงจอดรวมและอัตราการใช้มีเฉพาะ 30 วัน (Figma มีเฟรมเดียว) · 7 และ 90 วันแสดงจำนวนครั้งอย่างเดียว
+- ☑ ผังระบายสี 6 ระดับ (วาดใน `heat-map-canvas.tsx` จากผังที่แก้) + hover tooltip
+- ☑ คลิกช่องเพื่อเปิดรายละเอียด: จำนวนครั้ง, ชั่วโมงรวม, อัตราการใช้, เวลาจอดเฉลี่ย, สถานะตอนนี้, กราฟช่วงเวลาที่เริ่มจอด
+- ☑ อันดับช่องที่ใช้บ่อยที่สุด / น้อยที่สุด · ค่าเฉลี่ยตามแถว (แถว A–D)
+- ☑ **Export Excel** → Toast "กำลังสร้างไฟล์ Excel" บอกขอบเขตข้อมูล (เช่น 63 ช่องจอด · ชั้น B1 · 30 วัน) · ลง Audit Logs ผ่าน `exportHeatMapInfo()`
+- ☑ **อ่านผังที่แก้:** แผนที่และอันดับตามผังใน store `floors` · ข้อมูลความร้อนเป็น seed ของชั้น B1 ผูกกับ slot id ดังนั้น
+  - ช่องที่เพิ่มใหม่ในผังแสดง 0 ครั้ง · ช่องที่ถูกลบหายจากแผนที่และอันดับ
+  - ชั้นอื่นที่ไม่ใช่ B1 ไม่มีข้อมูลความร้อน แสดง "ชั้นนี้ยังไม่มีช่องจอด" และไม่มีปุ่ม Export ใช้งานได้
+  - ตัวกรองประเภทที่ผังไม่มีช่องแล้วจะกลับเป็น "ทุกประเภทช่อง"
+  - URL ที่ระบุชั้นหรือช่องที่มีเฉพาะในผังที่แก้ จะ fallback เป็น B1 / ช่องแรก
+- seed: `reports/heat-map.json` · `floors/floors.json` (อ่านผ่าน store `floors`)
 
 ### 6.11 System Settings — ต้น (Superadmin + Admin ตามสิทธิ์รายแท็บ)
 
@@ -439,7 +465,7 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 - ☑ แท็บประเภทช่องจอด:
   - เพิ่ม / แก้ไขชื่อ, ไอคอน, สี, ขนาดตั้งต้น
   - ตั้งค่าแยกต่อประเภทได้ว่าจะล็อกไม่ให้ลบหรือไม่ · ประเภทที่มีช่องจอดใช้อยู่ลบไม่ได้เสมอ
-  - ลบได้เฉพาะประเภทที่ไม่มีช่องใช้อยู่ (แสดงเหตุผลเมื่อปุ่มลบถูกปิดใช้งาน)
+  - ลบได้เฉพาะประเภทที่ไม่มีช่องใช้อยู่ (แสดงเหตุผลเมื่อปุ่มลบถูกปิดใช้งาน) · จำนวนช่องที่ใช้อยู่นับจากผังที่แก้ใน Parking Layout
 - ☑ แท็บค่าจอด:
   - ราคาต่อชั่วโมงตั้งต้น (> 0, ทศนิยมได้ 2 ตำแหน่ง) และตั้งราคาแยกตามประเภทช่องได้ · ช่องที่เว้นว่างใช้ราคาตั้งต้น
   - **จำนวนชั่วโมงที่จอดฟรี:** ฟรีชั่วโมงแรกของแต่ละ session, ค่าเริ่มต้น 0, ไม่นับใหม่หลังชำระ · ลูกค้าเห็นยอด 0 บาทและไม่ต้องเลือกวิธีชำระเมื่ออยู่ในช่วงฟรี
@@ -483,11 +509,11 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 - ☑ รายละเอียด: ทะเบียน, ประเภทรถ, เวลาเข้า, เวลาจอด, ยอดพร้อมวิธีคิด · `?state=paid` แสดง "ไม่มียอดค้างชำระ"
 - ☑ ยอดคำนวณจาก `settings.freeParkingHours` โดยคิดฟรีจากชั่วโมงแรกของ session เดิม · ชั่วโมงที่เกินปัดขึ้นตามชั่วโมงเริ่มต้น · ยอด 0 บาทแสดงสถานะไม่มียอดค้างชำระและไม่เปิดขั้นตอนชำระ
 - ☑ หน้า QR: QR จำลอง PromptPay, นับถอยหลัง, ปุ่มบันทึกรูป และสร้าง QR ใหม่เมื่อหมดอายุหรือไม่สำเร็จ
-- ☑ สำเร็จ: เลขที่ธุรกรรม + เวลาที่ต้องออก
+- ☑ สำเร็จ: เลขที่ธุรกรรม + เวลาที่ต้องออก · จ่ายสำเร็จ (จำลอง) เรียก `recordMockPayment()` บันทึกรายการลง store `payments` ตั้ง `fee` ของ session และลง Audit Logs ("ชำระค่าจอด") · ราคาตามประเภทช่องอ่านจากผังที่แก้ (ชั้น `b1`)
 - ☑ จ่ายแล้วแต่ออกไม่ทันเวลา (15 นาที) → ถ้าเปิดสวิตช์คิดค่าจอดใหม่ แสดงยอดเพิ่ม (ปัดขึ้นเป็นชั่วโมงจากเวลาจ่ายล่าสุด) และปุ่มสร้าง QR · ทดสอบด้วย `?vehicle=sess_customer_003&step=detail&state=paid&paidAt=2026-10-17T20:30` (คำนวณ ณ 21:00) · ปิดสวิตช์แล้วไม่คิดเพิ่ม · ข้อความในหน้าสำเร็จ (17.7): "หากเกิน 15 นาที ต้องชำระค่าจอดเพิ่ม โดยคิดใหม่นับจากเวลาที่ชำระครั้งนี้"
 - ☑ `sessionId` ใน URL เป็น UUID สุ่ม ไม่ใช่ทะเบียน
 - ☑ ธีมสว่างเท่านั้น · กว้างสูงสุด 480px
-- seed Customer: `customer/customer-sessions.json` มีทะเบียนตัวอย่างไม่ซ้ำ 20 ทะเบียน และรายการซ้ำสำหรับทดสอบกรณีหลายคัน · รถหลักของระบบและหน้าอื่นยังใช้ `sessions/sessions.json` · seed อื่น: `payments/payments.json` · `banks/banks.json` · `settings/settings.json` · หน้า Customer อยู่ที่ `/pay`
+- seed Customer: `customer/customer-sessions.json` มีทะเบียนตัวอย่างไม่ซ้ำ 20 ทะเบียน และรายการซ้ำสำหรับทดสอบกรณีหลายคัน · `useCustomerSessions()` (`customer-store.ts`) รวม seed ชุดนี้กับ session ที่เก็บใน store `sessions` (รถที่ Kiosk สร้างระหว่างใช้งานค้นเจอที่ `/pay`) · รถหลักของระบบและหน้าอื่นใช้ `sessions/sessions.json` · seed อื่น: `payments/payments.json` · `banks/banks.json` · `settings/settings.json` · หน้า Customer อยู่ที่ `/pay`
 
 ### 6.13 Kiosk ทางเข้า / ทางออก — ต้น
 
@@ -500,13 +526,14 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
   - แนวนอน 1920×1080 (เฟรม 16 / 18 เดิม): กล้องซ้าย 1080 · รายละเอียดขวา
   - แนวตั้ง 1080×1920: เรียงบนลงล่าง กล้อง → ผลอ่านป้าย → (ทางเข้า) ช่องว่าง → รายละเอียด
   - 5:4 1280×1024: ยังเป็นซ้าย–ขวา แต่กล้องกว้าง 640 · ข้อความที่ยาวเกินตัดบรรทัด · ทางเข้า: ป้ายประเภทช่องว่างขึ้นแถวใหม่ใต้ตัวเลข
-- ☑ ทางเข้า: แสดงอัตราค่าจอด + ช่องว่างแยกประเภทจาก seed เซนเซอร์ · เต็มแล้วไม้กั้นไม่เปิด · บันทึกแล้วแสดง QR ไปหน้าลูกค้า
+- ☑ ทางเข้า: แสดงอัตราค่าจอด + ช่องว่างแยกประเภทจากผังที่แก้ (สถานะว่าง / ไม่ว่างของช่องเป็น seed เซนเซอร์) · เต็มแล้วไม้กั้นไม่เปิด · บันทึกแล้วแสดง QR ไปหน้าลูกค้า
 - ☑ ทางออก:
   - แสดงเวลาเข้า–ออก, เวลาจอดทั้งหมด, ค่าจอด + PromptPay QR
   - จ่ายแล้ว → ไม้กั้นเปิด
   - จ่ายทางเว็บแล้ว → เปิดทันที
 - ☑ **ไม่มีปุ่มเรียกพนักงาน** · ไม่มี hover · ธีมสว่างเท่านั้น
 - ☑ ช่วงหน้าบ้านล้วน: รองรับ `?state=` เพื่อเปิดแต่ละ state ตรง ๆ (เช่น `/kiosk/exit?state=fee`) · `?demo=1` แสดงตัวควบคุมสำหรับทดสอบกล้อง / การชำระจำลอง
+- ☑ ทางเข้าสร้าง session ใหม่ (`createSession()` · `slot` เป็น `null`) ลง store `sessions` และ Audit Logs ("บันทึกเวลาเข้ารถทะเบียน …") · ทางออกตั้ง `exitAt` และลง Audit Logs · ช่องว่างแยกประเภทที่ทางเข้าอ่านจากผังที่แก้ (ชั้น `b1`)
 - ☑ seed: `sessions/sessions.json` · `floors/floors.json` · `settings/settings.json` · การสร้าง session / payment ใหม่เก็บใน localStorage ผ่าน `src/db/store.ts` เท่านั้น
 - หมายเหตุ: กล้องและ QR เป็น mock สำหรับทดสอบ ไม่เชื่อม CCTV, payment gateway หรือรับชำระเงินจริง
 
@@ -540,20 +567,21 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 |---|---|---|---|
 | `user/user.json` | ผู้ใช้ demo 2 บัญชี `superadmin` · `admin` (อีเมล `@autoparking.co`), Role, สิทธิ์ราย page (System Settings แยก 3 แท็บ), ธีมตั้งต้น · **ไม่มีรหัสผ่าน** (ไฟล์นี้ import ได้เฉพาะ `user-store.ts` ฝั่ง server แต่ type ใน `users.ts` ที่ client import ได้ จึงห้ามเก็บรหัสผ่านใน JSON เด็ดขาด) | ไม่เก็บใน localStorage · การเพิ่ม / แก้ / ลบผู้ใช้เก็บในหน่วยความจำของ server (restart แล้วกลับเป็น seed) · ธีมที่เลือกเก็บที่ `prefs` (key = user id) | Login, Users, Account, Sidebar |
 | `user/credentials.json` | รหัสผ่าน demo (`pass`) ราย user id | ไม่เก็บ · **import ได้เฉพาะ `src/db/auth/auth-actions.ts`** (ฝั่ง server) · รหัสผ่านที่ตั้งใหม่เก็บในหน่วยความจำของ server (`password-store.ts`) | Login, Set password, Account |
-| `floors/floors.json` | อาคาร A → ชั้น B1 (48 × 32 ม., 63 ช่อง A–D พร้อมสถานะ / ประเภท / `note`, วัตถุบนผัง: เลน ลูกศร เสา ทางเข้า–ออก ลิฟต์ บันได ประตู) และ B2 (ว่าง) · พิกัดเป็นเมตรจากมุมซ้ายบนของชั้น · อ่านผ่าน `getFloors()` (`countSlotsByType` / `countSlotsByStatus` นับจากช่อง) | seed อย่างเดียวก่อน · ยังไม่มี store (ผังที่กดบันทึก / สถานะที่ผู้ดูแลตั้งจะเพิ่มทีหลัง) | ยังไม่มีหน้าไหนอ่าน (วางแผนไว้: Parking Layout, Heat Map) |
+| `floors/floors.json` | อาคาร A → ชั้น B1 (48 × 32 ม., 63 ช่อง A–D พร้อมสถานะ / ประเภท / `note`, วัตถุบนผัง: เลน ลูกศร เสา ทางเข้า–ออก ลิฟต์ บันได ประตู) และ B2 (ว่าง) · พิกัดเป็นเมตรจากมุมซ้ายบนของชั้น · อ่านผ่าน `getFloors()` (`countSlotsByType` / `countSlotsByStatus` นับจากช่อง) | `floors` · เก็บผังที่กดบันทึกจากหน้า Parking Layout ใน `autoparking:v1:floors` (`parking-layout-store.ts`) · ตัวตรวจรับประเภทช่องที่เพิ่มจาก Settings ได้ · ทุกหน้าที่แสดงผังอ่านจากที่นี่ผ่าน `useParkingLayout()` (ไม่เรียก `getFloors()` ตรง ๆ ยกเว้นตัวตรวจ seed ฝั่ง server) | Parking Layout, Dashboard, Heat Map, Settings, Financial Overview, Kiosk, Customer Web |
 | `slot-types/slot-types.json` | ประเภทช่องจอด 6 แบบ: รถยนต์ทั่วไป · EV · ผู้พิการ · VIP (ค่าตั้งต้น) และ รถตู้ / รถใหญ่ · มอเตอร์ไซค์ — ไอคอน lucide, ชื่อ token สี, ขนาดตั้งต้น (ม.) · อ่านผ่าน `getSlotTypes()` · จำนวนช่องที่ใช้อยู่นับจาก floors ไม่เก็บในไฟล์นี้ | seed คงที่และการเปลี่ยนแปลงใน Settings เก็บใน store `autoparking:v1:slot-types` | Settings, Parking Layout |
-| `sessions/sessions.json` | รถเข้า–ออก 48 คัน (Figma 14 / 14.14 / 14.15, Dashboard 12 / 12.35, Financial 13 / 13.4 / 13.13) · ฟิลด์ `id` (`sess_001`…) `plate` `province` `vehicleType` `floor` `slot` `entryAt` `exitAt` `entryGate` `entryImage` `fee` · วันที่รูปแบบ `YYYY-MM-DD HH:MM` · `vehicleType` เป็น `null` ได้ (กล้องยังไม่จัดประเภท / Figma ไม่แสดง) และ `slot` เป็น `null` ได้ (ไม่ทราบช่อง ใช้กับกข 1234 กรุงเทพฯ / นนทบุรี / 1กข 1234 ซึ่งยังจอดอยู่) · `exitAt` เป็น `null` = ยังจอดอยู่ และ `fee` เป็น `null` = ยังไม่ชำระ · ช่อง `slot` ที่ไม่ใช่ `null` ต้องมีอยู่ในชั้น `floor` · อ่านผ่าน `getSessions()` / `isParked()` · ตรวจ schema ด้วย `session-schema.ts` ถ้าข้อมูลไม่ผ่านจะ throw | seed อย่างเดียวก่อน · ยังไม่มี store (รถเข้า–ออกที่เพิ่มระหว่างใช้งานจะเพิ่มทีหลัง) | Activity Log, Dashboard, Financial Overview, Kiosk |
+| `sessions/sessions.json` | รถเข้า–ออก 48 คัน (Figma 14 / 14.14 / 14.15, Dashboard 12 / 12.35, Financial 13 / 13.4 / 13.13) · ฟิลด์ `id` (`sess_001`…) `plate` `province` `vehicleType` `floor` `slot` `entryAt` `exitAt` `entryGate` `entryImage` `fee` · วันที่รูปแบบ `YYYY-MM-DD HH:MM` · `vehicleType` เป็น `null` ได้ (กล้องยังไม่จัดประเภท / Figma ไม่แสดง) และ `slot` เป็น `null` ได้ (ไม่ทราบช่อง ใช้กับกข 1234 กรุงเทพฯ / นนทบุรี / 1กข 1234 ซึ่งยังจอดอยู่) · `exitAt` เป็น `null` = ยังจอดอยู่ และ `fee` เป็น `null` = ยังไม่ชำระ · ช่อง `slot` ที่ไม่ใช่ `null` ต้องมีอยู่ในชั้น `floor` · อ่านผ่าน `getSessions()` / `isParked()` · ตรวจ schema ด้วย `session-schema.ts` ถ้าข้อมูลไม่ผ่านจะ throw | `sessions` · รถเข้า–ออกที่เพิ่ม / แก้ระหว่างใช้งาน (`createSession` · `updateSession`) เก็บใน `autoparking:v1:sessions` · ตัวตรวจฝั่ง browser ยอมรับช่องที่อยู่ในผังที่แก้หรือใน seed ส่วนตัวตรวจ seed ฝั่ง server (`loadSessions`) ตรวจกับ seed | Activity Log, Dashboard, Financial Overview, Kiosk, Customer Web |
 | `customer/customer-sessions.json` | mock เฉพาะ Customer: 22 session ที่ยังจอด ครอบคลุมทะเบียนที่ไม่ซ้ำ 20 ทะเบียน และรายการทะเบียนซ้ำเพื่อทดสอบผลหลายคัน (ค้น กข 1234 พบ 4 รายการ รวมต่างจังหวัดและต่างหมวด) · ใช้ schema / validator กลางจาก `sessions/session-schema.ts` โดยไม่โหลด seed `sessions.json` · อ่านผ่าน `getCustomerSessions()` | seed คงที่ ไม่มี store | Customer Web |
-| `payments/payments.json` | รายการชำระ 30 รายการตาม Financial 13 / 13.4 / 13.13 · ฟิลด์ `ref` (`PP…`) `sessionId` `amount` `method` (`"qr"` \| `"bank"`) `bank` `paidAt` · ทุกแถวเป็น PromptPay QR (`bank` เป็น `null`) · `amount` ต้องเท่ากับ `fee` ของ session และ `bank` ต้องเป็นรหัสใน `banks.json` เมื่อ `method` เป็น `"bank"` · อ่านผ่าน `getPayments()` / `paymentForSession()` · `payments.ts` ตรวจด้วย `isPaymentList` ตอนโหลด ถ้าไม่ผ่านจะ throw · Customer Web จำลองสถานะชำระผ่าน query และ `openBankApp()` ไม่ได้อ่านรายการ seed นี้ | seed อย่างเดียวก่อน · ยังไม่มี store | Financial Overview, Dashboard |
+| `payments/payments.json` | รายการชำระ 30 รายการตาม Financial 13 / 13.4 / 13.13 · ฟิลด์ `ref` (`PP…`) `sessionId` `amount` `method` (`"qr"` \| `"bank"`) `bank` `paidAt` · ทุกแถวเป็น PromptPay QR (`bank` เป็น `null`) · `amount` ต้องเท่ากับ `fee` ของ session และ `bank` ต้องเป็นรหัสใน `banks.json` เมื่อ `method` เป็น `"bank"` · อ่านผ่าน `getPayments()` / `paymentForSession()` · `payments.ts` ตรวจด้วย `isPaymentList` ตอนโหลด ถ้าไม่ผ่านจะ throw · Customer Web จำลองสถานะชำระผ่าน query และ `openBankApp()` ไม่ได้อ่านรายการ seed นี้ | `payments` · รายการชำระใหม่จากฝั่ง Customer / Kiosk (`recordMockPayment()`) เก็บใน `autoparking:v1:payments` ต่อหน้ารายการ seed · ตรวจกับ session ที่เก็บไว้ | Financial Overview, Dashboard, Customer Web, Kiosk |
 | `banks/banks.json` | ธนาคารสำหรับ Mobile Banking 6 แห่งตามลำดับ 17.10: `KBANK` กสิกรไทย · `SCB` ไทยพาณิชย์ · `BBL` กรุงเทพ · `KTB` กรุงไทย · `BAY` กรุงศรี · `TTB` ทีทีบี (`id` + `name`) · อ่านผ่าน `getBanks()` | ไม่เก็บ (seed คงที่) | Customer Web |
 | `audit/audit-logs.json` | ประวัติการใช้งาน 20 เคสตาม Figma 08 / 08.19 พร้อมข้อมูล drawer 08.2, 08.20–08.38 (`title`, `changes`, `extras`) · `audit.ts` ตรวจด้วย `isAuditLog` ตอนโหลด ถ้าไม่ผ่านจะ throw · ในไฟล์เป็นวันที่ตาม Figma (16–17 ต.ค. 2026 = `FIGMA_AUDIT_SEED`) แต่ `AUDIT_SEED` ที่แอปแสดงเลื่อนวันด้วย `shiftSeedDates()` ให้วันล่าสุดเป็นเมื่อวานของนาฬิกาจริง · ข้อความที่มีวันที่อยู่ในตัว (เช่น "11–17 ต.ค. 2026") ไม่เลื่อน | `audit` (ทุกครั้งที่เรียก `audit()`) · seed ไม่ถูกเขียนลง store แต่แสดงต่อท้ายรายการที่เก็บไว้ | Audit Logs |
-| `reports/*.json` (`dashboard` · `financial` · `activity` · `heat-map`) | ตัวเลขสรุปที่คำนวณไว้แล้วของ 4 หน้า (Dashboard 12, Financial 13, Activity Log 14, Parking Heat Map 15) ตามที่แต่ละเฟรมใน Figma แสดง **ไม่ปรับให้ตรงกันข้ามหน้า** (เช่น Heat Map 7 วัน 1,402 ครั้ง ส่วน Activity 1,395) · เก็บเฉพาะช่วงที่ Figma มีเฟรม `getXxx()` ใน `reports.ts` คืน `null` ถ้าไม่มีช่วงนั้น · ค่าที่อ่านจากเส้นกราฟมี `approx: true` · ค่าที่คำนวณได้ **ไม่เก็บ**: จำนวนช่อง / การแจ้งเตือน (จาก `floors`), อันดับช่องใช้มาก–น้อย, ค่าเฉลี่ยตามแถว, รายรับ 14 วัน (`getDailyRevenue` จากรายวันของ `financial`) | seed อย่างเดียว · ไม่มี store | ยังไม่มีหน้าไหนอ่าน (วางแผนไว้: Dashboard, Financial Overview, Activity Log, Parking Heat Map) |
+| `reports/*.json` (`dashboard` · `financial` · `activity` · `heat-map`) | ตัวเลขสรุปที่คำนวณไว้แล้วของ 4 หน้า (Dashboard 12, Financial 13, Activity Log 14, Parking Heat Map 15) ตามที่แต่ละเฟรมใน Figma แสดง **ไม่ปรับให้ตรงกันข้ามหน้า** (เช่น Heat Map 7 วัน 1,402 ครั้ง ส่วน Activity 1,395) · เก็บเฉพาะช่วงที่ Figma มีเฟรม `getXxx()` ใน `reports.ts` คืน `null` ถ้าไม่มีช่วงนั้น · ค่าที่อ่านจากเส้นกราฟมี `approx: true` · ค่าที่คำนวณได้ **ไม่เก็บ**: จำนวนช่อง / การแจ้งเตือน (จาก `floors`), อันดับช่องใช้มาก–น้อย, ค่าเฉลี่ยตามแถว, รายรับ 14 วัน (`getDailyRevenue` จากรายวันของ `financial`) | seed อย่างเดียว · ไม่มี store (ข้อมูลที่คำนวณจากผัง / session / ผลชำระ คำนวณสดในหน้า ไม่เก็บในไฟล์นี้) | Dashboard, Financial Overview, Activity Log, Parking Heat Map |
 | `settings/settings.json` | ตาม Figma 10 / 10.3: ชื่อสาขา (`branchName` "สาขาสยาม"), โลโก้สาขา (`branchLogo`), ราคาตั้งต้นต่อชั่วโมง (`pricePerHour` 20 บาท), ราคาแยกตามประเภทช่อง (`pricePerHourBySlotType`, ค่าว่างใช้ราคาตั้งต้น), ชั่วโมงจอดฟรี (`freeParkingHours` ค่าเริ่มต้น 0), เวลาออกหลังชำระ (`exitGraceMinutes` 15 นาที), คิดค่าจอดใหม่เมื่อออกเกินเวลา (`recalcOvertime` เปิด) · `settings.ts` ตรวจ JSON ตอนโหลด ถ้าไม่ผ่านจะ throw · ค่าที่บันทึกก่อนเพิ่มฟิลด์ใหม่จะใช้ค่าเริ่มต้นเดิม | `settings` · เก็บค่าที่ผู้ดูแลแก้ไขใน `autoparking:v1:settings` | Login (ชื่อสาขา), Sidebar, Customer Web, Settings |
 
 กติกา:
 - ใช้ตัวเลขชุดเดียวกับใน Figma (เช่น ทะเบียน `ผบ 9370`, ช่อง `B-07`, รายรับ `฿10,080`) จะเทียบหน้าจอกับเฟรมได้ง่าย
 - หน้าห้าม import JSON ตรง ๆ และห้ามเรียก `localStorage` / `sessionStorage` เอง ให้เรียกผ่านฟังก์ชันกลาง (ข้อยกเว้นเดียวคือ `next-themes` ที่เขียน key `autoparking:v1:theme` เอง) วันที่มี backend จะแก้แค่ฟังก์ชันนั้น ส่วนหน้าไม่ต้องแตะ
 - localStorage ผูกกับ browser และโดเมน · demo 3 ฝั่ง (Admin / Customer / Kiosk) ต้องเปิดใน browser เดียวกัน · อยากกลับไปเป็นค่าตาม Figma ให้เรียก `resetStore()` · restart server แล้วเปิดหน้าใดก็ได้ใน browser จะเรียก `resetStore()` ให้เองหนึ่งครั้ง (เทียบ boot id ของ server กับค่าใน key `autoparking:v1:boot` ผ่าน `syncBootId()` ใน `store.ts` · ล้างทุก key `autoparking:v1:*` รวม key ธีมของ `next-themes`) · **ข้อจำกัด:** ถูกต้องเฉพาะ `next start` process เดียว ถ้ารันหลาย instance แต่ละตัวมี boot id ของตัวเอง browser จะรีเซ็ตบ่อยเกินไป
+- ผังที่จอด: ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts()` · `freeByType()` · `paymentRows()` · ตัวจัดอันดับ Heat Map) รับ `buildings` เป็น parameter และ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server (`floors.ts` · `reports.ts` · `session-schema.ts` · `heat-map-model.ts` · `page.tsx`) ห้าม import `parking-layout-store.ts` เพราะเป็น client module
 - ห้ามใส่ข้อมูลจริงของคน (ชื่อ, อีเมล, ทะเบียนจริง) ลงใน mock
 - รูปตอนเข้าใช้ภาพตัวอย่างใน `public/mock/entry/` ห้ามใช้รูปรถจริงที่เห็นทะเบียน (โฟลเดอร์นี้ยังไม่มี และทุก session มี `entryImage` เป็น `null` ไปก่อน)
 
@@ -597,7 +625,8 @@ PM (อ๊อด) เป็นผู้ตัดสิน ระหว่าง�
 | ล็อกการเข้าสู่ระบบ | ใส่รหัสผิดครบ **5 ครั้ง** ล็อก **15 นาที** (ตัวนับอยู่ในหน่วยความจำของ server) |
 | user และสิทธิ์ | อยู่ในหน่วยความจำของ server ทับ seed `user.json` ที่คงที่ · restart แล้วกลับเป็น seed (localStorage ของ browser ก็รีเซ็ตตามเมื่อเปิดหน้าถัดไป) |
 | ไฟล์ test | `*.test.ts(x)` ไม่ commit (ต่างคนต่างเก็บในเครื่อง) · `vitest.config.mts` กับ `vitest.setup.ts` อยู่ใน repo |
-| ตัวเลขของ seed | แต่ละหน้าใช้ตัวเลขตามที่เฟรมของหน้านั้นแสดงใน Figma **ไม่ปรับให้ตรงกันข้ามหน้า** (ดูข้อ 8) |
+| ตัวเลขของ seed | แต่ละหน้าใช้ตัวเลขตามที่เฟรมของหน้านั้นแสดงใน Figma **ไม่ปรับให้ตรงกันข้ามหน้า** (ดูข้อ 8) · ข้อยกเว้น: การ์ด "ว่างแยกตามประเภท" บน Dashboard ตามผังจริง (24/51 · 1/4) |
+| ผังที่จอด | ผังที่แก้ในหน้า Parking Layout เป็นข้อมูลตัวเดียว (store `floors`) ที่ทุกหน้าอ่าน · ข้อมูลความร้อนของ Heat Map เป็นของชั้น B1 เท่านั้น |
 
 **ยังรอตัดสินใจ**
 
