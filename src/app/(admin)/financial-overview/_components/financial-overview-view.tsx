@@ -41,6 +41,7 @@ import {
   type FinancialPeriod,
   type FinancialSlotType,
 } from "@/db/reports/reports";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt } from "@/utils/format";
@@ -78,13 +79,14 @@ const ICON_BUTTON = "size-8 px-0";
 
 export function FinancialOverviewView({ initialView, initialKey }: { initialView: View; initialKey?: string }) {
   const slotTypes = useSlotTypes();
+  const buildings = useParkingLayout();
   const [state, setState] = useState<{ view: View; period: FinancialPeriod }>(() => ({
     view: initialView,
     period: resolvePeriod(initialView, initialKey),
   }));
   const { view, period } = state;
   const data = getFinancial(period);
-  const payments = paymentRows(period, slotTypes);
+  const payments = paymentRows(period, slotTypes, buildings);
 
   const [exportToast, setExportToast] = useState({ open: false, done: false, description: "" });
   const [exporting, setExporting] = useState(false);

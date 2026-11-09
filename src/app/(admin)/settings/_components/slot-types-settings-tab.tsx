@@ -21,7 +21,8 @@ import { Button } from "@/components/tailgrids/core/button";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { Input } from "@/components/tailgrids/core/input";
 import { audit } from "@/db/audit/audit";
-import { getFloors } from "@/db/floors/floors";
+import type { Building } from "@/db/floors/floors";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import {
   addSlotType,
   deleteSlotType,
@@ -74,9 +75,9 @@ function getIcon(id: string): LucideIcon {
   return ICONS.find((item) => item.id === id)?.icon ?? SquareParking;
 }
 
-function getUsageCounts(): ReadonlyMap<string, number> {
+function getUsageCounts(buildings: readonly Building[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
-  getFloors().forEach((building) =>
+  buildings.forEach((building) =>
     building.floors.forEach((floor) =>
       floor.slots.forEach((slot) =>
         counts.set(slot.type, (counts.get(slot.type) ?? 0) + 1),
@@ -228,7 +229,8 @@ export function SlotTypesSettingsTab({
   onSaved: (message: string) => void;
 }) {
   const types = useSlotTypes();
-  const usageCounts = useMemo(() => getUsageCounts(), []);
+  const buildings = useParkingLayout();
+  const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
   const [editing, setEditing] = useState<SlotType | null>(null);
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
   const [error, setError] = useState("");
