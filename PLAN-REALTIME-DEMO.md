@@ -1,0 +1,491 @@
+# PLAN — ระบบ Realtime Demo (จำลองทั้งระบบผ่าน Kiosk)
+
+> เอกสารส่งมอบงานให้ทีมที่รับช่วงต่อ · เขียนจากโค้ดบน `dev` ที่ commit `25db90b` (9 พ.ย. 2026)
+> ทุกข้อที่ระบุ "ตรวจจากโค้ด" มีไฟล์และบรรทัดกำกับ · ข้อที่ยังไม่ได้ตรวจ (เช่น เทียบกับ Figma) เขียนไว้ชัดว่ายังไม่ตรวจ
+> อ่านคู่กับ [README.md](./README.md) (ข้อ 4, 6, 8) และ [AGENTS.md](./AGENTS.md) (กฎของ store, สิทธิ์, Git)
+
+---
+
+## 0. สรุปสั้น
+
+**เป้าหมาย:** ทำให้ทั้งโปรเจกต์ทำงานเหมือนระบบจริงแบบ realtime ในหน้าบ้านล้วน โดย
+
+1. ข้อมูลทั้งหมดอยู่ใน `localStorage` (ผ่าน `src/db/store.ts`) เริ่มจาก **seed** เป็นข้อมูลตั้งต้น
+2. **restart server ทุกครั้ง → ข้อมูลกลับเป็น seed** (ทำไว้แล้วระดับ "เปิดหน้าถัดไป" ดูข้อ 2.1 · งานนี้ทำให้ครอบคลุมแท็บที่เปิดค้างอยู่ด้วย)
+3. **Kiosk ทางเข้า** มีปุ่มจำลอง → ขึ้นฟอร์มให้กรอก **ทะเบียน · จังหวัด · ช่องจอด**
+4. **Kiosk ทางออก** มีปุ่มจำลอง → ขึ้นฟอร์มให้กรอก **ทะเบียน · จังหวัด**
+5. รถเข้า / ออก / ชำระเงินที่จำลอง ต้องไปปรากฏ **ทันที** ในทุกหน้าที่เกี่ยวข้อง (Dashboard · Parking Layout · Activity Log · Financial Overview · Heat Map · Customer Web `/pay` · Audit Logs) โดยไม่ต้อง refresh
+
+**"Realtime" ในเอกสารนี้ = หลายแท็บ / หลายหน้าต่างใน browser เดียวกัน** อัปเดตทันทีเมื่อ localStorage เปลี่ยน (ใช้ event `storage` ที่ `createStore` ทำไว้แล้ว + การแจ้งภายในแท็บเดียวกัน) · realtime ข้ามอุปกรณ์ต้องมี backend อยู่นอกขอบเขต (ดูข้อ 10)
+
+**ขนาดงาน (ประมาณ):** Phase 1–3 ≈ 6–8 วันคนทำ · Phase 4 (ตัวเลขสรุปของรายงาน) ≈ 6–9 วัน · Phase 5–6 ≈ 3–4 วัน · ผู้ตัดสินใจเรื่องออกแบบ: PM (อ๊อด) ข้อ 3
+
+---
+
+## 1. ขอบเขต
+
+### 1.1 ทำ (In scope)
+
+| # | งาน | เหตุผล |
+|---|---|---|
+| 1 | ฟอร์มจำลอง Kiosk ขาเข้า / ขาออก | เป็นจุดเริ่มของข้อมูลทั้งระบบ |
+| 2 | ให้ Kiosk เปลี่ยนสถานะช่องจอดในผัง (ว่าง ↔ ไม่ว่าง) | ผัง · Dashboard · Heat Map ต้องขยับตามรถ |
+| 3 | ทุกหน้าที่ยังอ่าน seed (`getSessions()` · `getPayments()` · fixture ใน `reports/*.json`) ให้อ่านข้อมูลสด | ข้อ 2.2 |
+| 4 | ตัวเลขสรุป (KPI · กราฟ · อันดับ) เปลี่ยนตามรถ / เงินที่จำลอง | ข้อ 3 (D1) |
+| 5 | restart server แล้วแท็บที่เปิดค้างก็กลับเป็น seed | ข้อ 2.1 |
+| 6 | แก้บั๊กและความไม่สอดคล้องที่ตรวจเจอ (ข้อ 8) | ส่งมอบให้สะอาด |
+| 7 | ตารางตรวจเทียบ Figma รายเฟรมให้เจ้าของหน้า (ข้อ 9) | เทียบ UI ที่ยังไม่ได้ตรวจ |
+
+### 1.2 ไม่ทำ (Out of scope)
+
+- realtime ข้ามเครื่อง / ข้ามอุปกรณ์ · backend, ฐานข้อมูลจริง, WebSocket, API route (ห้ามตาม AGENTS ข้อ "ขอบเขตตอนนี้")
+- กล้อง CCTV, AI อ่านป้าย, payment gateway จริง (ทุกอย่างเป็น mock)
+- แก้ **ข้อมูลใน seed** ให้ตรงกันข้ามหน้า (README ข้อ 8: แต่ละหน้าใช้ตัวเลขตามเฟรมของตัวเอง) · ความไม่ตรงของ **ข้อมูล** กับ Figma ไม่นับเป็นบั๊กในเอกสารนี้
+- `proxy.ts` (ทีมถือว่าเป็นงาน backend)
+- เทียบ UI กับ Figma อัตโนมัติ: Figma MCP ต้อง authorize ก่อน (ข้อ 9.1) จึงยังไม่ได้เทียบ
+
+### 1.3 เกณฑ์สำเร็จของทั้งงาน (Definition of Done)
+
+1. ทำตาม **สคริปต์สาธิต** (ข้อ 6) ได้ครบทุกขั้นโดยไม่ refresh หน้าใดเลย
+2. restart `next start` แล้ว เปิดหน้าใดก็ได้ (หรือแท็บที่เปิดค้างหลังไม่เกิน 10 วินาที) ข้อมูลทุกโดเมนกลับเป็น seed
+3. ไม่มีหน้าไหนอ่านข้อมูลธุรกรรมจาก seed ตรง ๆ (`getSessions()` · `getPayments()` · `getFloors()`) ยกเว้นตัวตรวจ seed ฝั่ง server ที่ระบุไว้
+4. `npx tsc --noEmit` · `npm run lint` (0 error) · `npm test` · `npm run build` ผ่าน
+5. ตรวจที่ 1440px (Admin) · 390px (Customer) · 1920×1080 / 1080×1920 / 1280×1024 (Kiosk) ทั้งธีมสว่างและมืด (ไม่ overflow · console ไม่มี error · ไม่มี hydration warning)
+6. บั๊กระดับ High / Medium ในข้อ 8 ถูกแก้หรือมีเหตุผลที่ PM รับทราบ
+
+---
+
+## 2. สถานะปัจจุบัน (As-is) — ตรวจจากโค้ด
+
+### 2.1 สิ่งที่มีอยู่แล้ว (ต่อยอดได้ ไม่ต้องสร้างใหม่)
+
+| เรื่อง | ที่อยู่ | หมายเหตุ |
+|---|---|---|
+| Store ใน localStorage | `src/db/store.ts` (`createStore`) | key `autoparking:v1:<โดเมน>` · อ่านครั้งแรกจาก seed · ตรวจรูปแบบก่อนใช้ · fallback in-memory · `subscribe` / `useSyncExternalStore` |
+| ซิงก์ข้ามแท็บ | `store.ts` → `onStorage` (`window.addEventListener("storage")`) | แท็บอื่นอ่านค่าใหม่ทันทีที่แท็บหนึ่งเขียน · **ใช้ได้แล้วกับทุก store** |
+| Store 7 โดเมน | `audit` · `settings` · `prefs` · `sessions` · `payments` · `slot-types` · `floors` | โดเมนอื่นเป็น seed ล้วน (README ข้อ 8) |
+| Reset เมื่อ restart | `BootSync` (`src/app/_components/boot-sync.tsx`) → `getBootId()` → `syncBootId()` | **ทำงานครั้งเดียวตอนโหลดหน้า** (`useEffect` ครั้งเดียว) แท็บที่เปิดค้างไม่เห็นการ restart จนกว่าจะโหลดใหม่ |
+| โหมดจำลอง Kiosk | `/kiosk/entry?demo=1` · `/kiosk/exit?demo=1` (`kiosk-gate-view.tsx`) | ปุ่ม "จำลองอ่านป้ายทะเบียน" · "จำลองรับชำระเงิน" · "จำลองรถออกจากลานจอด" · "เปิดหน้าชำระเงิน" · ไม่มีฟอร์มกรอก |
+| session / payment สด | `sessions-store.ts` (`createSession` · `updateSession`) · `payments-store.ts` (`recordMockPayment`) | Kiosk สร้าง session · `/pay` จ่ายแล้วบันทึก payment + ตั้ง `fee` + Audit |
+| ผังที่แก้ได้ | `parking-layout-store.ts` (`useParkingLayout` · `saveParkingLayout`) | Dashboard · Heat Map · Settings · Financial · Kiosk · `/pay` อ่านผังนี้แล้ว (PR #60) |
+| Audit | `audit()` ใน `src/db/audit/audit.ts` | เรียกจาก login/logout · Users · Settings · Parking Layout · Kiosk · Customer · Export |
+| ตัวตรวจ session ฝั่ง browser | `sessions-store.ts` (`isStoredSessionList`) | ยอมรับช่องที่อยู่ในผังที่แก้ **หรือ** ใน seed → ลบช่องไม่ทำให้ sessions ถูก reset |
+
+### 2.2 แผนที่ข้อมูล: หน้าไหนอ่านอะไร (ช่องว่างของ realtime)
+
+✅ = อ่านข้อมูลสด (store hook) · ⚠️ = อ่านบางส่วนสด · ❌ = อ่าน seed / fixture (ไม่ขยับ)
+
+| หน้า | ข้อมูล | แหล่งปัจจุบัน | Realtime | ไฟล์ |
+|---|---|---|---|---|
+| Parking Layout | ผัง / สถานะช่อง | store `floors` | ✅ | `parking-layout-view.tsx` |
+| Dashboard | จำนวนช่อง · แจ้งเตือน · ว่างแยกประเภท | store `floors` | ✅ | `dashboard-data.ts` (`slotCounts` · `slotAlerts` · `freeByType`) |
+| Dashboard | KPI (รายรับ · รถเข้า · เวลาจอดเฉลี่ย) · กราฟเข้า–ออกรายชั่วโมง · รายรับ 14 วัน · การ์ดเปรียบเทียบ | fixture `reports/dashboard.json` + `financial.json` | ❌ | `dashboard-view.tsx` · `reports.ts` (`getDashboard` · `getDailyRevenue` · `getVehicleComparison`) |
+| Dashboard | ความเคลื่อนไหวล่าสุด (แถว) | `getSessions()` = **seed** | ❌ | `dashboard-data.ts:65` (`recentActivity`) |
+| Dashboard | ความเคลื่อนไหวล่าสุด (ตัวนับ "190 รายการ") | fixture | ❌ | `getRecentActivityCount()` |
+| Dashboard | ข้อความ "ข้อมูลล่าสุด 17 ต.ค. 2026 22:00" | ค่าคงที่ | ❌ | `dashboard-view.tsx:30` |
+| Financial Overview | แถวรายการชำระ | `getSessions()` + `getPayments()` = **seed** | ❌ | `payment-rows.ts:44,51` |
+| Financial Overview | KPI · กราฟ · แยกตามประเภท / ระยะเวลา | fixture `reports/financial.json` | ❌ | `reports.ts` (`getFinancial`) |
+| Activity Log | ตารางรายการเข้า–ออก | `getSessions()` = **seed** | ❌ | `activity-log-view.tsx:132` |
+| Activity Log | KPI · ช่วงเวลาหนาแน่น · กราฟประเภทรถ | คำนวณจาก seed sessions + fixture | ❌ | `activity-stats.ts` · `reports/activity.json` |
+| Heat Map | แผนที่ / อันดับ (ตามผัง) | store `floors` (รูปทรง) + fixture `reports/heat-map.json` (จำนวนครั้ง) | ⚠️ | `heat-map-view.tsx` · `reports.ts` |
+| Heat Map | หัวกราฟ "… ครั้งที่จอด" · จำนวนครั้ง / ชั่วโมง / อัตราการใช้ | fixture | ❌ | `data.header` ใน `heat-map.json` |
+| Customer Web `/pay` | ค้นหาทะเบียน | `useCustomerSessions()` = seed Customer + store `sessions` | ✅ | `customer-store.ts` |
+| Customer Web `/pay/[sessionId]` | ตรวจ session ฝั่ง server | seed + รูปแบบ id (`sess_<uuid v4>`) | ⚠️ (session สดผ่านด้วยรูปแบบ id) | `pay/[sessionId]/page.tsx:30` |
+| Kiosk | ช่องว่างแยกประเภท · ค่าจอด | store `floors` · `settings` · `payments` | ✅ | `kiosk-gate-view.tsx` |
+| Audit Logs | รายการ | store `audit` | ✅ | `audit-logs-view.tsx` |
+| Settings | ค่า · ประเภทช่อง · ตัวนับช่องที่ใช้อยู่ | store `settings` · `slot-types` · `floors` | ✅ | `*-settings-tab.tsx` |
+
+> สรุป: **ธุรกรรมสด (session / payment) มีแล้วใน store แต่หน้า Admin เกือบทั้งหมดยังไม่อ่าน** และตัวเลขสรุปทั้งหมดเป็น fixture ที่คำนวณไว้แล้ว นี่คือก้อนงานใหญ่ที่สุด (Phase 3–4)
+
+---
+
+## 3. ข้อตัดสินใจเรื่องออกแบบ (ต้องให้ PM ยืนยันก่อนเริ่ม Phase ที่เกี่ยวข้อง)
+
+> แต่ละข้อมี **คำแนะนำ** ของผู้เขียนเอกสาร · ระหว่างรอคำตอบให้ทำตามคำแนะนำได้ แต่ถ้า PM ตัดสินต่างต้องแก้งานของ Phase นั้น
+
+### D1 — ตัวเลขสรุปของรายงานจะ "ขยับตามรถที่จำลอง" อย่างไร (ใหญ่ที่สุด · กระทบ Phase 4)
+
+ปัญหา: Dashboard / Financial / Activity / Heat Map ใช้ fixture ที่คำนวณไว้ให้ตรงเฟรม Figma (เช่น "รถเข้า 181 คัน", "รายรับ ฿10,080") ซึ่ง **ไม่ได้มาจาก** `sessions.json` (48 คัน) ถ้าคำนวณใหม่จาก sessions ล้วน ตัวเลขตามเฟรม Figma จะหาย
+
+| ทางเลือก | วิธี | ข้อดี | ข้อเสีย |
+|---|---|---|---|
+| **A (แนะนำ) Delta overlay** | ค่าที่แสดง = fixture (ตั้งต้นตาม Figma) + ผลจาก session/payment ที่เกิดหลัง boot (id ไม่อยู่ใน seed) | ตอนเปิดครั้งแรกตรง Figma ทุกตัวเลข · รถที่จำลองทำให้ตัวเลขขยับถูกทิศ · ไม่ต้องแก้ seed | ต้องเขียนตัวรวมค่า (aggregator) ต่อ widget · ค่า "เวลาจอดเฉลี่ย" ต้องรวมแบบถ่วงน้ำหนัก |
+| B คำนวณใหม่ทั้งหมดจาก sessions | ทุกตัวเลขมาจาก sessions/payments | โค้ดสะอาด ตรงกันทุกหน้า | ตัวเลข Figma หายตั้งแต่เปิดครั้งแรก ต้องปรับ seed ให้ครบทุกช่วงเวลา (วัน/สัปดาห์/เดือน/ปี) |
+| C ตัวเลขสรุปไม่ขยับ | เฉพาะตารางรายการขยับ | งานน้อยที่สุด | ไม่ตรงเป้าหมาย "จำลองทุกอย่าง" |
+
+ผลต่อแผน: ถ้าเลือก A งาน Phase 4 ตามข้อ 5.4 · ถ้าเลือก B ต้องเพิ่มงานสร้าง seed ใหม่ (+5–8 วัน) และตัดข้อ "ตรงเฟรม Figma" ออกจากเกณฑ์สำเร็จ
+
+### D2 — ใครเป็นผู้เขียน "สถานะช่อง" และจะไม่ชนกับตัวแก้ผัง
+
+ปัญหา: ตอนนี้สถานะช่อง (`free | occupied | disabled | unknown`) อยู่ใน store `floors` พร้อมรูปทรงผัง และหน้า Parking Layout (โหมดแก้ไข) ถือ **ฉบับร่าง (draft)** ทั้งผังไว้ในหน่วยความจำจนกดบันทึก · ถ้า Kiosk เปลี่ยนสถานะช่องระหว่างที่คนแก้ผังค้างอยู่ แล้วกดบันทึก ฉบับร่างจะ **เขียนทับสถานะใหม่** (race)
+
+คำแนะนำ: ให้ Kiosk เขียนผ่านฟังก์ชันเฉพาะ `occupySlot` / `releaseSlot` ใน `parking-layout-store.ts` และให้ตัวแก้ผังตอน **บันทึก** นำสถานะล่าสุดจาก store มาทับสถานะใน draft ของช่องที่ id ตรงกัน (สถานะไม่ใช่สิ่งที่ผู้แก้ผังกำหนดอยู่แล้ว: แผงตั้งค่าช่องเขียนว่า "ว่าง / ไม่ว่าง จะมาจากเซนเซอร์ IoT") · ช่องที่ผู้แก้ผังกด "ปิดใช้งาน/ซ่อมบำรุง" (`disabled`) ยังเป็นของผู้แก้ผัง
+
+ทางเลือกอื่น: เก็บสถานะแยก store (`slot-status`) แล้วให้ทุกหน้าคำนวณ "สถานะจริง = overlay ?? สถานะในผัง" — สะอาดกว่าแต่แตะทุก reader ของผังอีกรอบ (≈ +2–3 วัน)
+
+### D3 — นาฬิกาของระบบ และเวลาของ seed session
+
+ปัญหา: `kiosk-gate-view.tsx:115` (`demoNow`) ล็อกเวลาเป็น **17 ต.ค. 2026 21:55** สำหรับ session ที่เข้าวันที่ 17 ต.ค. เพราะ seed `sessions.json` อ้างวันที่ตามเฟรม Figma · ถ้าใช้เวลาจริง (วันนี้ 9 พ.ย.) รถที่ "ยังจอดอยู่" ตั้งแต่ 17 ต.ค. จะมีค่าจอดหลายพันบาท · ส่วน Audit seed แก้ปัญหานี้ด้วย `shiftSeedDates()` (เลื่อนวันที่ให้รายการล่าสุดเป็น "เมื่อวาน")
+
+คำแนะนำ: ใช้นาฬิกาจริงทุกที่ แล้วเลื่อนวันที่ของ seed sessions / payments ตอนโหลด (ฝั่ง client เหมือน `shiftSeedDates`) ให้ session ที่ยังจอดอยู่เริ่มภายใน 2–6 ชั่วโมงก่อน "ตอนนี้" ถ้าไม่เลื่อน ต้องคง `demoNow` ไว้และให้ session ที่จำลองใช้เวลาจริง (สองระบบเวลาในหน้าเดียว → ยุ่งกว่า)
+
+### D4 — ประเภทรถ (`vehicleType`) ของรถที่จำลอง
+
+ฟอร์มที่ PM กำหนดมีแค่ ทะเบียน · จังหวัด · ช่อง ไม่มีประเภทรถ · `Session.vehicleType` เป็น `null` ได้อยู่แล้ว (ความหมาย: กล้องยังไม่จัดประเภท) → คำแนะนำ: ใช้ `null` ไม่เดาประเภท · ผลคือรถที่จำลองไม่นับในการ์ดเปรียบเทียบประเภทรถ / กราฟประเภทรถ (ควรแสดง "ไม่ระบุ" ถ้า Figma มี — ต้องเช็กเฟรม 14.3 / 12.x ก่อน) · ถ้า PM อยากให้ฟอร์มมีช่องประเภทรถ ให้เพิ่มเป็นตัวเลือก
+
+### D5 — "ทะเบียนซ้ำ" และ "จังหวัด"
+
+- จังหวัด: เลือกจากรายการ **77 จังหวัด** (ไฟล์ใหม่ P2-1) ไม่ให้พิมพ์เอง เพื่อให้ชื่อจังหวัดตรงกันทุกหน้า · หมายเหตุ: การค้นที่ `/pay` เทียบ **ทะเบียนอย่างเดียว** (ตัดช่องว่าง + ตัวพิมพ์ใหญ่ แล้วใช้ `includes` · `normalizePlate()` อยู่ใน `pay-search-view.tsx:39`) จังหวัดใช้แยกคันตอนแสดงผลเท่านั้น
+- รถเข้าซ้ำ: ถ้า ทะเบียน (normalize) + จังหวัด ตรงกับรถที่ **ยังจอดอยู่** → ปฏิเสธ ขึ้น state "อ่านไม่สำเร็จ" พร้อมข้อความอธิบายในฟอร์ม (ไม่สร้าง session ซ้ำ) · ทะเบียนเดียวกันต่างจังหวัดถือเป็นคนละคัน (ตรงกับกรณี กข 1234 กรุงเทพฯ / นนทบุรี ใน seed)
+- ขาออกไม่พบรถที่จอดอยู่ → state "อ่านไม่สำเร็จ" (เฟรม 16.5 · ตรวจข้อความกับ Figma)
+
+### D6 — การ reset เมื่อ restart ในแท็บที่เปิดค้าง
+
+คำแนะนำ: ให้ `BootSync` เช็ก `getBootId()` ซ้ำทุก 5 วินาที และเมื่อแท็บกลับมา visible (`visibilitychange`) · ถ้า boot ID เปลี่ยน → `resetStore()` แล้ว `location.reload()` พร้อม Toast สั้น ๆ (ข้อความต้องผ่าน PM เพราะ Figma ไม่มี) · ต้นทุน: Server Action 1 ครั้ง / 5 วินาที / แท็บ ยอมรับได้สำหรับ demo · ถ้า server ดับอยู่ (`fetch` ล้มเหลว) ไม่ทำอะไร (เหมือนเดิม)
+
+### D7 — เดโมต้องเปิดแท็บไหนบ้าง
+
+คำแนะนำสคริปต์สาธิต (ข้อ 6): แท็บ 1 Admin (`/dashboard`) · แท็บ 2 Kiosk ขาเข้า · แท็บ 3 Kiosk ขาออก · แท็บ 4 Customer `/pay` (หน้าต่างมือถือ) · ทุกแท็บอยู่ใน **browser เดียวกัน โดเมนเดียวกัน** (ข้อจำกัดของ localStorage) · ห้ามเปิด Private/Incognito คนละหน้าต่าง
+
+### D8 — ปุ่มจำลองต้องอยู่ที่ไหน และใช้ได้กับใคร
+
+คำแนะนำ: คงหน้า Kiosk แบบ production (`/kiosk/entry`) ไว้ปราศจากปุ่มจำลอง และให้ปุ่มจำลองอยู่หลัง `?demo=1` เหมือนเดิม (ไม่มีระบบสิทธิ์ที่ฝั่ง Kiosk) · อัปเดต README ข้อ 1 ให้บอก URL เดโม
+
+---
+
+## 4. สถาปัตยกรรมที่เสนอ (สั้น)
+
+```
+ ┌──────────────┐   createSession / occupySlot / audit
+ │ Kiosk entry  │ ───────────────────────────────┐
+ └──────────────┘                                 ▼
+ ┌──────────────┐   updateSession(exitAt) / releaseSlot       localStorage (autoparking:v1:*)
+ │ Kiosk exit   │ ───────────────────────────────►  sessions · payments · floors · audit
+ └──────────────┘                                 ▲   │  storage event → ทุกแท็บอ่านใหม่
+ ┌──────────────┐   recordMockPayment             │   ▼
+ │ Customer /pay│ ────────────────────────────────┘  useSessions · usePayments · useParkingLayout · useAuditLog
+ └──────────────┘                                      │
+                                                       ▼
+                       ฟังก์ชันคำนวณ (pure) รับ sessions / payments / buildings เป็น parameter
+                       → Dashboard · Activity Log · Financial · Heat Map (ผ่าน `useXxx()` ใน client component)
+```
+
+กฎที่ต้องรักษา (เหมือน PR #60 / AGENTS ข้อ 11):
+- ฟังก์ชันคำนวณเป็น **pure** รับข้อมูลเป็น parameter · โมดูลฝั่ง server (`floors.ts` · `reports.ts` · `session-schema.ts` · `page.tsx`) **ห้าม import** `*-store.ts` (เป็น client module)
+- อ่าน store ใน client component ผ่าน hook เท่านั้น (ห้ามอ่านตอน render บน server → hydration mismatch)
+- ห้ามเรียก `localStorage` ตรง ๆ นอก `store.ts`
+
+---
+
+## 5. แผนงานแยกเฟส
+
+> ขนาด: S ≤ 0.5 วัน · M 1–2 วัน · L 3+ วัน · "เจ้าของ" คือคนที่เสนอตาม README ข้อ 4 (ปรับได้)
+> ทุก task: เขียน test ในเครื่อง (ไฟล์ `*.test.ts(x)` ไม่ commit) · PR เล็ก 1 เรื่อง · ชนิด branch ตาม AGENTS ข้อ 5
+
+### Phase 0 — เตรียม (อ๊อด)
+
+| ID | งาน | ขนาด | ผลลัพธ์ |
+|---|---|---|---|
+| P0-1 | PM ตอบ D1–D8 (ข้อ 3) | S | ตารางคำตอบแนบในเอกสารนี้ |
+| P0-2 | Authorize Figma MCP แล้วเทียบเฟรมตามข้อ 9 | M | อัปเดตข้อ 8–9 |
+| P0-3 | ตั้ง checklist PR: lint · test · build · ตรวจ 1440/390/Kiosk ทั้ง 2 ธีม | S | ข้อความใน PR template |
+| P0-4 | แจ้งทุกคน: รันครั้งแรกหลัง pull ต้อง `npx next typegen` ก่อน `tsc` (ถ้ายังไม่เคย `npm run build`) | S | โน้ตใน README |
+
+### Phase 1 — ฐานข้อมูลสดและเวลา (ต้น + ริว)
+
+| ID | งาน | ไฟล์ | ขนาด | Acceptance |
+|---|---|---|---|---|
+| P1-1 | เพิ่ม `occupySlot(floorId, slotId): boolean` และ `releaseSlot(floorId, slotId): boolean` เขียนสถานะช่อง (`occupied` / `free`) ลง store `floors` · คืน `false` ถ้าช่องไม่มี / ไม่ว่าง (occupy) / ไม่ได้ `occupied` (release) · ห้ามแตะช่อง `disabled` / `unknown` | `src/db/floors/parking-layout-store.ts` | M | test: occupy ช่องว่าง → `true` และ `getParkingLayout()` เห็น · occupy ซ้ำ → `false` · release ช่องที่ไม่ถูกครอง → `false` · layout ที่บันทึกยัง valid |
+| P1-2 | ตัวแก้ผังตอนกดบันทึก นำสถานะ `free`/`occupied` ล่าสุดจาก store มาทับ draft ตาม id (D2) | `parking-layout-view.tsx` (`save`) · `parking-editor-model.ts` | M | test: แก้ผังค้างไว้ → จำลองรถเข้า → กดบันทึก → ช่องนั้นยัง `occupied` |
+| P1-3 | ช่องที่ถูกครอบครองแล้วถูกลบจากผัง: ให้ editor ถามยืนยัน (มี session จอดอยู่) หรือบล็อกการลบ | `parking-layout-view.tsx` (ลบช่อง) | S | ไม่มี session ค้างที่ชี้ช่องที่ไม่มีใน layout ใหม่โดยไม่มีเตือน |
+| P1-4 | เวลา (D3): เลิกใช้ `demoNow` · เลื่อนวันที่ seed ของ sessions / payments ตอนโหลดฝั่ง client เหมือน `shiftSeedDates` | `kiosk-gate-view.tsx` · `src/db/sessions/*` · `src/db/payments/*` | M | session seed ที่ยังจอดอยู่ได้ค่าจอดสมเหตุสมผล (ไม่กี่ชั่วโมง) · ทดสอบ `?state=fee` ของ Kiosk ยังได้ตัวเลขใกล้เฟรม 16.2 |
+| P1-5 | `useSessions()` / `usePayments()` / `useParkingLayout()` เป็นแหล่งเดียวของข้อมูลธุรกรรม · เพิ่ม eslint rule หรือ test กัน `getSessions()` / `getPayments()` ในโค้ดหน้า (นอกตัวตรวจ seed) | `eslint.config.mjs` หรือ test ใน `src/db` | S | grep ไม่เจอการเรียกตรงนอกที่อนุญาต |
+
+### Phase 2 — Kiosk simulator (ต้น)
+
+ผู้ใช้เห็นอะไร (ตรงที่ PM กำหนด):
+- `/kiosk/entry?demo=1`: ปุ่ม **"จำลองรถเข้า"** → dialog กรอก **ทะเบียนรถ · จังหวัด · ช่องจอด**
+- `/kiosk/exit?demo=1`: ปุ่ม **"จำลองรถออก"** → dialog กรอก **ทะเบียนรถ · จังหวัด**
+- หลังกด "ยืนยัน" จึงเดิน flow เดิมของจอ (อ่านป้าย 1.5 วิ → ผลลัพธ์)
+
+| ID | งาน | ไฟล์ | ขนาด | Acceptance |
+|---|---|---|---|---|
+| P2-1 | รายการ 77 จังหวัด + ตัวตรวจ | ใหม่ `src/db/provinces/provinces.ts` (`getProvinces()` · `isProvince()`) | S | มี 77 รายการ ไม่ซ้ำ · ชื่อตรงกับที่ seed ใช้ ("กรุงเทพมหานคร" · "นนทบุรี" ฯลฯ) · test |
+| P2-2 | ตัวช่วยทะเบียน: **ย้าย** `normalizePlate()` ที่มีอยู่ใน `pay-search-view.tsx:39` ไป `src/utils/plate.ts` แล้วเพิ่ม `isPlate()` (รูปแบบไทย `กข 1234` · `1กข 1234` · `ผบ 9370`) · ให้ `/pay` และ Kiosk ใช้ตัวเดียวกัน | ใหม่ `src/utils/plate.ts` · `pay-search-view.tsx` | M | เทียบแล้ว "กข1234" = "กข 1234" · test กรณีขอบ (ตัวเลขนำ · ช่องว่างเกิน · อักขระแปลก) · `/pay` ยังค้นได้เหมือนเดิม |
+| P2-3 | ฟอร์มจำลองขาเข้า (dialog `react-aria`) · ช่อง "ช่องจอด" เลือกได้เฉพาะช่อง `free` ของชั้น `b1` จัดกลุ่มตามประเภท · ปุ่มยืนยันปิดจนกว่าฟอร์มถูกต้อง · error ใต้ช่อง | ใหม่ `src/app/kiosk/_components/entry-sim-dialog.tsx` | M | ครบ 3 ช่อง · ตรวจรูปแบบ · ไม่ให้ส่งซ้ำ · ใช้ component กลาง (`Input` · `Button` · `Dialog`) · token ล้วน |
+| P2-4 | ฟอร์มจำลองขาออก | ใหม่ `src/app/kiosk/_components/exit-sim-dialog.tsx` | M | ครบ 2 ช่อง · เสนอรายการรถที่จอดอยู่เป็นตัวช่วย (autocomplete) ไม่บังคับ |
+| P2-5 | เครื่องสถานะขาเข้า: `waiting → reading → success / full / failed` · success: `createSession` (มี `slot`) + `occupySlot` + Audit · ถ้า `occupySlot` คืน `false` (ถูกจองระหว่างกรอก) → `failed` · ทะเบียนซ้ำ (D5) → `failed` พร้อมสาเหตุ | `kiosk-gate-view.tsx` (`startRead` แยกเป็น module ย่อย) | L | test: เข้าสำเร็จ 1 คัน → `sessions` +1 · ช่องเป็น `occupied` · Audit +1 · ซ้ำ → ไม่สร้าง |
+| P2-6 | เครื่องสถานะขาออก: ค้นรถจาก ทะเบียน+จังหวัด (ไม่ใช่ "คันล่าสุด") · ไม่พบ → `failed` · พบ → `fee` / `web-paid` (คำนวณจาก `settings` + payments ด้วยเวลาจริง) · เมื่อจ่ายเสร็จและครบเวลา → `updateSession(exitAt)` + `releaseSlot` + Audit | `kiosk-gate-view.tsx` | L | test: เข้า → ออกไม่จ่าย → เห็น `fee` · จ่ายจาก `/pay` ในอีกแท็บ → Kiosk เปลี่ยนเป็น `web-paid` ทันที · ออกแล้วช่องกลับ `free` |
+| P2-7 | ลบค่า hard-code: ทะเบียน "ผบ 9370" · `sess_demo` · `sess_016` · `vehicleType: "Sedan"` · ใช้ `?state=` เดิมสำหรับเทียบเฟรมเท่านั้น (ข้อมูลตัวอย่างอยู่ในไฟล์เล็กแยก `kiosk-fixtures.ts`) | `kiosk-gate-view.tsx` | M | ไม่มีสตริงทะเบียนตัวอย่างใน flow จริง · `?state=` ทุกค่ายังเปิดได้ |
+| P2-8 | ข้อความผิดสถานะ (B-01, B-02 ในข้อ 8) | `kiosk-gate-view.tsx` (`statusHeading` และข้อความใต้หัว) | S | ตามเฟรม 18.3 และ 16.5 (ต้องเช็ก Figma) |
+| P2-9 | Responsive 3 ขนาดจอของ dialog (1920×1080 · 1080×1920 · 1280×1024) | `entry-sim-dialog.tsx` · `exit-sim-dialog.tsx` | S | ไม่ล้น · ปุ่มกดได้ทุกจอ |
+
+### Phase 3 — ให้หน้าอ่านข้อมูลธุรกรรมสด (ตาล + ฟ่า)
+
+| ID | งาน | ไฟล์ | ขนาด | Acceptance |
+|---|---|---|---|---|
+| P3-1 | Activity Log ตารางใช้ `useSessions()` (เรียก `filterSessions(sessions, criteria)` ที่รับ parameter อยู่แล้ว) | `activity-log-view.tsx:132` | S | จำลองรถเข้า → แถวใหม่ในตารางทันที (แท็บอื่น) · สถานะ "จอดอยู่" |
+| P3-2 | Dashboard "ความเคลื่อนไหวล่าสุด" ใช้ `useSessions()` · ตัวนับ "ทั้งหมด N รายการ" มาจากจำนวนแถวจริง (ไม่ใช่ fixture 190) | `dashboard-data.ts` (`recentActivity(sessions)`) · `dashboard-view.tsx` · `recent-activity-card.tsx` | M | แถวใหม่ขึ้นบนสุดทันที · เลขหน้ารวมถูก |
+| P3-3 | Financial `paymentRows(period, slotTypes, buildings, sessions, payments)` · view ใช้ `useSessions()` + `usePayments()` | `payment-rows.ts` · `financial-overview-view.tsx` | M | จ่ายที่ `/pay` → แถวใหม่ใน "รายการชำระเงิน" ของช่วงวันนี้ทันที · Export Excel มีแถวใหม่ |
+| P3-4 | `/pay/[sessionId]` ฝั่ง server ไม่ต้องรู้ session สด (ผ่านด้วยรูปแบบ id) แต่ฝั่ง client ต้องหา session จาก `useCustomerSessions()` · ถ้าไม่พบหลังโหลด → state "ไม่พบ" ตามเฟรม 17.2 (ไม่ใช่ error เปล่า) | `pay-session-checkout-view.tsx` | M | รถที่ Kiosk เพิ่งสร้าง → ค้นที่ `/pay` เจอ → จ่ายได้ · session id ที่ไม่มีจริง → state ไม่พบ |
+| P3-5 | Activity Log / Dashboard อ่านจังหวัด / ทะเบียนที่ผ่านฟอร์ม (รูปแบบ normalize) ให้การแสดงผลไม่ต่างจาก seed (`Plate` กลาง) | `activity-log-view.tsx` (ลบ `Plate` ซ้ำ ใช้ `core/plate.tsx` ดู B-09) | S | UI เดิมไม่เปลี่ยน |
+
+### Phase 4 — ตัวเลขสรุปขยับตามรถ (ตาล + ฟ่า + ต้น) — ตาม D1 ทางเลือก A
+
+โครง: สร้างโมดูล pure `src/db/reports/live.ts` (ไม่ import store) ที่คำนวณ **delta** จาก `sessions` / `payments` ที่ **ไม่อยู่ใน seed** (เทียบ id กับ seed) แล้วให้ `getXxx(period, delta)` รวมกับ fixture · ทุก widget มีฟังก์ชัน `applyDelta` แยกเพื่อ test ได้
+
+| ID | Widget | วิธีรวม | ขนาด | Acceptance |
+|---|---|---|---|---|
+| P4-1 | โมดูล `live.ts` + ชนิดข้อมูล `LiveDelta` (`entries` · `exits` · `revenue` · `stayMinutes[]` · รายชั่วโมง/วัน) + `splitSeedAndLive(sessions, payments)` | — | L | test ครบ: ไม่มี live → delta ศูนย์ → ผลเท่า fixture ทุกตัวเลข (snapshot) |
+| P4-2 | Dashboard KPI: รถเข้า · รายรับ · เวลาจอดเฉลี่ย (ถ่วงน้ำหนัก) + % เทียบช่วงก่อน (คิดฐานเดิมจาก fixture) | `dashboard-view.tsx` · `reports.ts` | M | รถเข้า +1 ที่ Kiosk → "รถเข้า" +1 ใน ≤ 1 วินาที · จ่าย ฿X → "รายรับ" +X |
+| P4-3 | Dashboard กราฟเข้า–ออกรายชั่วโมง · รายรับ 14 วัน (วันนี้) · การ์ดเปรียบเทียบ (เฉพาะ `vehicleType` ที่มีค่า · D4) | `in-out-chart.tsx` · `revenue-14d-card.tsx` · `compare-card.tsx` | L | แท่ง/เส้นของชั่วโมงปัจจุบันขยับ · tooltip ตรง |
+| P4-4 | Financial KPI · กราฟรายรับ · แยกประเภทช่อง / ระยะเวลาจอด (ช่วงวันนี้ / เดือนนี้ / ปีนี้) | `financial-overview-view.tsx` · `breakdown-card.tsx` · `revenue-chart.tsx` | L | ช่วงที่ไม่รวมวันนี้ ไม่เปลี่ยน · ช่วงที่รวมวันนี้ขยับ |
+| P4-5 | Activity Log KPI (เข้า · ออก · จอดอยู่ · เวลาจอดเฉลี่ย) · ช่วงเวลาหนาแน่น (heat grid) · กราฟประเภทรถ + ตารางสรุปตามประเภท | `activity-stats.ts` · `heat-grid.tsx` · `type-chart.tsx` | L | ตัวกรองวันที่/เวลา/ทะเบียนทำงานกับแถวสดด้วย |
+| P4-6 | Heat Map: จำนวนครั้ง / ชั่วโมงรวม / อัตราการใช้ของช่องที่รถจอดจริง (บวกจาก session สดตามช่อง) · หัวกราฟ "… ครั้งที่จอด" · อันดับ · ค่าเฉลี่ยตามแถว · ช่วงเวลาที่เริ่มจอด | `heat-map-model.ts` · `reports.ts` | L | ช่องที่รถเข้า → จำนวนครั้ง +1 · สีระดับเปลี่ยนตามช่วง legend |
+| P4-7 | ข้อความเวลา "ข้อมูลล่าสุด …" ของ Dashboard ใช้เวลาจริง (หรือตัดออกถ้า Figma ไม่ต้องการ · ถาม PM) · ถ้าเพิ่ม `LiveBadge` ที่การ์ดอื่น ต้องมั่นใจว่าการ์ดนั้นอ่านข้อมูลสดแล้ว | `dashboard-view.tsx` | S | — |
+| P4-8 | เอกสาร: README ข้อ 8 (ตาราง `reports`) · AGENTS ข้อ 11 (แหล่งข้อมูลสด · ห้ามอ่าน seed ตรง) | `README.md` · `AGENTS.md` | S | — |
+
+### Phase 5 — Restart reset ครอบคลุมแท็บที่เปิดค้าง (อ๊อด)
+
+| ID | งาน | ไฟล์ | ขนาด | Acceptance |
+|---|---|---|---|---|
+| P5-1 | `BootSync` เช็ก boot ID ทุก 5 วินาที + `visibilitychange` · เจอเปลี่ยน → `resetStore()` + `location.reload()` (D6) | `src/app/_components/boot-sync.tsx` · `src/db/store.ts` | M | restart `next start` ขณะเปิด 4 แท็บ → ทุกแท็บกลับ seed ภายใน ≤ 10 วินาที · ไม่ลูป reload |
+| P5-2 | กรณี server ดับ/ช้า: ไม่ reset · ไม่ spam คำขอ (backoff) | เดียวกัน | S | ปิด server แล้วเปิดคืน → ไม่ error ใน console |
+| P5-3 | คำเตือนใน README ข้อ 1: เดโมต้องรัน `npm run build && npm run start` process เดียว (boot ID ต่อ process) | `README.md` | S | — |
+
+### Phase 6 — Hardening และ QA (ทุกคน)
+
+| ID | งาน | ขนาด |
+|---|---|---|
+| P6-1 | Test matrix หลายแท็บ (ข้อ 7.2) | M |
+| P6-2 | ขนาดข้อมูล: sessions / audit โตขึ้นระหว่างเดโมยาว (≥ 500 รายการ) ต้องไม่ชนโควต้า localStorage (~5 MB) · ถ้าเกินให้ตัดรายการเก่า (กำหนดนโยบายกับ PM) และ `createStore` ต้องไม่ทำให้ UI พัง (มี fallback in-memory อยู่แล้ว) | M |
+| P6-3 | Performance: คำนวณ aggregate ใหม่ทุกครั้งที่ store เปลี่ยน — ต้องไม่เกิน 16 ms ที่ 500 sessions (ใช้ `useMemo` ตาม reference ของ store) | M |
+| P6-4 | A11y: dialog ฟอร์มจำลอง (โฟกัสเข้า/ออก · `aria-invalid` · ข้อความ error อ่านได้) | S |
+| P6-5 | ตรวจธีมสว่าง/มืด + ขนาดจอทุกแบบ (เกณฑ์สำเร็จข้อ 5) | M |
+| P6-6 | อัปเดต README (ตาราง 6.x · ข้อ 8) · AGENTS · รายงาน Obsidian ต่อ branch | S |
+
+---
+
+## 6. สคริปต์สาธิต (Acceptance Walkthrough)
+
+เตรียม: `npm run build && npm run start` · เปิด 4 แท็บใน browser เดียว · login `superadmin` / `pass`
+
+| ขั้น | ทำที่ | สิ่งที่ต้องเห็น (ในแท็บอื่น โดยไม่ refresh) |
+|---|---|---|
+| 1 | แท็บ A `/dashboard`: จด "ช่องว่างตอนนี้" · "รถเข้า" · "รายรับ" · แท็บ B `/parking-layout`: จดช่องว่าง | — |
+| 2 | แท็บ C `/kiosk/entry?demo=1` → "จำลองรถเข้า" → กรอก **กข 1234 · กรุงเทพมหานคร · B-07** (ช่องที่ว่าง) | Kiosk: "กำลังอ่านป้าย" → "บันทึกเวลาเข้าแล้ว" · A: ช่องว่าง −1, "รถเข้า" +1, แถวใหม่บนสุดใน "ความเคลื่อนไหวล่าสุด" · B: ช่อง B-07 เป็น "ไม่ว่าง" · Audit Logs: "บันทึกเวลาเข้ารถทะเบียน กข 1234" |
+| 3 | ลองกรอกซ้ำ กข 1234 · กรุงเทพมหานคร อีกครั้ง | ปฏิเสธ ขึ้นสาเหตุ · ไม่มี session ใหม่ |
+| 4 | แท็บ D `/pay` (หน้าต่างมือถือ) ค้น "กข 1234" | เจอรถคันที่เพิ่งเข้า (รวมกับรถ seed ที่ทะเบียนเดียวกันต่างจังหวัด) · เห็นยอดตามเวลาจอด |
+| 5 | แท็บ E `/kiosk/exit?demo=1` → "จำลองรถออก" → กรอก **กข 1234 · กรุงเทพมหานคร** | Kiosk: ค่าจอด + QR PromptPay |
+| 6 | แท็บ D: จ่ายผ่าน QR (จำลอง) | Kiosk ขาออกเปลี่ยนเป็น "ยืนยันชำระเงินทางเว็บแล้ว" → "ไม้กั้นเปิด" · Financial Overview: แถวใหม่ + "รายรับรวม" ขยับ · Dashboard: "รายรับ" + ยอดที่จ่าย |
+| 7 | ดูแท็บ B / A | ช่อง B-07 กลับ "ว่าง" · ช่องว่างกลับเท่าเดิม · Activity Log: สถานะ "ออกแล้ว" |
+| 8 | ลองกรอกขาออกด้วยทะเบียนที่ไม่มีรถ | state "อ่านไม่สำเร็จ" |
+| 9 | แก้ผังค้างไว้ในโหมดแก้ไข แล้วทำขั้น 2 จากแท็บ C แล้วกดบันทึกผัง | ช่อง B-07 ยัง "ไม่ว่าง" (D2) |
+| 10 | restart server (`Ctrl+C` แล้ว `npm run start`) | ภายใน ≤ 10 วินาที ทุกแท็บกลับค่า seed (รถ กข 1234 หาย · ช่องว่างกลับเดิม · Audit กลับ 20 รายการ seed) |
+
+---
+
+## 7. แผนทดสอบ
+
+### 7.1 Unit test (ในเครื่อง · ไม่ commit)
+
+ไฟล์ `*.test.ts(x)` ไม่ขึ้น repo (README ข้อ 9) · ทุก PR แนบผลรันในคำอธิบาย PR · ต้องมีอย่างน้อย:
+- `parking-layout-store`: `occupySlot` / `releaseSlot` ทุกกรณี (ช่องไม่มี · ไม่ว่าง · `disabled`)
+- `plate.ts` · `provinces.ts`
+- ตัวตรวจ session: ช่องที่อยู่เฉพาะในผัง / เฉพาะ seed / ไม่มีทั้งสอง (มีอยู่แล้วใน `sessions.test.ts` ของ PR #60 — ถ้าเสียหายไปให้เขียนใหม่)
+- `live.ts`: delta ศูนย์ = fixture เท่าเดิมทุกตัวเลข (snapshot ต่อ widget) · เพิ่มรถ 1 คัน / จ่าย 1 ครั้ง / ออก 1 คัน
+- `paymentRows` · `recentActivity` · `filterSessions` กับข้อมูลสด
+- เครื่องสถานะ Kiosk (ฟังก์ชัน pure ของ transition แยกจาก React)
+
+### 7.2 Test matrix หลายแท็บ (manual)
+
+| ชุด | ขั้น | คาดหวัง |
+|---|---|---|
+| 2 แท็บ Admin + Kiosk | ข้อ 6 ขั้น 2 | A เห็นเปลี่ยน ≤ 1 วินาที |
+| 3 แท็บ + `/pay` | ขั้น 4–6 | Kiosk ↔ `/pay` ซิงก์สองทาง |
+| แท็บที่ซ่อน (background) | เปลี่ยนข้อมูลแล้วกลับมาแท็บ | อัปเดตเมื่อกลับมา (event `storage` + `visibilitychange`) |
+| ตัวแก้ผังค้าง | ข้อ 6 ขั้น 9 | ไม่เขียนทับสถานะ |
+| restart | ข้อ 6 ขั้น 10 | ทุกแท็บ reset · ไม่ลูป |
+| ปิด localStorage (privacy mode) | เปิดทุกหน้า | หน้าไม่พัง (in-memory fallback) แต่ไม่ซิงก์ข้ามแท็บ — บันทึกเป็นข้อจำกัด |
+| ข้อมูลเสีย | แก้ key `autoparking:v1:sessions` ใน DevTools ให้ผิดรูป | ตัวตรวจ reset เฉพาะ key นั้นเป็น seed · หน้าไม่พัง |
+
+### 7.3 เช็กลิสต์ก่อนเปิด PR (ย่อ · ฉบับเต็มอยู่ AGENTS ข้อ 7)
+
+`npm run lint` · `npx tsc --noEmit` · `npm test` · `npm run build` · เปิดหน้าที่แก้ทั้งธีมสว่างและมืดที่ขนาดจอที่เกี่ยวข้อง · แนบภาพหน้าจอคู่เลขเฟรม Figma · ระบุ state ที่ยังไม่ได้ทำ
+
+---
+
+## 8. ทะเบียนบั๊กและความไม่สอดคล้อง (Bug Register)
+
+> ตรวจจากโค้ดเมื่อ 9 พ.ย. 2026 · **ไม่รวมความไม่ตรงของข้อมูลกับ Figma** (ตามที่ PM กำหนด) · ความรุนแรง: **High** = ทำให้เดโม/ฟังก์ชันผิด · **Med** = UI ผิดสถานะ/ข้อความ · **Low** = ความสะอาดโค้ด/การดูแล
+> "ต้องเช็ก Figma" = โค้ดดูผิดชัดเจนแต่ยังไม่ได้เทียบเฟรม (Figma MCP ยังไม่ authorize)
+
+| ID | ระดับ | หน้า | บั๊ก / ความไม่สอดคล้อง | ตำแหน่ง | แนวแก้ | แก้ใน |
+|---|---|---|---|---|---|---|
+| B-01 | Med | Kiosk ทางเข้า | state `failed` (อ่านป้ายไม่สำเร็จ · เฟรม 18.3) แสดงหัวข้อ **"บันทึกเวลาเข้าแล้ว"** เพราะ `statusHeading` ของขาเข้ามีแค่ waiting / full / reading แล้วตกไปค่าเริ่มต้น | `kiosk-gate-view.tsx` `statusHeading` (entry) | เพิ่มกิ่ง `failed` ตามข้อความเฟรม 18.3 | P2-8 |
+| B-02 | Med | Kiosk ทางออก | state `failed` (เฟรม 16.5) แสดงหัวข้อ **"ชำระเงินสำเร็จ"** และข้อความล่าง "ขอบคุณที่ใช้บริการ AUTO PARKING" เพราะกิ่งสุดท้ายของ `statusHeading` / คำอธิบายรับทุก state ที่ไม่ใช่ waiting/reading/fee/web-paid | `kiosk-gate-view.tsx` `statusHeading` (exit) และข้อความใต้หัว | เพิ่มกิ่ง `failed` ตามเฟรม 16.5 | P2-8 |
+| B-03 | High | Kiosk ทางเข้า | รถที่จำลองเป็น **ผบ 9370 / กรุงเทพมหานคร / Sedan / ประตู 1 และ `slot: null` เสมอ** — ไม่มีช่องจอด ผังไม่ขยับ | `kiosk-gate-view.tsx` `startRead` (entry) | ฟอร์มจำลอง (P2-3/P2-5) | Phase 2 |
+| B-04 | High | Kiosk ทางออก | เลือกรถด้วย **"คันที่เข้าล่าสุดที่ยังจอดอยู่"** (`activeSessions[length-1]`) ไม่ใช่ตามทะเบียน · และมี special-case `sess_016` เป็นตัวอย่าง | `kiosk-gate-view.tsx` `startRead` (exit) · `sampleSession` | P2-6 / P2-7 | Phase 2 |
+| B-05 | High | Kiosk / เวลา | `demoNow()` ล็อกเวลา **17 ต.ค. 2026 21:55** เมื่อ session เข้าวันที่ 17 ต.ค. → ค่าจอด/เวลาจอดของ seed ไม่เกี่ยวกับเวลาจริง เดโม realtime ใช้ไม่ได้ | `kiosk-gate-view.tsx:115` | D3 / P1-4 | Phase 1 |
+| B-06 | Med | Dashboard | ข้อความ **"ข้อมูลล่าสุด 17 ต.ค. 2026 22:00"** เป็นค่าคงที่ · ตัวนับ "ความเคลื่อนไหวล่าสุด" เป็น fixture 190 แต่แถวมาจาก sessions จึงไม่เท่ากัน (ป้าย "ข้อมูลสด" ที่การ์ดช่องจอดตอนนี้ / แจ้งเตือน ตอนนี้ถูกต้องแล้ว เพราะอ่านผังสด) | `dashboard-view.tsx:30` · `getRecentActivityCount()` | P3-2 · P4-7 | Phase 3–4 |
+| B-07 | High | Dashboard · Activity Log · Financial | อ่าน `getSessions()` / `getPayments()` ซึ่งเป็น **seed ตายตัว** รถ/เงินที่เกิดระหว่างใช้งานไม่โผล่ | `dashboard-data.ts:65` · `activity-log-view.tsx:132` · `payment-rows.ts:44,51` | P3-1 / P3-2 / P3-3 | Phase 3 |
+| B-08 | High | Heat Map · Dashboard · Financial · Activity | ตัวเลขสรุปทั้งหมดเป็น fixture ไม่ตอบสนองต่อรถ/เงินที่เกิดใหม่ | `reports/*.json` | D1 / Phase 4 | Phase 4 |
+| B-09 | Low | Activity Log | ประกาศคอมโพเนนต์ `Plate` ซ้ำในไฟล์ (ขอบ `border-[1.5px]` ซ้ำกับ `tailgrids/core/plate.tsx`) แทนที่จะใช้ตัวกลาง (DESIGN-STYLE: ใช้ component กลาง) · `brand-panel.tsx:56` ใช้ `border-[1.5px]` เฉพาะที่ | `activity-log-view.tsx:95-100` | ใช้ `core/plate.tsx` | P3-5 |
+| B-10 | Low | Kiosk · Settings · Customer | ค่า arbitrary ที่ **ไม่มีใน DESIGN-STYLE** (ข้อ 7 ของ README ห้ามใช้): `top-[58%]` (`kiosk-gate-view.tsx:268`) · `max-w-[240px]` (`pay-checkout-view.tsx:1007`) · `grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.9fr)]` (`fee-settings-tab.tsx:223`) · `grid-cols-[minmax(0,1fr)_minmax(9rem,auto)]` (`fee-settings-tab.tsx:271`) · `grid-cols-[…]` (`branch-settings-tab.tsx:182`) · ที่ **มีใน DESIGN-STYLE แล้ว** (ไม่ใช่บั๊ก): `max-w-[480px]` (Customer), `border-[1.5px]` (Plate/Checkbox) | ไฟล์ตามที่ระบุ | เพิ่มลง DESIGN-STYLE เป็นค่ามาตรฐานของ layout นั้น หรือใช้ token/grid ที่มี (ต้องให้ PM + เจ้าของ DESIGN-STYLE ตัดสิน) | Phase 6 |
+| B-11 | Low | ทั้งระบบ | ตาราง icon/สีของประเภทช่องซ้ำ 4 ไฟล์ (`slot-type-chip.tsx` · `floor-overview.tsx` · `floor-map-view.tsx` · `slot-types-settings-tab.tsx`) และมี `SlotTypeIcon` ชื่อเดียวกัน 2 ตัว (`slot-type-chip.tsx` · `floor-overview.tsx`) · เพิ่มไอคอนใหม่ต้องแก้ 4 ที่ ถ้าลืมจะตกเป็นรถ (`Car`) บางหน้า · Dashboard import ข้าม route จาก `heat-map/_components` | ไฟล์ตามที่ระบุ · `slot-status-card.tsx:3` | รวมเป็นที่เดียวใน `src/components/` (refactor branch ของตัวเอง) | Phase 6 |
+| B-12 | Low | โค้ดตาย | `getFreeByType()` · `DashboardFreeByType` · ตัวตรวจ + บล็อก `freeByType` ใน `dashboard.json` ไม่มีหน้าไหนเรียกแล้ว (ใช้แค่ test) | `reports.ts` · `dashboard.json` | ลบ หรือเก็บเป็นบันทึก Figma (PM ตัดสิน) | Phase 6 |
+| B-13 | Low | Dependency | `fabric` อยู่ใน `package.json` แต่ไม่มีโค้ด import (ผังที่จอดใช้ SVG) | `package.json` | ลบ (ต้องได้รับอนุญาตก่อนแตะ `package.json` ตาม AGENTS) | Phase 6 |
+| B-14 | Low | Audit (mock) | รายการ Audit จาก Kiosk / Customer ใส่ `ip: "127.0.0.1"` และ `device` เป็นชื่อคงที่ | `kiosk-gate-view.tsx` · `payments-store.ts` | ยอมรับได้สำหรับ mock · อาจใช้ `describeUserAgent()` เหมือนหน้า Admin | Phase 6 |
+| B-15 | Med | Heat Map | ชั้นอื่นที่ไม่ใช่ B1 ที่มีช่องแล้ว แสดงข้อความ "ชั้นนี้ยังไม่มีช่องจอด" (ไม่ตรงข้อเท็จจริง: ช่องมีแต่ไม่มีประวัติ) · URL ที่ระบุชั้น/ช่องที่มีเฉพาะในผังที่แก้ fallback เป็น B1 | `heat-map-view.tsx` · `heat-map-model.ts` (`heatDataFor` · `parseHeatQuery`) | ต้องมีข้อความ/ดีไซน์จาก PM (ไม่คิดเอง) · P4-6 อาจแก้โดยมีข้อมูลสดต่อช่อง | Phase 4 |
+| B-16 | Med | Parking Layout | ช่องที่เพิ่มใหม่ในโหมดแก้ไขได้สถานะ `unknown` → Kiosk เลือกไม่ได้ (เลือกได้เฉพาะ `free`) ผู้ใช้ไม่รู้ว่าทำไม | `parking-editor-model.ts` (สร้างช่องใหม่ `status: "unknown"`) | ให้ช่องใหม่เป็น `free` (ถ้า PM ยืนยัน) หรืออธิบายในฟอร์ม Kiosk | P1 / P2-3 |
+| B-17 | Med | Parking Layout | ยังไม่ทำตามเฟรม: popover เมื่อคลิกช่อง (01.1) · อัปโหลดแปลนตอนเพิ่มชั้น (04) · ปุ่มออกจากระบบใน Sidebar ไม่เช็กผังที่ยังไม่บันทึก (09.6) | README ข้อ 6.2 / 6.8 (☐) | ตามเฟรม | ริว / อ๊อด |
+| B-18 | Med | Customer Web | หน้า `/pay/[sessionId]` ฝั่ง server ตรวจแค่รูปแบบ id ของ session สด · ฝั่ง client ถ้า session หาย (เช่น reset ตอน restart) ต้องแสดง state "ไม่พบ" ไม่ใช่หน้าว่าง | `pay/[sessionId]/page.tsx` · `pay-session-checkout-view.tsx` | P3-4 | Phase 3 |
+| B-19 | Med | BootSync | ตรวจ boot ID ครั้งเดียวตอนโหลดหน้า แท็บที่ค้างอยู่ไม่ reset หลัง restart (ข้อมูลใหม่ในแท็บอาจเขียนทับ key หลัง reset) | `boot-sync.tsx` | P5-1 | Phase 5 |
+| B-20 | Low | การทดสอบ | `PR #60` เพิ่มฟังก์ชันใหม่ (`findFloor` · `slotOf` · `hasSlot` · `heatDataFor` · `effectiveType` · `createSessionListValidator` ฯลฯ) แต่ไม่มี test ใน repo เพราะ test อยู่ในเครื่อง (ของผู้เขียนหายไปตอนลบ worktree) | — | เขียน test ในเครื่องใหม่ตามข้อ 7.1 | Phase 6 |
+| B-21 | Low | เอกสาร | AGENTS ข้อ 2 / README ข้อ 4 บอกเจ้าของหน้า (อ๊อด ตาล ริว ฟ่า ต้น) แต่การแก้ข้ามหน้าในรอบนี้ (PR #60) แตะไฟล์หลายคน · ไม่มีการรีวิวจากเจ้าของ | PR #60 | แจ้งเจ้าของหน้าให้ตรวจไฟล์ที่ถูกแตะ (ดูข้อ 9) | P0 |
+
+### 8.1 สิ่งที่ยังไม่ได้ตรวจ (ไม่ใช่บั๊กที่ยืนยันแล้ว)
+
+- การเทียบ **สี · ระยะ · ฟอนต์ · ข้อความ · state** กับเฟรม Figma ของทุกหน้า (Figma MCP ยังไม่ authorize) → ให้ใช้ตารางข้อ 9
+- ธีมสว่างของหน้า Parking Layout (เห็น scrollbar แผงขวามีสีเข้มระหว่างทดสอบแต่การทดสอบนั้นบังคับ `data-theme` เองจึงไม่ใช่ข้อสรุป) → ตรวจซ้ำด้วยการเลือกธีมจากเมนูโปรไฟล์
+- การแสดงผลบนอุปกรณ์จริง (มือถือจริง · จอ Kiosk จริง)
+
+---
+
+## 9. ตารางตรวจเทียบ Figma (สำหรับเจ้าของหน้า)
+
+### 9.1 วิธีทำ
+
+1. เปิดเฟรมจาก README ข้อ 4 และข้อ 6 (เลขเฟรมเดียวกัน) ไล่ **ทุกเฟรมย่อย** (state)
+2. เปิดหน้าจริงที่ขนาดออกแบบ (Admin 1440px · Customer 390px · Kiosk 1920×1080 / 1080×1920 / 1280×1024) ทั้งธีมสว่างและมืด
+3. เทียบ 6 เรื่อง: **ข้อความ · ลำดับ/โครง · ระยะ/ขนาด · สี (token) · ไอคอน · state (hover / error / ว่าง / โหลด)**
+4. พบความต่าง → เพิ่มแถวในข้อ 8 (ID ใหม่ `B-xx`) · อย่าแก้ข้อมูล (ตัวเลขใน seed) ตามที่ PM กำหนด
+5. ติ๊ก ☑ เมื่อเทียบแล้วไม่มีความต่างที่ไม่ได้รับอนุมัติ
+
+### 9.2 ตาราง
+
+| หน้า / Route | เฟรมหลัก (ดู README ข้อ 4) | จุดเสี่ยงที่ควรดูก่อน | เจ้าของ | เทียบแล้ว |
+|---|---|---|---|---|
+| `/login` · `/forgot-password` · `/set-password` | 09.7 · 09.8 · 09.9 · 09.16–09.18 | state "ส่งลิงก์แล้ว" (09.8) ยังไม่ทำ · ข้อความ error | อ๊อด | ☐ |
+| Sidebar + Profile | 09 · 09.1 · 09.5 · 09.6 · 09.11 · 11 | 09.6 ออกขณะผังไม่บันทึก (ดู B-17) | อ๊อด | ☐ |
+| `/account` | 09.2–09.4 | — | อ๊อด | ☐ |
+| `/users` | 07–07.10 | drawer สิทธิ์แยก 3 แท็บ | อ๊อด | ☐ |
+| `/403` · 404 | 07.9 · 07.10 | — | อ๊อด | ☐ |
+| `/audit-logs` | 08–08.38 | drawer รายละเอียดทุกเคส | อ๊อด | ☐ |
+| `/dashboard` | 12–12.35 | KPI · hover · การ์ดเปรียบเทียบ · ปฏิทิน | ตาล | ☐ |
+| `/financial-overview` | 13–13.5 | 1440px ความกว้างคอลัมน์ · Export (13.5) | ตาล | ☐ |
+| `/parking-layout` | 01–06 | popover 01.1 · เพิ่มชั้น 04 · empty state 05 · 06 states ประกอบ | ริว | ☐ |
+| `/activity-log` | 14–14.15 | ไม่พบผลลัพธ์ 14.8 · ปฏิทิน 14.11–14.13 | ฟ่า | ☐ |
+| `/heat-map` | 15–15.9 | tooltip 15.1 · ค่าที่ใช้ระบายสี · Export 15.9 | ฟ่า | ☐ |
+| `/settings` | 10–10.26 | โลโก้ 10.4–10.6 · จัดการประเภท 10.7–10.22 · บันทึก/error 10.23–10.24 · ค่า arbitrary (B-10) | ต้น | ☐ |
+| `/pay/*` (390px) | 17–17.13 | 17.2 ไม่พบ · 17.12 / 17.13 | ต้น | ☐ |
+| `/kiosk/entry` | 18–18.4 + Responsive | 18.3 อ่านไม่สำเร็จ (B-01) · 18.4 เต็ม | ต้น | ☐ |
+| `/kiosk/exit` | 16–16.5 + Responsive | 16.5 อ่านไม่สำเร็จ (B-02) | ต้น | ☐ |
+| **ฟอร์มจำลอง (ใหม่)** | ไม่มีใน Figma | PM ต้องอนุมัติหน้าตา (ใช้ component กลาง · ห้ามออกแบบเอง) | ต้น + อ๊อด | ☐ |
+
+> ข้อความใหม่ที่ Figma ไม่มี (ฟอร์มจำลอง · Toast restart · ข้อความปฏิเสธรถซ้ำ) ต้องให้ PM ยืนยันก่อนใช้ ตามกฎ "ใช้ข้อความตาม Figma ห้ามคิดเอง" (README ข้อ 5)
+
+---
+
+## 10. ความเสี่ยงและกรณีขอบ
+
+| เรื่อง | ความเสี่ยง | แนวรับมือ |
+|---|---|---|
+| Race ของ localStorage | 2 แท็บเขียน key เดียวพร้อมกัน (last write wins) เช่น 2 Kiosk จำลองพร้อมกัน | เขียนแบบ read-modify-write ในฟังก์ชันเดียวที่อ่านค่าล่าสุดก่อนเขียน (`store.get()` ก่อน `set`) · ยอมรับสำหรับ demo ผู้ใช้คนเดียว · ระบุข้อจำกัดไว้ |
+| 2 รถจองช่องเดียวกัน | แท็บ C กับแท็บ E เลือกช่องเดียวกันพร้อมกัน | `occupySlot` ตรวจสถานะล่าสุดก่อนเขียน · ถ้าไม่ว่างแล้ว → `failed` พร้อมให้เลือกใหม่ |
+| โควต้า localStorage (~5 MB) | audit / sessions โตเมื่อเดโมนาน | P6-2 นโยบายตัดรายการเก่า · `createStore` มี fallback |
+| Hydration mismatch | server render ด้วย seed แล้ว client อ่านข้อมูลสด | ใช้ `useSyncExternalStore` + `getServerSnapshot` (ทำอยู่แล้ว) · ห้ามอ่าน store ใน render ฝั่ง server |
+| ความถูกต้องของ id | `sessionId` ใน URL ของ `/pay` ต้องเป็น `sess_<uuid v4>` และห้ามเป็นทะเบียน (AGENTS ข้อ 9) | สร้างด้วย `newSessionId()` เสมอ · ห้ามใช้ `Math.random()` |
+| เขตเวลา | Intl / `Date` ใช้เวลาเครื่อง browser · seed ไทย (UTC+7) | ใช้ฟังก์ชันจัดรูปแบบกลาง (`utils/format.ts` · `thai-date.ts`) · ทดสอบเครื่องตั้ง UTC |
+| Reset ลูป | `BootSync` reload แล้วเช็กซ้ำ | เก็บ boot ID ที่ reset แล้วใน key `autoparking:v1:boot` ก่อน reload (ทำอยู่แล้ว) · test กันลูป |
+| ลบช่องที่มีรถ | ผู้ดูแลลบช่องที่ session กำลังจอด | P1-3 · ตัวตรวจ session ยอมรับช่องใน seed อยู่แล้ว (ไม่ reset) แต่แสดงช่องที่ไม่มีในผัง → ต้องแสดง "-" ไม่ error |
+| เปลี่ยนค่า Settings ระหว่างจอด | ราคา/ชั่วโมงฟรีเปลี่ยนหลังรถเข้า | ใช้ค่า ณ เวลาคิด (ปัจจุบัน) ตามที่ทำอยู่ · บันทึกใน README ถ้า PM ต้องการตรึงราคาตอนเข้า |
+| การนับถอยหลัง / timer | `window.setTimeout` ใน Kiosk ค้างเมื่อเปลี่ยน state เร็ว | ล้าง timer ใน cleanup ของ `useEffect` (มีบางจุด) · ตรวจทุกจุดใน P2-5/P2-6 |
+
+---
+
+## 11. อนาคต: ย้ายไป backend จริง (ไม่ทำในรอบนี้)
+
+เพื่อให้ผู้รับช่วงไม่ต้องรื้อ: โครงการออกแบบให้ "โดเมนละ 1 store + ฟังก์ชันกลาง" ไว้แล้ว (AGENTS ข้อ 7) · ตอนมี backend (MariaDB + Prisma ตาม README ข้อ 2) แทนที่ใน `src/db/<โดเมน>/` โดยหน้าไม่ต้องแตะ
+
+| Store ปัจจุบัน | ตาราง / ทรัพยากรที่คาด | realtime จริงที่ต้องใช้ |
+|---|---|---|
+| `sessions` | `parking_sessions` (plate, province, floor, slot, entry_at, exit_at, fee, entry_image) | WebSocket / Server-Sent Events / polling |
+| `payments` | `payments` (ref, session_id, amount, method, bank, paid_at) | webhook จาก payment gateway |
+| `floors` | `buildings` / `floors` / `slots` (+ `slot_status` จากเซนเซอร์) | MQTT / stream จากเซนเซอร์ |
+| `audit` | `audit_logs` (append-only) | — |
+| `settings` · `slot-types` · `prefs` | ตารางตั้งค่า | — |
+
+จุดที่ต้องรื้อเมื่อมี backend: `occupySlot` / `releaseSlot` (เซนเซอร์เป็นผู้เขียนจริง) · เวลา (ใช้เวลาเซิร์ฟเวอร์) · `BootSync` (เลิกใช้) · ฟอร์มจำลอง Kiosk (ใช้เฉพาะโหมดทดสอบ)
+
+---
+
+## 12. ภาคผนวก
+
+### 12.1 API ที่ต้องเพิ่ม (ร่างลายเซ็น)
+
+```ts
+// src/db/floors/parking-layout-store.ts
+export function occupySlot(floorId: string, slotId: string): boolean;   // free → occupied
+export function releaseSlot(floorId: string, slotId: string): boolean;  // occupied → free
+
+// src/db/provinces/provinces.ts
+export const PROVINCES: readonly string[];  // 77 จังหวัด
+export function isProvince(value: string): boolean;
+
+// src/utils/plate.ts
+export function normalizePlate(value: string): string;  // ตัดช่องว่างซ้ำ · รูปแบบเปรียบเทียบเดียวกับ /pay
+export function isPlate(value: string): boolean;
+
+// src/db/reports/live.ts  (pure · ไม่ import store)
+export type LiveDelta = { entries: number; exits: number; revenue: number; stayMinutes: number[]; /* รายชั่วโมง/วัน/ช่อง */ };
+export function splitSeedAndLive(sessions: readonly Session[], payments: readonly Payment[]): { seed: …; live: … };
+export function liveDelta(live: …, period: …): LiveDelta;
+
+// ฟังก์ชันที่เปลี่ยน signature (เพิ่มพารามิเตอร์ข้อมูลสด)
+recentActivity(sessions: readonly Session[]): ActivityRow[];
+paymentRows(period, slotTypeList, buildings, sessions, payments): PaymentRow[];
+```
+
+### 12.2 ไฟล์สำคัญ
+
+| เรื่อง | ไฟล์ |
+|---|---|
+| Store ฐาน | `src/db/store.ts` · `*-store.ts` ในแต่ละโดเมน |
+| Kiosk | `src/app/kiosk/_components/kiosk-gate-view.tsx` · `entry/page.tsx` · `exit/page.tsx` |
+| Customer | `src/app/(customer)/pay/**` · `src/db/customer/customer-store.ts` |
+| รายงาน | `src/db/reports/reports.ts` · `reports/*.json` |
+| ผัง | `src/db/floors/*` · `src/app/(admin)/parking-layout/**` |
+| Reset | `src/app/_components/boot-sync.tsx` · `src/db/boot/*` · `syncBootId` ใน `store.ts` |
+
+### 12.3 คำสั่งที่ใช้บ่อย
+
+```bash
+npm run dev                 # พัฒนา
+npm run build && npm run start   # เดโม (boot ID ต่อ process เดียว)
+npx next typegen            # สร้างชนิด PageProps/LayoutProps ก่อนรัน tsc ครั้งแรก
+npx tsc --noEmit
+npm run lint
+npm test                    # ไฟล์ test อยู่ในเครื่อง (ไม่ commit)
+```
+
+### 12.4 กติกาที่ห้ามพลาด (ย่อจาก AGENTS)
+
+- เรียก `localStorage` ผ่าน `src/db/store.ts` เท่านั้น (ข้อยกเว้น: key ธีมของ `next-themes`)
+- token class เท่านั้น: ห้ามสี hex · ห้าม `dark:` · ห้ามค่า arbitrary นอก DESIGN-STYLE
+- ใช้ component กลางใน `src/components/tailgrids/core/` · ใช้ข้อความตาม Figma
+- ห้ามเพิ่ม dependency / แก้ `package.json` / `layout.tsx` ระดับกลุ่ม / `globals.css` โดยไม่ถาม PM
+- 1 PR = 1 เรื่อง · ชนิด branch `feat/` `fix/` `ui/` `refactor/` `docs/` `chore/` · PR ชี้ไป `dev` · ห้าม commit ตรงเข้า `main` / `dev`
+- ห้ามใส่ข้อมูลจริงของคน (ชื่อ อีเมล ทะเบียนจริง) ลงใน mock
+
+### 12.5 ลำดับแนะนำสำหรับผู้รับช่วง
+
+1. อ่านข้อ 0–3 → ขอให้ PM ตอบ D1–D8
+2. ทำ Phase 1 (ฐาน) ก่อนอย่างอื่น แล้ว Phase 2 (Kiosk) เพื่อให้มีข้อมูลสดให้ทดสอบ
+3. Phase 3 (หน้าตารางสด) → Phase 4 (ตัวเลขสรุป · งานใหญ่สุด) → Phase 5 (reset) → Phase 6
+4. ระหว่างทำ ให้เจ้าของหน้าทำตารางข้อ 9 ขนานกันไป (เมื่อ Figma authorize แล้ว)
+5. จบแต่ละ Phase: อัปเดตสถานะในเอกสารนี้ (☐ → ☑) และเขียนรายงาน Obsidian ต่อ branch
+
+---
+
+*ปรับปรุงล่าสุด 9 พ.ย. 2026 · อ้างอิง `dev` 25db90b*
