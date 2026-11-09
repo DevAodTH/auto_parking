@@ -220,8 +220,8 @@ export function FeeSettingsTab({
   const lateAt = addMinutes(paidAt, graceMinutes + 1);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.9fr)]">
-      <section className="overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="flex flex-col items-start gap-4 lg:flex-row">
+      <section className="w-full min-w-0 overflow-hidden rounded-xl border border-line bg-surface lg:flex-1">
         <header className="border-b border-line px-5 py-4">
           <h2 className="text-h3 font-semibold text-fg">ค่าจอดและการชำระเงิน</h2>
           <p className="mt-1 text-label text-fg-3">
@@ -268,15 +268,15 @@ export function FeeSettingsTab({
                 return (
                   <div
                     key={id}
-                    className="grid grid-cols-[minmax(0,1fr)_minmax(9rem,auto)] items-center gap-3 px-3 py-2"
+                    className="flex items-center gap-3 px-3 py-2"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-body font-medium text-fg">{name}</p>
                       <p className="text-label text-fg-3">
                         ค่าตั้งต้น ฿{formatMoney(price)}
                       </p>
                     </div>
-                    <div className="flex items-center">
+                    <div className="flex shrink-0 items-center">
                       <Input
                         aria-label={`ราคาต่อชั่วโมง ${name}`}
                         className="w-24 rounded-r-none"
@@ -388,7 +388,7 @@ export function FeeSettingsTab({
         </footer>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-line bg-surface">
+      <section className="w-full overflow-hidden rounded-xl border border-line bg-surface lg:w-100 lg:shrink-0">
         <header className="border-b border-line px-5 py-4">
           <h2 className="text-h3 font-semibold text-fg">ตัวอย่างจากค่าที่ตั้งไว้</h2>
         </header>

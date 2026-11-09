@@ -1004,7 +1004,7 @@ export function PayCheckoutView({
                 </p>
               </section>
               <section className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface p-4.5">
-                <div className="w-full max-w-[240px] rounded-xl border border-line p-3">
+                <div className="w-full max-w-60 rounded-xl border border-line p-3">
                   <div className="mb-2 rounded-md bg-primary px-2 py-1.5 text-center text-title font-semibold text-on-primary">
                     THAI QR PAYMENT · PromptPay
                   </div>
