@@ -77,6 +77,8 @@ npm run lint       # ตรวจโค้ดด้วย ESLint
 npm test           # รัน test ทั้งหมดครั้งเดียว (Vitest) · npm run test:watch = โหมด watch
 ```
 
+> `npx tsc --noEmit` ครั้งแรกหลัง clone อาจฟ้อง `Cannot find name 'PageProps'` / `'LayoutProps'` เพราะชนิดนี้ Next.js เป็นผู้สร้าง · รัน `npx next typegen` (หรือ `npm run build`) หนึ่งครั้งก่อน แล้ว `tsc` จะผ่าน
+
 > ไฟล์ test (`*.test.ts` / `*.test.tsx`) **ไม่ขึ้น repo** (อยู่ใน `.gitignore`) แต่ละคนเขียนและรันในเครื่องตัวเอง · clone ใหม่แล้วยังไม่มี test `npm test` ก็ยังผ่าน
 
 หน้าเริ่มต้นที่ควรลองเปิด:
@@ -87,6 +89,7 @@ npm test           # รัน test ทั้งหมดครั้งเด�
 | `/dashboard` | หน้าแรกหลัง login |
 | `/pay` | เว็บลูกค้า (เปิดด้วยมือถือหรือ DevTools โหมดมือถือ) |
 | `/kiosk/entry` · `/kiosk/exit` | จอ Kiosk (เปิดเต็มจอ · รองรับ 1920×1080, 1080×1920 และ 1280×1024) |
+| `/kiosk/entry?demo=1` · `/kiosk/exit?demo=1` | โหมดจำลองสำหรับเดโม (มีปุ่มจำลอง · หน้าปกติไม่มี) · เปิดทุกหน้าใน browser เดียวกันและโดเมนเดียวกัน ห้ามใช้ Private / Incognito คนละหน้าต่าง · แผนระบบ realtime อยู่ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) |
 
 ---
 
