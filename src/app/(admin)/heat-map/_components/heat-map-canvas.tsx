@@ -130,13 +130,13 @@ export function HeatMapCanvas({
 
         {floor.slots.map((s) => {
           const value = slotValue(data, s.id, metric);
-          const level = value === undefined ? 1 : heatLevel(value, range);
+          const level = heatLevel(value, range);
           const x = px(s.x);
           const y = px(s.y);
           const w = px(s.width);
           const h = px(s.length);
           const dimmed = type !== null && s.type !== type;
-          const label = value === undefined ? s.id : `${s.id} ${formatMetric(metric, value)}`;
+          const label = `${s.id} ${formatMetric(metric, value)}`;
           return (
             <g
               key={s.id}
@@ -176,7 +176,7 @@ export function HeatMapCanvas({
                 textAnchor="middle"
                 className={cn("text-micro tabular-nums", level <= 3 ? INK_LOW : INK_HIGH)}
               >
-                {value === undefined ? "" : metric === "rate" ? `${value}%` : value}
+                {metric === "rate" ? `${value}%` : value}
               </text>
             </g>
           );

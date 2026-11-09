@@ -1,4 +1,5 @@
 import { requirePage } from "@/db/auth/auth";
+import { getFloors } from "@/db/floors/floors";
 
 import { HeatMapView } from "./_components/heat-map-view";
 import { parseHeatQuery } from "./_components/heat-map-model";
@@ -15,5 +16,6 @@ export default async function Page({
 }) {
   const params = await searchParams;
   await requirePage("heat-map");
-  return <HeatMapView initial={parseHeatQuery(params)} />;
+  // Server side: the seed layout. The client view re-reads the edited layout after hydration.
+  return <HeatMapView initial={parseHeatQuery(params, getFloors())} />;
 }

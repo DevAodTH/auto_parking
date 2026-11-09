@@ -1,4 +1,4 @@
-import { getFloors, type Building, type Floor } from "@/db/floors/floors";
+import type { Building, Floor } from "@/db/floors/floors";
 import {
   getAverageStayMinutes,
   getHeatMap,
@@ -38,9 +38,8 @@ export const ALL_TYPES = "all";
 type RawParams = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-export function buildingOf(id: string | undefined): Building {
-  const all = getFloors();
-  return all.find((b) => b.id === id) ?? all[0];
+export function buildingOf(buildings: readonly Building[], id: string | undefined): Building {
+  return buildings.find((b) => b.id === id) ?? buildings[0];
 }
 
 export function floorOf(building: Building, name: string | undefined): Floor {
@@ -49,8 +48,8 @@ export function floorOf(building: Building, name: string | undefined): Floor {
 }
 
 /** Turns raw search params into a valid state: anything unknown falls back to the default. */
-export function parseHeatQuery(params: RawParams): HeatState {
-  const building = buildingOf(first(params.building));
+export function parseHeatQuery(params: RawParams, buildings: readonly Building[]): HeatState {
+  const building = buildingOf(buildings, first(params.building));
   const floor = floorOf(building, first(params.floor));
   const period = HEAT_MAP_PERIODS.find((p) => p === first(params.period)) ?? "30d";
   const metric = METRIC_OPTIONS.find((m) => m.value === first(params.metric))?.value ?? "count";
@@ -82,8 +81,9 @@ export function heatLevel(value: number, range: { min: number; max: number }): n
   return Math.min(6, Math.max(1, step));
 }
 
-export function slotValue(data: HeatMapData, slotId: string, metric: HeatMetric): number | undefined {
-  return data.slots[slotId]?.[metric];
+/** A slot the heat data does not know (added in the layout editor) counts as 0. */
+export function slotValue(data: HeatMapData, slotId: string, metric: HeatMetric): number {
+  return data.slots[slotId]?.[metric] ?? 0;
 }
 
 const num = (n: number) => n.toLocaleString("th-TH");
@@ -113,6 +113,16 @@ export function getSlotStats(period: HeatMapPeriod, slotId: string): SlotStats {
   const data = getHeatMap(period);
   const slot = data?.slots[slotId];
   const panel = data?.panels[slotId];
+  // No heat data at all: a slot added in the layout editor shows 0. Hours and rate exist for 30 days only.
+  if (!slot && !panel) {
+    const full = period === "30d";
+    return {
+      count: 0,
+      hours: full ? 0 : null,
+      rate: full ? { pct: 0, exact: false } : null,
+      avgStayMin: getAverageStayMinutes(period, slotId),
+    };
+  }
   const rate = panel
     ? { pct: panel.ratePct, exact: true }
     : period === "30d"

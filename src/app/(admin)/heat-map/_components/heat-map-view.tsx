@@ -8,7 +8,8 @@ import { SegmentedControl } from "@/components/tailgrids/core/segmented-control"
 import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportHeatMapInfo } from "@/db/audit/audit-actions";
-import { countSlotsByType, getFloors } from "@/db/floors/floors";
+import { countSlotsByType, findFloor } from "@/db/floors/floors";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { getHeatMap } from "@/db/reports/reports";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
@@ -41,6 +42,7 @@ function writeUrl(s: HeatState) {
 
 export function HeatMapView({ initial }: { initial: HeatState }) {
   const slotTypes = useSlotTypes();
+  const buildings = useParkingLayout();
   const [state, setState] = useState(initial);
   const [exporting, setExporting] = useState(false);
   const exportingRef = useRef(false);
@@ -52,8 +54,8 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
     writeUrl(next);
   };
 
-  const buildings = getFloors();
-  const building = buildingOf(state.buildingId);
+  // Rebuilt from the live layout on every render, so an edit in the layout editor shows up here.
+  const building = buildingOf(buildings, state.buildingId);
   const floors = [...building.floors].sort((a, b) => a.order - b.order);
   const floor = floorOf(building, state.floorName);
   const data = floor.slots.length > 0 ? getHeatMap(state.period) : null;
@@ -68,6 +70,8 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
       .map((t) => ({ id: t.id, label: t.name })),
   ];
   const slotCount = floor.slots.filter((s) => state.type === null || s.type === state.type).length;
+  // The rankings are for floor b1, as before; heat data is keyed by slot id.
+  const b1Slots = findFloor(buildings, "b1")?.slots ?? [];
   const range = data ? (data.legend[metric] ?? data.legend.count) : null;
 
   const exportExcel = async () => {
@@ -139,7 +143,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
             options={buildings.map((b) => ({ id: b.id, label: b.name }))}
             selected={building.id}
             onSelect={(id) => {
-              const next = buildingOf(id);
+              const next = buildingOf(buildings, id);
               change({ buildingId: next.id, floorName: floorOf(next, undefined).name, type: null, slot: null });
             }}
           />
@@ -204,9 +208,9 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
 
       {data && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <SlotDetailCard floor={floor} period={state.period} metric={metric} type={state.type} slotId={slotId} />
-          <MostUsedCard period={state.period} metric={metric} type={state.type} />
-          <LeastUsedCard period={state.period} metric={metric} type={state.type} />
+          <SlotDetailCard floor={floor} slots={b1Slots} period={state.period} metric={metric} type={state.type} slotId={slotId} />
+          <MostUsedCard slots={b1Slots} period={state.period} metric={metric} type={state.type} />
+          <LeastUsedCard slots={b1Slots} period={state.period} metric={metric} type={state.type} />
         </div>
       )}
 
