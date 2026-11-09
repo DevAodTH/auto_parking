@@ -5,15 +5,24 @@ import { useSyncExternalStore } from "react";
 import { createStore } from "@/db/store";
 import { newSessionId } from "@/utils/id";
 import { getCustomerSessions } from "@/db/customer/customer";
+import { getFloors, hasSlot } from "@/db/floors/floors";
+import { getParkingLayout } from "@/db/floors/parking-layout-store";
 import data from "./sessions.json";
-import { isSessionList, loadSessions } from "./session-schema";
+import { createSessionListValidator, loadSessions } from "./session-schema";
 import type { Session } from "./session-schema";
+
+// A stored session may point at a slot that was later deleted from the edited layout, or at one
+// that only the edited layout has. Accept both, so editing the layout never resets the sessions.
+const isStoredSessionList = createSessionListValidator(
+  (floor, slot) =>
+    hasSlot(getFloors(), floor, slot) || hasSlot(getParkingLayout(), floor, slot),
+);
 
 const SEED = loadSessions(data);
 const store = createStore<readonly Session[]>({
   domain: "sessions",
   seed: SEED,
-  validate: isSessionList,
+  validate: isStoredSessionList,
 });
 
 export function getStoredSessions(): readonly Session[] {
@@ -32,7 +41,7 @@ export function ensureCustomerSession(sessionId: string): Session {
   }
 
   const next = [...store.get(), seededSession];
-  if (!isSessionList(next)) throw new Error("Cannot save an invalid parking session");
+  if (!isStoredSessionList(next)) throw new Error("Cannot save an invalid parking session");
   store.set(next);
   return seededSession;
 }
@@ -44,7 +53,7 @@ export function useSessions(): readonly Session[] {
 export function createSession(input: Omit<Session, "id">): Session {
   const session: Session = Object.freeze({ ...input, id: newSessionId() });
   const next = [...store.get(), session];
-  if (!isSessionList(next)) throw new Error("Cannot create an invalid parking session");
+  if (!isStoredSessionList(next)) throw new Error("Cannot create an invalid parking session");
   store.set(next);
   return session;
 }
@@ -61,7 +70,7 @@ export function updateSession(
   const next = sessions.map((session, currentIndex) =>
     currentIndex === index ? updated : session,
   );
-  if (!isSessionList(next)) throw new Error("Cannot save an invalid parking session");
+  if (!isStoredSessionList(next)) throw new Error("Cannot save an invalid parking session");
   store.set(next);
   return updated;
 }

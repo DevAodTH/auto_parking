@@ -1,4 +1,4 @@
-import { getFloors } from "@/db/floors/floors";
+import { getFloors, hasSlot } from "@/db/floors/floors";
 
 export const VEHICLE_TYPES = [
   "Sedan",
@@ -43,17 +43,10 @@ const isFee = (value: unknown): value is number =>
   value > 0 &&
   Math.abs(Math.round(value * 100) - value * 100) < 1e-9;
 
-function slotExists(floor: string, slot: string): boolean {
-  return getFloors().some((building) =>
-    building.floors.some(
-      (floorData) =>
-        floorData.id === floor &&
-        floorData.slots.some((slotData) => slotData.id === slot),
-    ),
-  );
-}
+/** Says whether `slot` is a known slot on `floor`. Lets each caller choose which layout to trust. */
+export type SlotKnown = (floor: string, slot: string) => boolean;
 
-function isSession(value: unknown): value is Session {
+function isSession(value: unknown, slotKnown: SlotKnown): value is Session {
   return (
     rec(value) &&
     isText(value.id) &&
@@ -63,7 +56,7 @@ function isSession(value: unknown): value is Session {
       VEHICLE_TYPES.includes(value.vehicleType as VehicleType)) &&
     isText(value.floor) &&
     (value.slot === null ||
-      (isText(value.slot) && slotExists(value.floor, value.slot))) &&
+      (isText(value.slot) && slotKnown(value.floor, value.slot))) &&
     isTime(value.entryAt) &&
     (value.exitAt === null ||
       (isTime(value.exitAt) && value.exitAt >= value.entryAt)) &&
@@ -73,13 +66,20 @@ function isSession(value: unknown): value is Session {
   );
 }
 
-export function isSessionList(value: unknown): value is readonly Session[] {
-  return (
+/** Builds a session-list check that asks `slotKnown` whether each non-null slot exists. */
+export function createSessionListValidator(
+  slotKnown: SlotKnown,
+): (value: unknown) => value is readonly Session[] {
+  return (value): value is readonly Session[] =>
     Array.isArray(value) &&
-    value.every(isSession) &&
-    new Set(value.map((session: Session) => session.id)).size === value.length
-  );
+    value.every((item) => isSession(item, slotKnown)) &&
+    new Set(value.map((session: Session) => session.id)).size === value.length;
 }
+
+/** Seed behaviour: a slot must exist in the seed layout. Used by `loadSessions` and server code. */
+export const isSessionList = createSessionListValidator((floor, slot) =>
+  hasSlot(getFloors(), floor, slot),
+);
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
