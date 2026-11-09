@@ -14,6 +14,9 @@
 > อัปเดตล่าสุด **9 พ.ย. 2026** · กำหนดส่ง **15 พ.ย. 2026** · แผนงานอยู่ใน ClickUp (space **Auto_Parking**)
 
 **อัปเดตรอบนี้ (9 พ.ย.)**
+- **แผนระบบ Realtime Demo:** [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) (Kiosk ขาเข้า / ขาออกมีปุ่มจำลองให้กรอกทะเบียน จังหวัด ประเภทรถ ช่องจอด · ทุกหน้าอัปเดตทันทีในหลายแท็บของ browser เดียว · restart server แล้วกลับเป็น seed) · PM ตัดสินครบ D1–D8 แล้ว (ข้อ 10) · Phase 0 เสร็จ ยังไม่เริ่ม Phase 1
+- **เทียบ Figma รอบแรก (9 พ.ย.):** หน้า Admin ส่วนใหญ่ตรง Figma · Kiosk ทั้งสองจอและ Parking Layout โหมดแก้ไขต่างมาก · ผลอยู่ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) ข้อ 8.2 และหมายเหตุท้ายแต่ละหัวข้อในข้อ 6
+- **PR template:** `.github/pull_request_template.md` (GitHub ใส่ให้ทุก PR อัตโนมัติ)
 - **ทุกหน้า Admin ทำครบแล้ว:** Dashboard · Financial Overview · Activity Log · Parking Heat Map · Parking Layout (โหมดดูและโหมดแก้ไข) · System Settings 3 แท็บ · Export Excel ของทุกหน้าเรียก Server Action ที่เช็กสิทธิ์ แล้วลง Audit Logs เป็น "ส่งออก"
 - **Customer Web กับ Kiosk ใช้ข้อมูลชุดเดียวกัน:** Kiosk ทางเข้า / ทางออกทำแล้ว (component เดียวกัน `kiosk-gate-view.tsx`) สร้าง session และรายการชำระลง localStorage ผ่าน store `sessions` · `payments` · ลูกค้าจ่ายเว็บแล้ว Kiosk เห็น และฝั่ง Admin (Financial / Activity Log / Dashboard) เห็นรายการเดียวกัน
 - **ผังที่จอดที่แก้ได้ เป็นข้อมูลตัวเดียวที่ทุกหน้าอ่าน:** ผังที่กดบันทึกจากหน้า Parking Layout เก็บใน store `floors` (`parking-layout-store.ts`) · Dashboard · Heat Map · Settings (ตัวนับช่องที่ใช้อยู่) · Financial Overview (ประเภทช่อง) · Kiosk · `/pay` อ่านผังที่แก้ผ่าน `useParkingLayout()` · ฟังก์ชันคำนวณรับ `buildings` เป็น parameter ไม่ import store เอง
@@ -348,6 +351,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
   - Export ทุกหน้า (Audit Logs · Financial Overview · Activity Log · Heat Map) เรียก Server Action `exportAuditInfo()` · `exportFinancialInfo()` · `exportActivityInfo()` · `exportHeatMapInfo()` ใน `src/db/audit/audit-actions.ts` ซึ่งเช็กสิทธิ์ของหน้านั้นก่อน แล้วลง log "ส่งออก"
 - ☑ การแก้ผังที่ยังไม่บันทึก **ไม่ลง log** บันทึกเฉพาะตอนกดบันทึก
 
+> **เทียบ Figma (9 พ.ย.):** เฟรม 08 ตรงกัน · ต่างที่รูปแบบ IP ของรายการจริงซึ่งแสดงเป็น `::ffff:127.0.0.1` (seed แสดง IPv4) → B-38 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
+
 ### 6.6 Dashboard — ตาล
 
 เฟรม: [12 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=156-28177) · [12.1–12.2 hover](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=156-28719) · [12.3–12.22 การ์ดเปรียบเทียบ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=174-33160) · [12.23–12.25 ช่วงวัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=176-37780) · [12.26–12.34 กำหนดเอง](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=183-38203) · [Components · Dashboard](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=156-28158) · [Components · Date range picker](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=196-40068)
@@ -373,6 +378,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 - seed: `reports/dashboard.json` · `sessions/sessions.json` · `floors/floors.json` (อ่านผ่าน store `floors`) · `payments/payments.json` · Pagination กลางอยู่ที่ `tailgrids/core/pagination.tsx`
 - หมายเหตุ: `getFreeByType()` และ `freeByType` ใน `dashboard.json` ไม่มีหน้าไหนเรียกแล้ว (เก็บไว้เป็นบันทึกตัวเลขตาม Figma)
 
+> **เทียบ Figma (9 พ.ย.):** โครงและข้อความตรงเฟรม 12 · ต่างที่ความสูงกราฟ (รถเข้า–ออก 320px เทียบ 270 · รายรับ 14 วัน 288 เทียบ 240 · เปรียบเทียบ 288 เทียบ 260) · คอลัมน์ขวากว้าง 363 เทียบ 380px · ตารางสรุปการ์ดเปรียบเทียบแถวสูง 56 เทียบ 52px · ตัวแบ่งหน้า 5 ปุ่ม (Figma 3) → B-22–B-24 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
+
 ### 6.7 Financial Overview — ตาล
 
 เฟรม: [13 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-24919) · [13.1 วันก่อน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-25483) · [13.2 รายเดือน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-26051) · [13.3 รายปี](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-26619) · [13.4 หน้า 2](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-27181) · [13.5 Export](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-27745) · [Components · Financial](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=145-24900)
@@ -386,6 +393,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
   - ความกว้างคอลัมน์ตามเฟรม 13 ที่ 1440px ไม่ล้นการ์ด
 - ☑ Export Excel ตามช่วงที่เลือก (เฉพาะผู้มีสิทธิ์แก้ไขได้) · ลง Audit Logs ผ่าน `exportFinancialInfo()`
 - seed: `reports/financial.json` · `payments/payments.json` · `sessions/sessions.json` · `floors/floors.json` · รายการชำระที่ลูกค้าจ่ายระหว่างใช้งานอยู่ใน store `payments`
+
+> **เทียบ Figma (9 พ.ย.):** เฟรม 13 โครงตรง · ต่างที่แกน Y ของกราฟรายรับ (฿1.6k / 1.2k / 800 / 400 เทียบ ฿1.5k / 1k / 500) · การ์ดกราฟสูง 514 เทียบ 480px · ตัวเลือกวันที่กว้าง 215 เทียบ 170px · ตัวแบ่งหน้า 5 ปุ่ม → B-24, B-25 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
 
 ### 6.8 Parking Layout — ริว
 
@@ -425,6 +434,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 - ☐ Heat Map ไม่ได้ใช้ `FloorMapView` ของหน้านี้ · Heat Map วาดเองใน `heat-map-canvas.tsx`
 - seed: `floors/floors.json` · `slot-types/slot-types.json` · store: `floors` · `slot-types`
 
+> **เทียบ Figma (9 พ.ย.):** โหมดดู (01) ต่างที่ขอบหน้า 24 เทียบ 16px ทำให้ผังเล็กลง (750 เทียบ 774px) และแผงขวาเลื่อนได้ทั้ง 63 ช่องโดยไม่มีข้อความท้าย "แสดง 5 จาก 63 ช่อง · คลิกแถวเพื่อไฮไลต์บนผัง" · โหมดแก้ไข (02) ต่างที่ปุ่ม "บันทึก" ตัดลงบรรทัดที่สอง · เครื่องมือวางทางเข้า / ทางออกแยก 2 ปุ่ม (Figma ปุ่มเดียว) · เส้นกริดมองไม่เห็น · ข้อความ "1 ช่องตาราง = 0.5 × 0.5 ม." ที่ Figma ไม่มี · แท็บเริ่มต้นของแผงขวา (Figma: "กิจกรรมล่าสุด") → B-27–B-29 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
+
 ### 6.9 Activity Log — ฟ่า
 
 เฟรม: [14 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=103-16043) · [14.1 วันที่](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-16362) · [14.2 เวลา](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-17301) · [14.3 ประเภทรถ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-18090) · [14.5–14.8 ค้นทะเบียน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-20414) · [14.9 ตามวัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-24597) · [14.10 Export](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=109-25730) · [14.11–14.13 ปฏิทิน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=114-20142) · [Components · Activity Log](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=103-15981)
@@ -437,6 +448,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 - ☑ กรณีไม่พบผลลัพธ์ (14.8)
 - ☑ Export Excel ตามตัวกรอง · ลง Audit Logs ผ่าน `exportActivityInfo()`
 - seed: `reports/activity.json` · `sessions/sessions.json` · ใช้ Date Range Picker และ Pagination กลาง
+
+> **เทียบ Figma (9 พ.ย.):** เฟรม 14 ตรงกัน · ต่างเฉพาะตัวแบ่งหน้า 5 ปุ่ม (Figma 3) → B-24 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
 
 ### 6.10 Parking Heat Map — ฟ่า
 
@@ -454,6 +467,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
   - ตัวกรองประเภทที่ผังไม่มีช่องแล้วจะกลับเป็น "ทุกประเภทช่อง"
   - URL ที่ระบุชั้นหรือช่องที่มีเฉพาะในผังที่แก้ จะ fallback เป็น B1 / ช่องแรก
 - seed: `reports/heat-map.json` · `floors/floors.json` (อ่านผ่าน store `floors`)
+
+> **เทียบ Figma (9 พ.ย.):** เฟรม 15 ตรงกัน ยกเว้น **เสาของผัง** ที่ Figma วาดเหนือช่อง 5 ต้น แต่แอปเห็นแค่เสาริมเพราะช่องบัง → B-26 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
 
 ### 6.11 System Settings — ต้น (Superadmin + Admin ตามสิทธิ์รายแท็บ)
 
@@ -479,6 +494,8 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 - ☑ ทุกการบันทึกลง Audit Logs
 - ☑ ใช้ schema ประเภทช่องจอดร่วมกันระหว่าง Settings และ Parking Layout
 - seed/store: `settings/settings.json` · `slot-types/slot-types.json` และ store `slot-types` · หน้า Settings อยู่ใน `src/app/(admin)/settings/`
+
+> **เทียบ Figma (9 พ.ย.):** ข้อมูลสาขา (10) ต่างที่ไอคอนโลโก้ตั้งต้น (แอปเป็นรูปอาคาร Figma เป็น "P") · ดอกจันของ "ชื่อสาขา" ตกบรรทัดใหม่ · ข้อความท้ายการ์ด ("แก้ไขล่าสุดโดย …" ใน Figma) · ค่าจอด (10.3) แอปมีส่วนที่เฟรมไม่มี (ราคาแยกประเภท · ชั่วโมงจอดฟรี) เพราะเฟรมยังไม่อัปเดตตามการตัดสินใจของ PM → B-30–B-32 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
 
 ### 6.12 Customer Web — ต้น
 
@@ -518,19 +535,21 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 - ☑ ธีมสว่างเท่านั้น · กว้างสูงสุด 480px
 - seed Customer: `customer/customer-sessions.json` มีทะเบียนตัวอย่างไม่ซ้ำ 20 ทะเบียน และรายการซ้ำสำหรับทดสอบกรณีหลายคัน · `useCustomerSessions()` (`customer-store.ts`) รวม seed ชุดนี้กับ session ที่เก็บใน store `sessions` (รถที่ Kiosk สร้างระหว่างใช้งานค้นเจอที่ `/pay`) · รถหลักของระบบและหน้าอื่นใช้ `sessions/sessions.json` · seed อื่น: `payments/payments.json` · `banks/banks.json` · `settings/settings.json` · หน้า Customer อยู่ที่ `/pay`
 
+> **เทียบ Figma (9 พ.ย.):** ค้นหา (17) · ไม่พบ (17.2) · รายละเอียด (17.3) โครงตรง · ต่างที่ข้อความใต้ช่องค้นหา · ข้อความท้ายหน้า (แอป "ค่าจอดตามประเภทช่อง" เพราะมีราคาแยกประเภท · Figma "20 บาท/ชม.") · ปุ่มย้อนกลับ 17.3 · เปิด `?q=` ที่เจอ 1 คันแสดงรายการ "เลือกรถของคุณ" แทนหน้ารายละเอียด (ต้องตรวจ) → B-37 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
+
 ### 6.13 Kiosk ทางเข้า / ทางออก — ต้น
 
 ทางเข้า: [18 รอรถ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44453) · [18.1 อ่านป้าย](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44618) · [18.2 บันทึกเวลาเข้า](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44790) · [18.3 อ่านไม่สำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44978) · [18.4 ที่จอดเต็ม](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-45160)
 ทางออก: [16 รอรถ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43291) · [16.1 อ่านป้าย](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43413) · [16.2 ค่าจอด + QR](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43541) · [16.3 ชำระสำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43684) · [16.4 ชำระทางเว็บแล้ว](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43817) · [16.5 อ่านไม่สำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43950) · [Components · Kiosk](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=220-42845)
 
-- ☑ โครงจอ: Top Bar 80px · ซ้ายเป็นภาพ CCTV จำลอง + ผลการอ่านป้ายด้วย AI (ทะเบียน, ความมั่นใจ %, เวลาอ่าน) · ขวาเป็นข้อมูลรถ + การ์ดสถานะ
+- ☐ โครงจอ (เทียบ Figma แล้วต่างมาก ดู [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) ข้อ 8.2 · B-01 B-02 B-33–B-36): Top Bar 80px · ซ้ายเป็นภาพ CCTV จำลอง + ผลการอ่านป้ายด้วย AI (ทะเบียน, ความมั่นใจ %, เวลาอ่าน) · ขวาเป็นข้อมูลรถ + การ์ดสถานะ
 - ☑ จังหวะ: โหมดจำลองอ่านป้าย ~1.5 วินาที · สำเร็จกลับหน้ารอรถหลัง 5 วินาที · อ่านไม่สำเร็จ / ที่จอดเต็มกลับหน้ารอหลัง 3 วินาที · เปิด state ตรงได้ด้วย `?state=`
 - ☑ **รองรับ 3 ขนาดจอ** (เฟรมครบทุก state ใน section [Kiosk · Responsive](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=587-51177)):
   - แนวนอน 1920×1080 (เฟรม 16 / 18 เดิม): กล้องซ้าย 1080 · รายละเอียดขวา
   - แนวตั้ง 1080×1920: เรียงบนลงล่าง กล้อง → ผลอ่านป้าย → (ทางเข้า) ช่องว่าง → รายละเอียด
   - 5:4 1280×1024: ยังเป็นซ้าย–ขวา แต่กล้องกว้าง 640 · ข้อความที่ยาวเกินตัดบรรทัด · ทางเข้า: ป้ายประเภทช่องว่างขึ้นแถวใหม่ใต้ตัวเลข
-- ☑ ทางเข้า: แสดงอัตราค่าจอด + ช่องว่างแยกประเภทจากผังที่แก้ (สถานะว่าง / ไม่ว่างของช่องเป็น seed เซนเซอร์) · เต็มแล้วไม้กั้นไม่เปิด · บันทึกแล้วแสดง QR ไปหน้าลูกค้า
-- ☑ ทางออก:
+- ☐ ทางเข้า (18.2 / 18.3 ต่างจาก Figma: ป้ายทะเบียน · การ์ดสถานะ · QR · ภาพกล้อง): แสดงอัตราค่าจอด + ช่องว่างแยกประเภทจากผังที่แก้ (สถานะว่าง / ไม่ว่างของช่องเป็น seed เซนเซอร์) · เต็มแล้วไม้กั้นไม่เปิด · บันทึกแล้วแสดง QR ไปหน้าลูกค้า
+- ☐ ทางออก (16.2 / 16.5 ต่างจาก Figma: ป้ายทะเบียน · วันที่ในเวลาเข้า–ออก · การ์ดค่าจอด + QR · state อ่านไม่สำเร็จ):
   - แสดงเวลาเข้า–ออก, เวลาจอดทั้งหมด, ค่าจอด + PromptPay QR
   - จ่ายแล้ว → ไม้กั้นเปิด
   - จ่ายทางเว็บแล้ว → เปิดทันที
@@ -539,6 +558,8 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 - ☑ ทางเข้าสร้าง session ใหม่ (`createSession()` · `slot` เป็น `null`) ลง store `sessions` และ Audit Logs ("บันทึกเวลาเข้ารถทะเบียน …") · ทางออกตั้ง `exitAt` และลง Audit Logs · ช่องว่างแยกประเภทที่ทางเข้าอ่านจากผังที่แก้ (ชั้น `b1`)
 - ☑ seed: `sessions/sessions.json` · `floors/floors.json` · `settings/settings.json` · การสร้าง session / payment ใหม่เก็บใน localStorage ผ่าน `src/db/store.ts` เท่านั้น
 - หมายเหตุ: กล้องและ QR เป็น mock สำหรับทดสอบ ไม่เชื่อม CCTV, payment gateway หรือรับชำระเงินจริง
+
+> **เทียบ Figma (9 พ.ย.):** Kiosk ทั้งสองจอเป็นหน้าที่ห่างจาก Figma มากที่สุด · state อ่านไม่สำเร็จ (18.3 / 16.5) แสดงการ์ดล่างผิด ("บันทึกเวลาเข้าแล้ว" / "ชำระเงินสำเร็จ") · ฟอร์มจำลอง (ทะเบียน · จังหวัด · ประเภทรถ · ช่องจอด) และการแก้ UI อยู่ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) Phase 2 (P2-3 ถึง P2-8)
 
 ---
 
@@ -593,7 +614,7 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 ## 9. Git และ Pull Request
 
 - Branch: `feat/<route>-<เรื่อง>` เช่น `feat/activity-log-filters` · `fix/kiosk-exit-timer`
-- 1 PR = 1 เรื่อง · ผู้รีวิวขั้นต่ำ: อ๊อด (PM) + เจ้าของหน้า (ถ้าแก้ของคนอื่น)
+- มี PR template ที่ `.github/pull_request_template.md` (GitHub ใส่ให้อัตโนมัติ · กรอกเฟรม Figma · ภาพหน้าจอ · state ที่ยังไม่ทำ · checklist) · 1 PR = 1 เรื่อง · ผู้รีวิวขั้นต่ำ: อ๊อด (PM) + เจ้าของหน้า (ถ้าแก้ของคนอื่น)
 - **ในคำอธิบาย PR ต้องมี:**
   - เลขเฟรม Figma ที่ทำ (เช่น `14, 14.1–14.4`)
   - ภาพหน้าจอจริงคู่กับเฟรม
@@ -630,6 +651,12 @@ PM (อ๊อด) เป็นผู้ตัดสิน ระหว่าง�
 | ไฟล์ test | `*.test.ts(x)` ไม่ commit (ต่างคนต่างเก็บในเครื่อง) · `vitest.config.mts` กับ `vitest.setup.ts` อยู่ใน repo |
 | ตัวเลขของ seed | แต่ละหน้าใช้ตัวเลขตามที่เฟรมของหน้านั้นแสดงใน Figma **ไม่ปรับให้ตรงกันข้ามหน้า** (ดูข้อ 8) · ข้อยกเว้น: การ์ด "ว่างแยกตามประเภท" บน Dashboard ตามผังจริง (24/51 · 1/4) |
 | ผังที่จอด | ผังที่แก้ในหน้า Parking Layout เป็นข้อมูลตัวเดียว (store `floors`) ที่ทุกหน้าอ่าน · ข้อมูลความร้อนของ Heat Map เป็นของชั้น B1 เท่านั้น |
+| Realtime Demo — ความหมาย | หลายแท็บใน browser เดียวกัน (โดเมนเดียว ห้าม Private / Incognito) อัปเดตทันทีเมื่อ localStorage เปลี่ยน · ข้ามอุปกรณ์เป็นงานช่วง backend |
+| Realtime Demo — ตัวเลขสรุปของรายงาน (D1) | **fixture ตาม Figma + ผลจากรถ / เงินที่เกิดหลัง boot** (ตัวเลขเริ่มต้นยังตรง Figma) |
+| Realtime Demo — สถานะช่อง (D2) | Kiosk เขียนสถานะผ่าน `occupySlot` / `releaseSlot` ใน store `floors` · ตัวแก้ผังนำสถานะล่าสุดทับ draft ตอนบันทึก · ไม่แยก store |
+| Realtime Demo — เวลา (D3) | ใช้เวลาจริง · เลื่อนวันที่ของ seed sessions / payments ตอนโหลด · เลิกใช้ `demoNow` |
+| Realtime Demo — ฟอร์ม Kiosk (D4 D5 D8) | ขาเข้ากรอก ทะเบียน · จังหวัด (เลือกจาก 77 จังหวัด) · **ประเภทรถ (บังคับเลือก)** · ช่องจอด (เฉพาะช่องว่าง) · ขาออกกรอก ทะเบียน · จังหวัด · ทะเบียน + จังหวัดซ้ำกับรถที่ยังจอดอยู่ → ปฏิเสธ · ไม่พบรถขาออก → "อ่านไม่สำเร็จ" · ปุ่มจำลองอยู่หลัง `?demo=1` |
+| Realtime Demo — restart (D6 D7) | `BootSync` เช็ก boot ID ทุก 5 วินาที + เมื่อแท็บกลับมา visible · เจอเปลี่ยน → reset + reload + Toast (ข้อความรอ PM อนุมัติ) · เดโมเปิด 4–5 แท็บใน browser เดียว |
 
 **ยังรอตัดสินใจ**
 
