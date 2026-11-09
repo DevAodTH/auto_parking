@@ -18,7 +18,8 @@ import {
 import { Button } from "@/components/tailgrids/core/button";
 import { siteConfig } from "@/config/site";
 import { audit } from "@/db/audit/audit";
-import { getFloors } from "@/db/floors/floors";
+import { findFloor } from "@/db/floors/floors";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { recordMockPayment, usePayments } from "@/db/payments/payments-store";
 import { getSlotTypes } from "@/db/slot-types/slot-types";
 import { useSettings } from "@/db/settings/settings";
@@ -491,6 +492,7 @@ export function KioskGateView({
   const settings = useSettings();
   const sessions = useSessions();
   const payments = usePayments();
+  const buildings = useParkingLayout();
   const [clock, setClock] = useState(() => new Date(initialTime));
   const [state, setState] = useState<KioskState>(() => normalizeState(initialState, mode));
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
@@ -544,9 +546,7 @@ export function KioskGateView({
         settings.recalcOvertime,
       )
     : { amount: 0, now: clock, minutes: 0 };
-  const floor = getFloors()
-    .flatMap((building) => building.floors)
-    .find((item) => item.id === "b1");
+  const floor = findFloor(buildings, "b1");
   const slotTypes = getSlotTypes();
   const freeByType = floor?.slots.reduce<Record<string, number>>((counts, slot) => {
     if (slot.status === "free") counts[slot.type] = (counts[slot.type] ?? 0) + 1;

@@ -24,7 +24,8 @@ import {
   getPricePerHourForSlotType,
   useSettings,
 } from "@/db/settings/settings";
-import { getFloors } from "@/db/floors/floors";
+import { slotOf, type Building } from "@/db/floors/floors";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import type { Session } from "@/db/sessions/sessions";
 import { newSessionId } from "@/utils/id";
 import { cn } from "@/utils/cn";
@@ -93,14 +94,9 @@ function getParkingTime(session: Session, freeParkingHours: number) {
   };
 }
 
-function getSessionSlotTypeId(session: Session): string | null {
+export function getSessionSlotTypeId(session: Session, buildings: readonly Building[]): string | null {
   if (!session.slot) return null;
-  for (const building of getFloors()) {
-    const floor = building.floors.find((item) => item.id === session.floor);
-    const slot = floor?.slots.find((item) => item.id === session.slot);
-    if (slot) return slot.type;
-  }
-  return null;
+  return slotOf(buildings, session.floor, session.slot)?.type ?? null;
 }
 
 function parsePaidAt(value: string): Date | null {
@@ -472,6 +468,7 @@ export function PayCheckoutView({
 }: CheckoutProps) {
   const router = useRouter();
   const settings = useSettings();
+  const buildings = useParkingLayout();
   const banks = getBanks();
   const step = (
     ["detail", "method", "qr", "bank-wait", "success"].includes(rawStep)
@@ -492,7 +489,7 @@ export function PayCheckoutView({
   );
   const pricePerHour = getPricePerHourForSlotType(
     settings,
-    getSessionSlotTypeId(session),
+    getSessionSlotTypeId(session, buildings),
   );
   const amount = parking.billedHours * pricePerHour;
   const paidAt = parsePaidAt(rawPaidAt);

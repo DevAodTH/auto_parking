@@ -1,3 +1,4 @@
+import type { Slot } from "@/db/floors/floors";
 import {
   getRowAverages,
   leastUsedSlots,
@@ -25,8 +26,10 @@ function RankRow({ slot, metric, rank }: { slot: RankedSlot; metric: HeatMetric;
 
 const EMPTY = <p className="px-5 py-4 text-body text-fg-3">ไม่มีช่องจอดตามตัวกรองนี้</p>;
 
-export function MostUsedCard({ period, metric, type }: { period: HeatMapPeriod; metric: HeatMetric; type: string | null }) {
-  const list = mostUsedSlots(period, { metric, type: type ?? undefined });
+type CardProps = { slots: readonly Slot[]; period: HeatMapPeriod; metric: HeatMetric; type: string | null };
+
+export function MostUsedCard({ slots, period, metric, type }: CardProps) {
+  const list = mostUsedSlots(period, slots, { metric, type: type ?? undefined });
   return (
     <section className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
       <div className="border-b border-line px-5 py-4">
@@ -45,10 +48,10 @@ export function MostUsedCard({ period, metric, type }: { period: HeatMapPeriod; 
   );
 }
 
-export function LeastUsedCard({ period, metric, type }: { period: HeatMapPeriod; metric: HeatMetric; type: string | null }) {
+export function LeastUsedCard({ slots, period, metric, type }: CardProps) {
   const query = { metric, type: type ?? undefined };
-  const list = leastUsedSlots(period, query);
-  const rows = getRowAverages(period, query).filter((r) => r.slots > 0);
+  const list = leastUsedSlots(period, slots, query);
+  const rows = getRowAverages(period, slots, query).filter((r) => r.slots > 0);
   const top = Math.max(0, ...rows.map((r) => r.mean));
   return (
     <section className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">

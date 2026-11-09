@@ -31,12 +31,20 @@ export function slotTypeOf(id: string, slotTypes: readonly SlotType[] = getSlotT
   return slotTypes.find((t) => t.id === id);
 }
 
+/** The type icon in the type colour (colour belongs to icons only); null when the type no longer exists. */
+export function SlotTypeIcon({ typeId, size = 14, className }: { typeId: string; size?: number; className?: string }) {
+  const slotTypes = useSlotTypes();
+  const type = slotTypeOf(typeId, slotTypes);
+  if (!type) return null;
+  const Icon = ICONS[type.icon] ?? Car;
+  return <Icon size={size} aria-hidden className={cn(COLORS[type.color] ?? "text-fg-2", className)} />;
+}
+
 /** Type chip: the type icon (in the type colour, icons only) + the type name. */
 export function SlotTypeChip({ typeId, className }: { typeId: string; className?: string }) {
   const slotTypes = useSlotTypes();
   const type = slotTypeOf(typeId, slotTypes);
   if (!type) return null;
-  const Icon = ICONS[type.icon] ?? Car;
   return (
     <span
       className={cn(
@@ -44,7 +52,7 @@ export function SlotTypeChip({ typeId, className }: { typeId: string; className?
         className,
       )}
     >
-      <Icon size={14} aria-hidden className={cn("shrink-0", COLORS[type.color] ?? "text-fg-2")} />
+      <SlotTypeIcon typeId={typeId} className="shrink-0" />
       {type.name}
     </span>
   );

@@ -1,13 +1,14 @@
-import { getFloors, type SlotStatus } from "@/db/floors/floors";
+import type { Building, SlotStatus } from "@/db/floors/floors";
 import { getVehicleComparison, type ActivityVehicleType } from "@/db/reports/reports";
 import { getSessions } from "@/db/sessions/sessions";
+import type { SlotType } from "@/db/slot-types/slot-types";
 
 export type SlotCounts = Record<SlotStatus, number> & { total: number };
 
 /** Slot counts over every floor (Dashboard "ช่องว่างตอนนี้" / "ช่องจอดตอนนี้"). */
-export function slotCounts(): SlotCounts {
+export function slotCounts(buildings: readonly Building[]): SlotCounts {
   const out: SlotCounts = { free: 0, occupied: 0, disabled: 0, unknown: 0, total: 0 };
-  for (const b of getFloors())
+  for (const b of buildings)
     for (const f of b.floors)
       for (const s of f.slots) {
         out[s.status] += 1;
@@ -16,11 +17,23 @@ export function slotCounts(): SlotCounts {
   return out;
 }
 
+export type FreeByTypeRow = { id: string; label: string; free: number; total: number };
+
+/** "ว่างแยกตามประเภท": one row per slot type that has slots, in slot-type order; unknown types are skipped. */
+export function freeByType(buildings: readonly Building[], slotTypes: readonly SlotType[]): FreeByTypeRow[] {
+  const slots = buildings.flatMap((b) => b.floors.flatMap((f) => f.slots));
+  return slotTypes.flatMap((t) => {
+    const mine = slots.filter((s) => s.type === t.id);
+    if (mine.length === 0) return [];
+    return [{ id: t.id, label: t.name, free: mine.filter((s) => s.status === "free").length, total: mine.length }];
+  });
+}
+
 export type SlotAlert = { status: "unknown" | "disabled"; ids: string[]; reasons: string[] };
 
 /** "แจ้งเตือน": the slots that are unknown or disabled, with the note each carries. */
-export function slotAlerts(): SlotAlert[] {
-  const slots = getFloors().flatMap((b) => b.floors.flatMap((f) => f.slots));
+export function slotAlerts(buildings: readonly Building[]): SlotAlert[] {
+  const slots = buildings.flatMap((b) => b.floors.flatMap((f) => f.slots));
   return (["unknown", "disabled"] as const).flatMap((status) => {
     const hit = slots.filter((s) => s.status === status);
     if (hit.length === 0) return [];

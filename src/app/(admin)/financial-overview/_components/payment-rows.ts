@@ -1,5 +1,5 @@
 import { getBanks } from "@/db/banks/banks";
-import { getFloors } from "@/db/floors/floors";
+import { slotOf, type Building } from "@/db/floors/floors";
 import { getPayments } from "@/db/payments/payments";
 import type { FinancialPeriod } from "@/db/reports/reports";
 import { getSessions } from "@/db/sessions/sessions";
@@ -38,14 +38,16 @@ export function formatDuration(entryAt: string, exitAt: string): string {
 export function paymentRows(
   period: FinancialPeriod,
   slotTypeList: readonly SlotType[],
+  buildings: readonly Building[],
 ): PaymentRow[] {
   const key = periodKey(period);
   const sessions = new Map(getSessions().map((s) => [s.id, s]));
   const banks = new Map(getBanks().map((b) => [b.id, b.name]));
   const typeNames = new Map(slotTypeList.map((t) => [t.id, t.name]));
-  const slotTypes = new Map(
-    getFloors().flatMap((b) => b.floors.flatMap((f) => f.slots.map((s) => [`${f.id}/${s.id}`, typeNames.get(s.type) ?? null] as const))),
-  );
+  const slotType = (floorId: string, slotId: string | null) => {
+    const slot = slotId ? slotOf(buildings, floorId, slotId) : undefined;
+    return slot ? (typeNames.get(slot.type) ?? null) : null;
+  };
   return getPayments()
     .filter((p) => p.paidAt.startsWith(key))
     .flatMap((p) => {
@@ -59,7 +61,7 @@ export function paymentRows(
           plate: s.plate,
           province: s.province,
           slot: s.slot,
-          slotType: s.slot ? (slotTypes.get(`${s.floor}/${s.slot}`) ?? null) : null,
+          slotType: slotType(s.floor, s.slot),
           entryTime: time(s.entryAt),
           exitTime: time(s.exitAt),
           duration: formatDuration(s.entryAt, s.exitAt),

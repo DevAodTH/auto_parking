@@ -1,4 +1,4 @@
-import { getFloors } from "@/db/floors/floors";
+import { getFloors, type Slot } from "@/db/floors/floors";
 import activityData from "./activity.json";
 import dashboardData from "./dashboard.json";
 import financialData from "./financial.json";
@@ -130,28 +130,29 @@ export type RankedSlot = { id: string; type: string; value: number };
 
 const SLOT_ROWS = ["A", "B", "C", "D"] as const;
 
-/** Slots of B1 that match the query, most used first. Ties keep slot-id order (as Figma lists them). */
-function ranked(period: string, { metric = "count", type }: HeatQuery = {}): RankedSlot[] {
+/**
+ * The given slots that match the query, most used first. Ties keep slot-id order (as Figma lists them).
+ * A slot with no heat data for the period (for example one added in the layout editor) counts as 0.
+ */
+function ranked(period: string, slots: readonly Slot[], { metric = "count", type }: HeatQuery = {}): RankedSlot[] {
   const data = getHeatMap(period);
-  const b1 = getFloors()[0]?.floors.find((f) => f.id === "b1");
-  if (!data || !b1) return [];
+  if (!data) return [];
   const out: RankedSlot[] = [];
-  for (const s of b1.slots) {
+  for (const s of slots) {
     if (type !== undefined && s.type !== type) continue;
-    const value = data.slots[s.id]?.[metric];
-    if (value !== undefined) out.push({ id: s.id, type: s.type, value });
+    out.push({ id: s.id, type: s.type, value: data.slots[s.id]?.[metric] ?? 0 });
   }
   return out.sort((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1));
 }
 
 /** The "ใช้บ่อยที่สุด" list (default 6). */
-export function mostUsedSlots(period: string, query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
-  return ranked(period, query).slice(0, query.limit ?? 6);
+export function mostUsedSlots(period: string, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
+  return ranked(period, slots, query).slice(0, query.limit ?? 6);
 }
 
 /** The "ใช้น้อยที่สุด" list (default 5): the tail of the ranking, least used first. */
-export function leastUsedSlots(period: string, query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
-  return ranked(period, query)
+export function leastUsedSlots(period: string, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
+  return ranked(period, slots, query)
     .slice(-(query.limit ?? 5))
     .reverse();
 }
@@ -159,8 +160,8 @@ export function leastUsedSlots(period: string, query: HeatQuery & { limit?: numb
 export type RowAverage = { row: string; slots: number; mean: number; average: number };
 
 /** "ค่าเฉลี่ยตามแถว": slot count, exact mean and the mean rounded half up, as printed. */
-export function getRowAverages(period: string, query: HeatQuery = {}): RowAverage[] {
-  const list = ranked(period, query);
+export function getRowAverages(period: string, slots: readonly Slot[], query: HeatQuery = {}): RowAverage[] {
+  const list = ranked(period, slots, query);
   return SLOT_ROWS.map((row) => {
     const values = list.filter((s) => s.id.startsWith(`${row}-`)).map((s) => s.value);
     const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
@@ -169,8 +170,13 @@ export function getRowAverages(period: string, query: HeatQuery = {}): RowAverag
 }
 
 /** "อันดับ n / N": the position in the ranked list (ties in slot-id order, as Figma). `null` when the slot is outside the query. */
-export function getSlotRank(period: string, slotId: string, query: HeatQuery = {}): { rank: number; of: number } | null {
-  const list = ranked(period, query);
+export function getSlotRank(
+  period: string,
+  slotId: string,
+  slots: readonly Slot[],
+  query: HeatQuery = {},
+): { rank: number; of: number } | null {
+  const list = ranked(period, slots, query);
   const index = list.findIndex((s) => s.id === slotId);
   return index < 0 ? null : { rank: index + 1, of: list.length };
 }

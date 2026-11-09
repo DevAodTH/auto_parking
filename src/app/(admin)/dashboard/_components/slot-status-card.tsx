@@ -1,21 +1,11 @@
-import { Accessibility, Car, Crown, Zap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
+import { SlotTypeIcon } from "@/app/(admin)/heat-map/_components/slot-type-chip";
 import { Card, CardBody, CardHeader } from "@/components/tailgrids/core/card";
-import type { FinancialSlotType } from "@/db/reports/reports";
-import { getFreeByType } from "@/db/reports/reports";
 import { cn } from "@/utils/cn";
 
-import type { SlotCounts } from "./dashboard-data";
+import type { FreeByTypeRow, SlotCounts } from "./dashboard-data";
 import { LiveBadge } from "./live-badge";
-
-// Slot-type colours belong to icons only (DESIGN-STYLE 2.5), and Tailwind needs the full class names.
-const TYPE_ICON: Record<FinancialSlotType, { icon: LucideIcon; className: string }> = {
-  car: { icon: Car, className: "text-type-general" },
-  ev: { icon: Zap, className: "text-type-ev" },
-  accessible: { icon: Accessibility, className: "text-type-accessible" },
-  vip: { icon: Crown, className: "text-type-vip" },
-};
 
 const TILES = [
   { key: "free", label: "ว่าง", tile: "bg-slot-available-soft", dot: "text-slot-available" },
@@ -24,7 +14,7 @@ const TILES = [
   { key: "unknown", label: "ไม่ทราบสถานะ", tile: "bg-slot-unknown-soft", dot: "text-slot-unknown" },
 ] as const;
 
-export function SlotStatusCard({ counts }: { counts: SlotCounts }) {
+export function SlotStatusCard({ counts, freeByType }: { counts: SlotCounts; freeByType: readonly FreeByTypeRow[] }) {
   return (
     <Card>
       <CardHeader
@@ -52,24 +42,21 @@ export function SlotStatusCard({ counts }: { counts: SlotCounts }) {
         </ul>
         <h3 className="text-body font-semibold text-fg">ว่างแยกตามประเภท</h3>
         <ul className="flex flex-col gap-3.5">
-          {getFreeByType().map(({ id, label, free, total }) => {
-            const { icon: Icon, className } = TYPE_ICON[id];
-            return (
-              <li key={id} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2">
-                  <Icon size={16} aria-hidden className={cn("shrink-0", className)} />
-                  <span className="text-body text-fg">{label}</span>
-                  <span className="ml-auto text-body tabular-nums">
-                    <span className="font-semibold text-fg">{free}</span>
-                    <span className="text-fg-3"> / {total}</span>
-                  </span>
-                </div>
-                <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-page">
-                  <div className="h-full rounded-full bg-success" style={{ width: `${total > 0 ? (free / total) * 100 : 0}%` }} />
-                </div>
-              </li>
-            );
-          })}
+          {freeByType.map(({ id, label, free, total }) => (
+            <li key={id} className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <SlotTypeIcon typeId={id} size={16} className="shrink-0" />
+                <span className="text-body text-fg">{label}</span>
+                <span className="ml-auto text-body tabular-nums">
+                  <span className="font-semibold text-fg">{free}</span>
+                  <span className="text-fg-3"> / {total}</span>
+                </span>
+              </div>
+              <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-page">
+                <div className="h-full rounded-full bg-success" style={{ width: `${total > 0 ? (free / total) * 100 : 0}%` }} />
+              </div>
+            </li>
+          ))}
         </ul>
       </CardBody>
     </Card>
