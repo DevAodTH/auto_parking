@@ -11,13 +11,15 @@ import { Card, CardBody, CardHeader } from "@/components/tailgrids/core/card";
 import { DateRangePicker, formatDateRange, type DateRange } from "@/components/tailgrids/core/date-range-picker";
 import { KpiCard, KpiDelta } from "@/components/tailgrids/core/kpi-card";
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { getDashboard, getRecentActivityCount, type DashboardRange, type DashboardRangeId } from "@/db/reports/reports";
+import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { formatBaht, formatInt, formatMinutes } from "@/utils/format";
 import { datesEndingOn, shortDate } from "@/utils/thai-date";
 
 import { AlertsCard } from "./alerts-card";
 import { CompareCard } from "./compare-card";
-import { recentActivity, slotAlerts, slotCounts } from "./dashboard-data";
+import { freeByType, recentActivity, slotAlerts, slotCounts } from "./dashboard-data";
 import { InOutChart, InOutLegend } from "./in-out-chart";
 import { RecentActivityCard } from "./recent-activity-card";
 import { Revenue14DaysCard } from "./revenue-14d-card";
@@ -74,6 +76,8 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
   const [custom, setCustom] = useState<DateRange | null>(initialCustom);
   const [pickerOpen, setPickerOpen] = useState(false);
   const segmentsRef = useRef<HTMLDivElement>(null);
+  const buildings = useParkingLayout();
+  const slotTypes = useSlotTypes();
 
   // The range lives in the URL (?range=7d, ?range=custom&from=…&to=…) so a refresh or a shared link keeps it.
   const go = (next: RangeId, nextCustom: DateRange | null = custom) => {
@@ -87,8 +91,8 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
   };
 
   const preset = range === "custom" ? null : getDashboard(range);
-  const counts = slotCounts();
-  const alerts = slotAlerts();
+  const counts = slotCounts(buildings);
+  const alerts = slotAlerts(buildings);
   const rows = recentActivity();
   const usable = counts.free + counts.occupied;
   const usedPct = usable > 0 ? Math.round((counts.occupied / usable) * 100) : 0;
@@ -203,7 +207,7 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
             )}
           </CardBody>
         </Card>
-        <SlotStatusCard counts={counts} />
+        <SlotStatusCard counts={counts} freeByType={freeByType(buildings, slotTypes)} />
       </div>
 
       <div className="grid grid-cols-3 gap-4">
