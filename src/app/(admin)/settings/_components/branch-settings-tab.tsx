@@ -179,8 +179,8 @@ export function BranchSettingsTab({
     branchName.trim() !== settings.branchName || branchLogo !== settings.branchLogo;
 
   return (
-    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.9fr)]">
-      <section className="overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="flex min-w-0 flex-col items-start gap-4 lg:flex-row">
+      <section className="w-full min-w-0 overflow-hidden rounded-xl border border-line bg-surface lg:flex-1">
         <header className="border-b border-line px-5 py-4">
           <h2 className="text-h3 font-semibold text-fg">ข้อมูลสาขา</h2>
           <p className="mt-1 text-label text-fg-3">ใช้แสดงในระบบ (ระบบติดต่อแยกแต่ละสาขา)</p>
@@ -244,7 +244,7 @@ export function BranchSettingsTab({
         </footer>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-line bg-surface">
+      <section className="w-full overflow-hidden rounded-xl border border-line bg-surface lg:w-100 lg:shrink-0">
         <header className="border-b border-line px-5 py-4">
           <h2 className="text-h3 font-semibold text-fg">ตัวอย่างการแสดงผล</h2>
         </header>

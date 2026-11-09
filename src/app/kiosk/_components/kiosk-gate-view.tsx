@@ -265,7 +265,7 @@ function CameraScene({
         </div>
       )}
       {!isOpen && state !== "reading" && (
-        <div className="absolute left-1/2 top-[58%] -translate-x-1/2 rounded-full bg-fg px-3 py-1 text-caption font-medium text-on-primary">
+        <div className="absolute left-1/2 top-3/5 -translate-x-1/2 rounded-full bg-fg px-3 py-1 text-caption font-medium text-on-primary">
           รถจอดอยู่ที่เส้นหยุด
         </div>
       )}
