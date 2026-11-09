@@ -6,7 +6,7 @@
 | ฝั่ง | ผู้ใช้ | อุปกรณ์ |
 |---|---|---|
 | **Admin Web** | เจ้าหน้าที่ / ผู้ดูแลระบบ | Desktop (ออกแบบที่ 1440px) |
-| **Customer Web** | ลูกค้าที่มาจอด (สแกน QR → ค้นทะเบียน → เลือกรถจากรูปถ้าเจอหลายคัน → จ่ายด้วย QR PromptPay หรือ Mobile Banking) | มือถือ (ออกแบบที่ 390px) |
+| **Customer Web** | ลูกค้าที่มาจอด (สแกน QR → กรอกทะเบียน + เลือกจังหวัด → ตรวจสอบ → จ่ายด้วย QR PromptPay หรือ Mobile Banking) | มือถือ (ออกแบบที่ 390px) |
 | **Kiosk** | จอที่ทางเข้า / ทางออก | จอแนวนอน 1920×1080 · แนวตั้ง 1080×1920 · 5:4 1280×1024 |
 
 > **ขอบเขตตอนนี้: หน้าบ้านอย่างเดียว** ยังไม่มี backend ข้อมูลทั้งหมดเป็น mock (JSON ใน `src/db/`)
@@ -14,6 +14,7 @@
 > อัปเดตล่าสุด **9 พ.ย. 2026** · กำหนดส่ง **15 พ.ย. 2026** · แผนงานอยู่ใน ClickUp (space **Auto_Parking**)
 
 **อัปเดตรอบนี้ (9 พ.ย.)**
+- **Customer Web ค้นด้วย ทะเบียน + จังหวัด (Figma ปรับแล้ว · โค้ดยังไม่ปรับ):** ช่องค้นหามี 2 ช่อง "ทะเบียนรถ" และ "จังหวัด" (dropdown พิมพ์ค้นหาได้ · เฟรม 17 / 17.1 / 17.2 และ state ใหม่ 17.14 ค้นหาในรายการ · 17.15 ไม่พบจังหวัด) · **ยกเลิกเฟรม 17.8 (เลือกรถจากรูปตอนเข้า)** เพราะเปิดเผยรูปและเวลาเข้าของรถคันอื่น ขัดกับเรื่องความเป็นส่วนตัว · Customer Web ไม่แสดงรูปตอนเข้าอีก · ดูรายละเอียดข้อ 6.12
 - **แผนระบบ Realtime Demo:** [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) (Kiosk ขาเข้า / ขาออกมีปุ่มจำลองให้กรอกทะเบียน จังหวัด ประเภทรถ ช่องจอด · ทุกหน้าอัปเดตทันทีในหลายแท็บของ browser เดียว · restart server แล้วกลับเป็น seed) · PM ตัดสินครบ D1–D8 แล้ว (ข้อ 10) · Phase 0 เสร็จ ยังไม่เริ่ม Phase 1
 - **เทียบ Figma รอบแรก (9 พ.ย.):** หน้า Admin ส่วนใหญ่ตรง Figma · Kiosk ทั้งสองจอและ Parking Layout โหมดแก้ไขต่างมาก · ผลอยู่ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) ข้อ 8.2 และหมายเหตุท้ายแต่ละหัวข้อในข้อ 6
 - **PR template:** `.github/pull_request_template.md` (GitHub ใส่ให้ทุก PR อัตโนมัติ)
@@ -34,10 +35,10 @@
 - **ข้อมูล:** seed ทุกหน้าเป็น JSON ใน `src/db/` (ข้อ 8) · restart server แล้ว localStorage ของ browser กลับเป็น seed ด้วย
 
 **รอบก่อน (3 พ.ย.) · Customer Web**
-- **ทะเบียนซ้ำ / คล้ายกัน:** ค้นแล้วเจอหลายคัน (เช่น กข 1234 กรุงเทพฯ, กข 1234 นนทบุรี, 1กข 1234) แสดงรายการพร้อม **รูปตอนเข้า** ให้ลูกค้าเลือกคันของตัวเอง (เฟรม 17.8)
+- ~~**ทะเบียนซ้ำ / คล้ายกัน:** แสดงรายการพร้อมรูปตอนเข้าให้เลือก (เฟรม 17.8)~~ **ยกเลิกเมื่อ 9 พ.ย.** (ดูอัปเดตรอบนี้)
 - **วิธีชำระ:** เพิ่มหน้าเลือก **QR PromptPay / Mobile Banking** และหน้ารอยืนยันในแอปธนาคาร (17.9–17.11)
-- Design System เพิ่ม component: Plate Match Card · Entry Snapshot · Payment Method Option · Bank Option · Radio
-- ตัดสินแล้ว: แสดงรูป จังหวัด และเวลาเข้าของทุกคันที่ตรง · ใช้ไฟล์โลโก้ธนาคารตามที่ PM ส่งให้ · Mobile Banking ใช้ mock (ข้อ 10)
+- Design System เพิ่ม component: ~~Plate Match Card · Entry Snapshot~~ (เลิกใช้ 9 พ.ย.) · Payment Method Option · Bank Option · Radio
+- ตัดสินแล้ว: ใช้ไฟล์โลโก้ธนาคารตามที่ PM ส่งให้ · Mobile Banking ใช้ mock (ข้อ 10) · ~~แสดงรูป จังหวัด และเวลาเข้าของทุกคันที่ตรง~~ (ยกเลิก 9 พ.ย. เพื่อความเป็นส่วนตัว)
 
 **รอบก่อนหน้านั้น (2 พ.ย.)**
 - ธีมเหลือ **สว่าง / มืด** (ไม่มี "ตามระบบ")
@@ -236,7 +237,7 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 | `/activity-log` | Activity Log | [14](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=103-16043) | ฟ่า |
 | `/heat-map` | Parking Heat Map | [15](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-22253) · [15.9 Export](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=350-46134) | ฟ่า |
 | `/settings/*` | System Settings (สิทธิ์รายแท็บ) | [10](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=59-13184) · [10.26 มุมมอง Admin](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=396-50004) | ต้น |
-| `/pay/*` | Customer Web | [17](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43072) · [17.8 เลือกรถ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=436-50059) · [17.9–17.13 วิธีชำระ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50236) | ต้น |
+| `/pay/*` | Customer Web | [17](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43072) · [17.14–17.15 เลือกจังหวัด](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=655-52345) · [17.9–17.13 วิธีชำระ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50236) | ต้น |
 | `/kiosk/entry` | Kiosk ทางเข้า | [18](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44453) · [Kiosk · Responsive](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=587-51177) | ต้น |
 | `/kiosk/exit` | Kiosk ทางออก | [16](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43291) · [Kiosk · Responsive](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=587-51177) | ต้น |
 
@@ -501,20 +502,21 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 
 เฟรม: [17 ค้นหา](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43072) · [17.1 กรอกแล้ว](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43137) · [17.2 ไม่พบ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43201) · [17.3 รอชำระ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43270) · [17.4 ชำระแล้ว](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43348) · [17.5 สแกนจ่าย](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43424) · [17.6 ไม่สำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43485) · [17.7 สำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=233-43542)
 
-เพิ่มใหม่ (3 พ.ย.): [17.8 เลือกรถของคุณ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=436-50059) · [17.9 เลือกวิธีชำระ (QR)](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50236) · [17.10 เลือกวิธีชำระ (Mobile Banking)](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50346) · [17.11 รอยืนยันในแอปธนาคาร](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50519) · เพิ่ม 6 พ.ย.: [17.12 ชำระผ่านแอปไม่สำเร็จ / ยกเลิก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=581-51214) · [17.13 หมดเวลารอยืนยัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=581-51268)
+เพิ่มใหม่ (3 พ.ย.): [17.9 เลือกวิธีชำระ (QR)](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50236) · [17.10 เลือกวิธีชำระ (Mobile Banking)](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50346) · [17.11 รอยืนยันในแอปธนาคาร](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=437-50519) · เพิ่ม 6 พ.ย.: [17.12 ชำระผ่านแอปไม่สำเร็จ / ยกเลิก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=581-51214) · [17.13 หมดเวลารอยืนยัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=581-51268) · เพิ่ม 9 พ.ย.: [17.14 เลือกจังหวัด (ค้นหาในรายการ)](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=655-52345) · [17.15 เลือกจังหวัด (ไม่พบจังหวัด)](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=655-52416)
 
-Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 → QR 17.5 หรือ Mobile Banking 17.10 → 17.11 → สำเร็จ 17.7 / ไม่สำเร็จหรือยกเลิก 17.12 / หมดเวลา 17.13
+> **ยกเลิกเฟรม 17.8 (9 พ.ย.):** หน้า "เลือกรถของคุณ" ถูกลบออกจาก Figma เพราะแสดงรูปตอนเข้าและเวลาเข้าของรถคันอื่นที่ทะเบียนคล้ายกัน ขัดกับเรื่องความเป็นส่วนตัว · ห้ามเพิ่มหน้ารายการเลือกรถหรือรูปตอนเข้าบน Customer Web กลับมาโดยไม่ถาม PM
 
-- ☑ ขั้นตอน ค้นหา → ตรวจสอบ → ชำระ (Step component) · 17.8 ยังอยู่ขั้น "ค้นหา" · 17.9–17.13 อยู่ขั้น "ชำระ"
-- ☑ ค้นทะเบียนจากรถที่ยังจอดอยู่ (เว้นวรรคหรือไม่ก็ได้) · ไม่พบ → error ใต้ช่อง + กล่องคำแนะนำ · เก็บคำค้นใน `?q=`
-- ☑ **ผลการค้นหา:** เจอ 1 คัน → ไป 17.3 ทันที · เจอตั้งแต่ 2 คัน → แสดงรายการ 17.8
-  - ☑ กรณีพบหลายรายการ แสดงทะเบียน จังหวัด เวลาเข้า และให้เลือกคันที่ตรงกัน · ถ้า mock ไม่มีภาพกล้อง ใช้ภาพจำลองแทน
-- ☑ เคสทะเบียนเดียวกันต่างจังหวัด (กข 1234 กรุงเทพฯ / นนทบุรี) และต่างหมวด (กข 1234 / 1กข 1234) · ช่องค้นหาด้านบนแก้ได้ · คำค้นเก็บใน `?q=` แต่ไม่ใช้เป็น `sessionId`
-- ☑ **การ์ดรถ (Plate Match Card):**
-  - ☑ รูปจำลองจากกล้องทางเข้า + เวลาบนรูป · ทะเบียน · จังหวัด · เวลาเข้าและประตู
-  - ☑ แสดงจังหวัดและเวลาเข้าของทุกคันที่ตรง · เรียงตามเวลาเข้า
-  - ☑ เลือกได้ทีละคัน (Radio) · คันแรกถูกเลือกไว้ก่อน
-  - ☑ ปุ่มยืนยันเปลี่ยนตามคันที่เลือก · ปุ่มค้นหาใหม่กลับหน้าแรก
+Flow: 17 → 17.1 (กรอกทะเบียน + เลือกจังหวัด · dropdown เปิด 17.14 / ไม่พบจังหวัด 17.15) → 17.3 → 17.9 → QR 17.5 หรือ Mobile Banking 17.10 → 17.11 → สำเร็จ 17.7 / ไม่สำเร็จหรือยกเลิก 17.12 / หมดเวลา 17.13 · ไม่พบรถ → 17.2
+
+> **สถานะโค้ด (9 พ.ย.):** รายการด้านล่างที่ทำเครื่องหมาย ☐ คือสิ่งที่ Figma ปรับแล้วแต่ `pay-search-view.tsx` ยังเป็นแบบเดิม (ช่องทะเบียนช่องเดียว + หน้ารายการเลือกรถ) ต้องปรับตาม
+
+- ☑ ขั้นตอน ค้นหา → ตรวจสอบ → ชำระ (Step component) · 17.9–17.13 อยู่ขั้น "ชำระ"
+- ☐ **ช่องค้นหา 2 ช่อง:** "ทะเบียนรถ" (Input lg · ไอคอนแว่นขยาย · ข้อความช่วย "ใส่หมวดอักษรและตัวเลข เว้นวรรคหรือไม่ก็ได้") และ "จังหวัด" (Input lg · ไอคอน map-pin · ลูกศรชี้ลง · placeholder "เลือกหรือพิมพ์ค้นหาจังหวัด")
+- ☐ **จังหวัดเป็น Combobox ที่พิมพ์ค้นหาได้:** ใช้ Combobox Listbox / Combobox Option (Default / Selected มีเครื่องหมายถูก) / Combobox Empty ("ไม่พบจังหวัดที่ค้นหา") ของ Design System · ตัวเลือกมาจากรายการ 77 จังหวัด (`src/db/provinces/provinces.ts` ตาม [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md) P2-1 ใช้ร่วมกับฟอร์มจำลอง Kiosk) · ห้ามพิมพ์ชื่อจังหวัดอิสระ ต้องเลือกจากรายการ · สร้างด้วย `ComboBox` ของ react-aria-components ห่อใน `tailgrids/core/`
+- ☐ ปุ่ม "ค้นหารถ" กดไม่ได้จนกว่าจะกรอกทะเบียนและเลือกจังหวัดครบ
+- ☐ **ผลการค้นหา:** ทะเบียน (normalize ตัดช่องว่าง) **และจังหวัดต้องตรงกันทั้งคู่** กับรถที่ยังจอดอยู่ (เปลี่ยนจาก `includes` เป็นเท่ากันทั้งค่า) · เจอ 1 คัน → ไป 17.3 ทันที · ไม่พบ → 17.2 · ไม่มีกรณีหลายคันอีก
+- ☐ **ไม่พบรถ (17.2):** error ใต้ช่องแจ้ง "ไม่พบรถทะเบียน {ทะเบียน} {จังหวัด} ในที่จอดตอนนี้" และกรอบแดงทั้งสองช่อง · ข้อความต้องไม่บอกใบ้ว่ามีรถทะเบียนคล้ายกันอยู่ · เก็บคำค้นใน `?q=` และจังหวัดใน `?province=`
+- ☐ **ลบ UI เดิมที่ผูกกับ 17.8:** `PlateMatchCard` · `EntrySnapshot` · ส่วน "ผลการค้นหา · N คัน" · ปุ่ม "ยืนยัน · {ทะเบียน} {จังหวัด}" · "ไม่พบรถของฉัน · ค้นหาใหม่" ใน `pay-search-view.tsx`
 - ☑ **เลือกวิธีชำระ (17.9 / 17.10):** กด "ชำระเงิน" ใน 17.3 แล้วมาที่หน้านี้ · ค่าเริ่มต้น QR PromptPay
   - QR PromptPay → ปุ่ม "ถัดไป · แสดง QR PromptPay" → 17.5
   - Mobile Banking → เลือกธนาคาร 6 แห่ง (กสิกรไทย, ไทยพาณิชย์, กรุงเทพ, กรุงไทย, กรุงศรี, ทีทีบี) → ปุ่ม "เปิดแอป{ธนาคาร} · ชำระ ฿60" → 17.11
@@ -533,9 +535,9 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 - ☑ จ่ายแล้วแต่ออกไม่ทันเวลา (15 นาที) → ถ้าเปิดสวิตช์คิดค่าจอดใหม่ แสดงยอดเพิ่ม (ปัดขึ้นเป็นชั่วโมงจากเวลาจ่ายล่าสุด) และปุ่มสร้าง QR · ทดสอบด้วย `?vehicle=sess_customer_003&step=detail&state=paid&paidAt=2026-10-17T20:30` (คำนวณ ณ 21:00) · ปิดสวิตช์แล้วไม่คิดเพิ่ม · ข้อความในหน้าสำเร็จ (17.7): "หากเกิน 15 นาที ต้องชำระค่าจอดเพิ่ม โดยคิดใหม่นับจากเวลาที่ชำระครั้งนี้"
 - ☑ `sessionId` ใน URL เป็น UUID สุ่ม ไม่ใช่ทะเบียน
 - ☑ ธีมสว่างเท่านั้น · กว้างสูงสุด 480px
-- seed Customer: `customer/customer-sessions.json` มีทะเบียนตัวอย่างไม่ซ้ำ 20 ทะเบียน และรายการซ้ำสำหรับทดสอบกรณีหลายคัน · `useCustomerSessions()` (`customer-store.ts`) รวม seed ชุดนี้กับ session ที่เก็บใน store `sessions` (รถที่ Kiosk สร้างระหว่างใช้งานค้นเจอที่ `/pay`) · รถหลักของระบบและหน้าอื่นใช้ `sessions/sessions.json` · seed อื่น: `payments/payments.json` · `banks/banks.json` · `settings/settings.json` · หน้า Customer อยู่ที่ `/pay`
+- seed Customer: `customer/customer-sessions.json` มีทะเบียนตัวอย่างไม่ซ้ำ 20 ทะเบียน และรายการทะเบียนเดียวกันต่างจังหวัด / ต่างหมวด (ใช้ทดสอบว่าการค้นด้วยทะเบียน + จังหวัดต้องเจอแค่คันเดียว ไม่เจอคันที่จังหวัดหรือหมวดต่างกัน) · `useCustomerSessions()` (`customer-store.ts`) รวม seed ชุดนี้กับ session ที่เก็บใน store `sessions` (รถที่ Kiosk สร้างระหว่างใช้งานค้นเจอที่ `/pay`) · รถหลักของระบบและหน้าอื่นใช้ `sessions/sessions.json` · seed อื่น: `payments/payments.json` · `banks/banks.json` · `settings/settings.json` · หน้า Customer อยู่ที่ `/pay`
 
-> **เทียบ Figma (9 พ.ย.):** ค้นหา (17) · ไม่พบ (17.2) · รายละเอียด (17.3) โครงตรง · ต่างที่ข้อความใต้ช่องค้นหา · ข้อความท้ายหน้า (แอป "ค่าจอดตามประเภทช่อง" เพราะมีราคาแยกประเภท · Figma "20 บาท/ชม.") · ปุ่มย้อนกลับ 17.3 · เปิด `?q=` ที่เจอ 1 คันแสดงรายการ "เลือกรถของคุณ" แทนหน้ารายละเอียด (ต้องตรวจ) → B-37 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
+> **เทียบ Figma (9 พ.ย.):** ค้นหา (17) · ไม่พบ (17.2) · รายละเอียด (17.3) โครงตรง · ต่างที่ข้อความใต้ช่องค้นหา · ข้อความท้ายหน้า (แอป "ค่าจอดตามประเภทช่อง" เพราะมีราคาแยกประเภท · Figma "20 บาท/ชม.") · ปุ่มย้อนกลับ 17.3 → B-37 ใน [PLAN-REALTIME-DEMO.md](./PLAN-REALTIME-DEMO.md)
 
 ### 6.13 Kiosk ทางเข้า / ทางออก — ต้น
 
@@ -594,7 +596,7 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 | `floors/floors.json` | อาคาร A → ชั้น B1 (48 × 32 ม., 63 ช่อง A–D พร้อมสถานะ / ประเภท / `note`, วัตถุบนผัง: เลน ลูกศร เสา ทางเข้า–ออก ลิฟต์ บันได ประตู) และ B2 (ว่าง) · พิกัดเป็นเมตรจากมุมซ้ายบนของชั้น · อ่านผ่าน `getFloors()` (`countSlotsByType` / `countSlotsByStatus` นับจากช่อง) | `floors` · เก็บผังที่กดบันทึกจากหน้า Parking Layout ใน `autoparking:v1:floors` (`parking-layout-store.ts`) · ตัวตรวจรับประเภทช่องที่เพิ่มจาก Settings ได้ · ทุกหน้าที่แสดงผังอ่านจากที่นี่ผ่าน `useParkingLayout()` (ไม่เรียก `getFloors()` ตรง ๆ ยกเว้นตัวตรวจ seed ฝั่ง server) | Parking Layout, Dashboard, Heat Map, Settings, Financial Overview, Kiosk, Customer Web |
 | `slot-types/slot-types.json` | ประเภทช่องจอด 6 แบบ: รถยนต์ทั่วไป · EV · ผู้พิการ · VIP (ค่าตั้งต้น) และ รถตู้ / รถใหญ่ · มอเตอร์ไซค์ — ไอคอน lucide, ชื่อ token สี, ขนาดตั้งต้น (ม.) · อ่านผ่าน `getSlotTypes()` · จำนวนช่องที่ใช้อยู่นับจาก floors ไม่เก็บในไฟล์นี้ | seed คงที่และการเปลี่ยนแปลงใน Settings เก็บใน store `autoparking:v1:slot-types` | Settings, Parking Layout |
 | `sessions/sessions.json` | รถเข้า–ออก 48 คัน (Figma 14 / 14.14 / 14.15, Dashboard 12 / 12.35, Financial 13 / 13.4 / 13.13) · ฟิลด์ `id` (`sess_001`…) `plate` `province` `vehicleType` `floor` `slot` `entryAt` `exitAt` `entryGate` `entryImage` `fee` · วันที่รูปแบบ `YYYY-MM-DD HH:MM` · `vehicleType` เป็น `null` ได้ (กล้องยังไม่จัดประเภท / Figma ไม่แสดง) และ `slot` เป็น `null` ได้ (ไม่ทราบช่อง ใช้กับกข 1234 กรุงเทพฯ / นนทบุรี / 1กข 1234 ซึ่งยังจอดอยู่) · `exitAt` เป็น `null` = ยังจอดอยู่ และ `fee` เป็น `null` = ยังไม่ชำระ · ช่อง `slot` ที่ไม่ใช่ `null` ต้องมีอยู่ในชั้น `floor` · อ่านผ่าน `getSessions()` / `isParked()` · ตรวจ schema ด้วย `session-schema.ts` ถ้าข้อมูลไม่ผ่านจะ throw | `sessions` · รถเข้า–ออกที่เพิ่ม / แก้ระหว่างใช้งาน (`createSession` · `updateSession`) เก็บใน `autoparking:v1:sessions` · ตัวตรวจฝั่ง browser ยอมรับช่องที่อยู่ในผังที่แก้หรือใน seed ส่วนตัวตรวจ seed ฝั่ง server (`loadSessions`) ตรวจกับ seed | Activity Log, Dashboard, Financial Overview, Kiosk, Customer Web |
-| `customer/customer-sessions.json` | mock เฉพาะ Customer: 22 session ที่ยังจอด ครอบคลุมทะเบียนที่ไม่ซ้ำ 20 ทะเบียน และรายการทะเบียนซ้ำเพื่อทดสอบผลหลายคัน (ค้น กข 1234 พบ 4 รายการ รวมต่างจังหวัดและต่างหมวด) · ใช้ schema / validator กลางจาก `sessions/session-schema.ts` โดยไม่โหลด seed `sessions.json` · อ่านผ่าน `getCustomerSessions()` | seed คงที่ ไม่มี store | Customer Web |
+| `customer/customer-sessions.json` | mock เฉพาะ Customer: 22 session ที่ยังจอด ครอบคลุมทะเบียนที่ไม่ซ้ำ 20 ทะเบียน และรายการทะเบียนซ้ำต่างจังหวัด / ต่างหมวด (กข 1234 มีหลายคัน แต่ค้นด้วยทะเบียน + จังหวัดจะเจอคันเดียว) · ใช้ schema / validator กลางจาก `sessions/session-schema.ts` โดยไม่โหลด seed `sessions.json` · อ่านผ่าน `getCustomerSessions()` | seed คงที่ ไม่มี store | Customer Web |
 | `payments/payments.json` | รายการชำระ 30 รายการตาม Financial 13 / 13.4 / 13.13 · ฟิลด์ `ref` (`PP…`) `sessionId` `amount` `method` (`"qr"` \| `"bank"`) `bank` `paidAt` · ทุกแถวเป็น PromptPay QR (`bank` เป็น `null`) · `amount` ต้องเท่ากับ `fee` ของ session และ `bank` ต้องเป็นรหัสใน `banks.json` เมื่อ `method` เป็น `"bank"` · อ่านผ่าน `getPayments()` / `paymentForSession()` · `payments.ts` ตรวจด้วย `isPaymentList` ตอนโหลด ถ้าไม่ผ่านจะ throw · Customer Web จำลองสถานะชำระผ่าน query และ `openBankApp()` ไม่ได้อ่านรายการ seed นี้ | `payments` · รายการชำระใหม่จากฝั่ง Customer / Kiosk (`recordMockPayment()`) เก็บใน `autoparking:v1:payments` ต่อหน้ารายการ seed · ตรวจกับ session ที่เก็บไว้ | Financial Overview, Dashboard, Customer Web, Kiosk |
 | `banks/banks.json` | ธนาคารสำหรับ Mobile Banking 6 แห่งตามลำดับ 17.10: `KBANK` กสิกรไทย · `SCB` ไทยพาณิชย์ · `BBL` กรุงเทพ · `KTB` กรุงไทย · `BAY` กรุงศรี · `TTB` ทีทีบี (`id` + `name`) · อ่านผ่าน `getBanks()` | ไม่เก็บ (seed คงที่) | Customer Web |
 | `audit/audit-logs.json` | ประวัติการใช้งาน 20 เคสตาม Figma 08 / 08.19 พร้อมข้อมูล drawer 08.2, 08.20–08.38 (`title`, `changes`, `extras`) · `audit.ts` ตรวจด้วย `isAuditLog` ตอนโหลด ถ้าไม่ผ่านจะ throw · ในไฟล์เป็นวันที่ตาม Figma (16–17 ต.ค. 2026 = `FIGMA_AUDIT_SEED`) แต่ `AUDIT_SEED` ที่แอปแสดงเลื่อนวันด้วย `shiftSeedDates()` ให้วันล่าสุดเป็นเมื่อวานของนาฬิกาจริง · ข้อความที่มีวันที่อยู่ในตัว (เช่น "11–17 ต.ค. 2026") ไม่เลื่อน | `audit` (ทุกครั้งที่เรียก `audit()`) · seed ไม่ถูกเขียนลง store แต่แสดงต่อท้ายรายการที่เก็บไว้ | Audit Logs |
@@ -607,7 +609,7 @@ Flow: 17 → 17.1 → (เจอหลายคัน 17.8) → 17.3 → 17.9 �
 - localStorage ผูกกับ browser และโดเมน · demo 3 ฝั่ง (Admin / Customer / Kiosk) ต้องเปิดใน browser เดียวกัน · อยากกลับไปเป็นค่าตาม Figma ให้เรียก `resetStore()` · restart server แล้วเปิดหน้าใดก็ได้ใน browser จะเรียก `resetStore()` ให้เองหนึ่งครั้ง (เทียบ boot id ของ server กับค่าใน key `autoparking:v1:boot` ผ่าน `syncBootId()` ใน `store.ts` · ล้างทุก key `autoparking:v1:*` รวม key ธีมของ `next-themes`) · **ข้อจำกัด:** ถูกต้องเฉพาะ `next start` process เดียว ถ้ารันหลาย instance แต่ละตัวมี boot id ของตัวเอง browser จะรีเซ็ตบ่อยเกินไป
 - ผังที่จอด: ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts()` · `freeByType()` · `paymentRows()` · ตัวจัดอันดับ Heat Map) รับ `buildings` เป็น parameter และ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server (`floors.ts` · `reports.ts` · `session-schema.ts` · `heat-map-model.ts` · `page.tsx`) ห้าม import `parking-layout-store.ts` เพราะเป็น client module
 - ห้ามใส่ข้อมูลจริงของคน (ชื่อ, อีเมล, ทะเบียนจริง) ลงใน mock
-- รูปตอนเข้าใช้ภาพตัวอย่างใน `public/mock/entry/` ห้ามใช้รูปรถจริงที่เห็นทะเบียน (โฟลเดอร์นี้ยังไม่มี และทุก session มี `entryImage` เป็น `null` ไปก่อน)
+- รูปตอนเข้าใช้ภาพตัวอย่างใน `public/mock/entry/` ห้ามใช้รูปรถจริงที่เห็นทะเบียน (โฟลเดอร์นี้ยังไม่มี และทุก session มี `entryImage` เป็น `null` ไปก่อน) · **Customer Web ไม่แสดงรูปตอนเข้า** (ยกเลิก 17.8 เมื่อ 9 พ.ย.) ฟิลด์นี้เหลือใช้ฝั่ง Admin / Kiosk เท่านั้น
 
 ---
 
@@ -640,7 +642,7 @@ PM (อ๊อด) เป็นผู้ตัดสิน ระหว่าง�
 | ชื่อแบรนด์ | **AUTO PARKING** (โดเมนตัวอย่างใน mock: `autoparking.co`) |
 | เวลาออกหลังจ่าย (Grace period) | **15 นาที** ตรงกันทั้ง Settings (10.3), Kiosk (16.2–16.4) และ Customer (17.7) |
 | เกินเวลาออก | ประตูไม่เปิดจนกว่าจะจ่ายส่วนที่เกิน · **คิดค่าจอดใหม่นับจากเวลาที่จ่ายครั้งล่าสุด** (เปิด / ปิดได้ใน Settings) |
-| ทะเบียนซ้ำ / คล้ายกัน (ลูกค้า) | แสดงรายการพร้อมรูปตอนเข้า, จังหวัด และเวลาเข้าของทุกคันที่ตรง ให้ลูกค้าเลือกเอง (17.8) ไม่ต้องซ่อนหรือเบลอ |
+| ทะเบียนซ้ำ / คล้ายกัน (ลูกค้า) | **ค้นด้วยทะเบียน + จังหวัดที่ตรงกัน** (17 / 17.1) จึงไม่มีหน้าเลือกรถและไม่แสดงรูป / เวลาเข้าของรถคันอื่น · ยกเลิก 17.8 เมื่อ 9 พ.ย. 2026 เพื่อความเป็นส่วนตัว (เดิม PM ตัดสินให้แสดงรูป จังหวัด เวลาเข้าของทุกคันที่ตรง) |
 | วิธีชำระ (ลูกค้า) | **QR PromptPay** และ **Mobile Banking** · Kiosk ทางออกยังเป็น QR PromptPay อย่างเดียว |
 | โลโก้ธนาคาร | ใช้ไอคอนทั้ง 6 แห่งจากไฟล์ที่ PM ส่งให้ (7 พ.ย. 2026) · การใช้งานจริงนอก demo อาจต้องขออนุญาตธนาคาร |
 | Mobile Banking | การเปิดแอปธนาคารจากเว็บต้องผ่านผู้ให้บริการชำระเงิน ทีมทำแค่ frontend จึง **ใช้ mock ไปก่อน** |

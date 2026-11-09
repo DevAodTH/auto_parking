@@ -7,9 +7,18 @@
 > เอกสารนี้แปลง Figma ออกมาเป็นกติกาสำหรับโค้ด (Next.js + Tailwind CSS v4)
 > ถ้าเอกสารนี้กับ Figma ไม่ตรงกัน **ให้ยึด Figma** แล้วแก้เอกสารนี้ตาม
 >
-> **เวอร์ชัน 2.5 · อัปเดต 6 พ.ย. 2026**
+> **เวอร์ชัน 2.6 · อัปเดต 9 พ.ย. 2026**
 
 ### มีอะไรเปลี่ยน
+
+**v2.6 (9 พ.ย.) · Customer Web: ค้นด้วยทะเบียน + จังหวัด**
+
+| เรื่อง | เดิม | ตอนนี้ | ข้อ |
+|---|---|---|---|
+| ช่องค้นหา (17 / 17.1 / 17.2) | ช่องทะเบียนช่องเดียว | **2 ช่อง:** ทะเบียนรถ + จังหวัด (dropdown พิมพ์ค้นหาได้) | 8.5, 9.3 |
+| Component ใหม่ | — | Province Combobox · Combobox Listbox · Combobox Option (Default / Selected) · Combobox Empty · เฟรม **17.14** ค้นหาในรายการ · **17.15** ไม่พบจังหวัด | 8.5, 9.3 |
+| หน้า 17.8 เลือกรถ | แสดงรูป / เวลาเข้าของทุกคันที่ตรง | **ยกเลิก** (ลบจาก Figma แล้ว) เพื่อความเป็นส่วนตัว | 9.3 |
+| Plate Match Card · Entry Snapshot | ใช้ใน 17.8 | **เลิกใช้บน Customer Web** | 8.5 |
 
 **v2.5 (6 พ.ย.) · Kiosk responsive**
 
@@ -43,7 +52,7 @@
 
 | เรื่อง | เดิม | ตอนนี้ | ข้อ |
 |---|---|---|---|
-| ทะเบียนซ้ำ / คล้ายกัน | ไปหน้ารายละเอียดทันที | หน้า **17.8 เลือกรถของคุณ** + Plate Match Card และ Entry Snapshot (รูปตอนเข้า) | 8.5, 9.3 |
+| ทะเบียนซ้ำ / คล้ายกัน | หน้า **17.8 เลือกรถของคุณ** + Plate Match Card และ Entry Snapshot (รูปตอนเข้า) (v2.1) | **ยกเลิก 17.8** เพื่อความเป็นส่วนตัว · ค้นด้วย **ทะเบียน + จังหวัด** (2 ช่อง) · จังหวัดเป็น Combobox ที่พิมพ์ค้นหาได้ (17.14 / 17.15) · เลิกใช้ Plate Match Card และ Entry Snapshot บน Customer Web | 8.5, 9.3 |
 | วิธีชำระ | PromptPay QR อย่างเดียว | เลือก **QR PromptPay / Mobile Banking** (17.9–17.10) + หน้ารอยืนยันในแอปธนาคาร (17.11) | 8.5, 9.3 |
 | Component ใหม่ | — | Radio · Payment Method Option · Bank Option · ไอคอน smartphone, landmark, zoom-in | 7, 8.1, 8.5 |
 
@@ -301,7 +310,7 @@ export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 | `10` · `12` · `14` · `16` | 40 · 48 · 56 · 64 | layout ใหญ่ (Kiosk top bar, Login brand panel) |
 | `9.5` · `11.5` | 38 · 46 | แถวตารางสิทธิ์รายหน้า (ความสูงแถว, ระยะเยื้องแถวย่อย) |
 | `9` · `11` · `22` | 36 · 44 · 88 | วงโลโก้ธนาคาร (Bank Option) · กล่องไอคอนของ Payment Method Option · วงไอคอนหน้า 17.11 |
-| `24` · `32` | 96 · 128 | ขนาด Entry Snapshot (`h-24 w-32`) |
+| `24` · `32` | 96 · 128 | ขนาด Entry Snapshot (`h-24 w-32`) · **เลิกใช้บน Customer Web แล้ว (9 พ.ย.)** |
 
 **ห้ามใช้ค่าอื่นหรือค่า arbitrary** (`p-[7px]`) ถ้าจำเป็นจริงให้คุยกับคนออกแบบก่อน
 
@@ -438,7 +447,7 @@ Error: border-danger ring-1 ring-danger  + ข้อความ error ด้า
 
 #### Radio — `State: On | Off`
 `size-5 rounded-full bg-surface` · Off: `border-2 border-line-strong` · On: `border-[6px] border-primary`
-ใช้ในการ์ดที่เลือกได้ทีละอัน (Plate Match Card, Payment Method Option) ทั้งการ์ดเป็นพื้นที่กด ใช้ `<input type="radio">` ซ่อนไว้ + `<label>` ครอบการ์ด เพื่อให้ใช้คีย์บอร์ดและ screen reader ได้
+ใช้ในการ์ดที่เลือกได้ทีละอัน (Payment Method Option · เดิมมี Plate Match Card แต่เลิกใช้แล้ว) ทั้งการ์ดเป็นพื้นที่กด ใช้ `<input type="radio">` ซ่อนไว้ + `<label>` ครอบการ์ด เพื่อให้ใช้คีย์บอร์ดและ screen reader ได้
 
 #### Switch — `State: On | Off`
 `w-9 h-5 rounded-full p-0.5` · On: `bg-primary` · Off: `bg-slot-unknown` (ผูกตาม Figma) · ปุ่มกลมสีขาว 16
@@ -570,8 +579,12 @@ Fabric.js อ่าน CSS variable ไม่ได้เอง ต้องด�
 | **Step** `State: Done / Current / Upcoming` | วงกลม 22 + เลข `text-label font-bold` · Done / Current `bg-primary text-on-primary` · Upcoming `text-fg-3` · เส้นเชื่อมสูง 2 สี `primary` (ผ่านแล้ว) หรือ `line` |
 | **PromptPay QR** | 210×247 · `rounded-xl border border-line p-3 gap-2.5` · **พื้นขาวเสมอทั้งสองธีม** (เพื่อให้สแกนได้) · แถบหัว "THAI QR PAYMENT" ใช้สีแบรนด์ PromptPay ไม่ผูกกับ theme |
 | **Mobile Header** | 390×97 · `bg-surface` · ปุ่มย้อนกลับหรือโลโก้ + ชื่อ `text-control font-semibold` + บรรทัดรอง `text-caption text-fg-3` |
-| **Entry Snapshot** (รูปตอนเข้า) | 128×96 (4:3) · `rounded-pop overflow-hidden` · รูป `object-cover` · แถบไล่เฉดดำด้านล่าง (`bg-linear-to-b from-transparent to-black/70` สูง 28) · ซ้าย: ชื่อกล้อง `text-nano text-white/80` · ขวา: เวลาเข้า `text-caption font-semibold text-white tabular-nums` |
-| **Plate Match Card** `State: Default / Selected` | `flex items-center gap-3 rounded-2xl border border-line bg-surface p-3` · Selected: `border-2 border-primary bg-primary-soft` · ซ้าย Entry Snapshot · กลาง (`flex-1 gap-0.5`): ทะเบียน `text-h3 font-bold` · จังหวัด `text-body text-fg-2` · "เข้า 17 ต.ค. · 18:42 · ประตู 1" `text-label text-fg-3` · ขวา Radio |
+| ~~**Entry Snapshot** (รูปตอนเข้า)~~ **เลิกใช้บน Customer Web (9 พ.ย.) เพื่อความเป็นส่วนตัว** | 128×96 (4:3) · `rounded-pop overflow-hidden` · รูป `object-cover` · แถบไล่เฉดดำด้านล่าง (`bg-linear-to-b from-transparent to-black/70` สูง 28) · ซ้าย: ชื่อกล้อง `text-nano text-white/80` · ขวา: เวลาเข้า `text-caption font-semibold text-white tabular-nums` |
+| ~~**Plate Match Card** `State: Default / Selected`~~ **เลิกใช้ (ยกเลิก 17.8)** | `flex items-center gap-3 rounded-2xl border border-line bg-surface p-3` · Selected: `border-2 border-primary bg-primary-soft` · ซ้าย Entry Snapshot · กลาง (`flex-1 gap-0.5`): ทะเบียน `text-h3 font-bold` · จังหวัด `text-body text-fg-2` · "เข้า 17 ต.ค. · 18:42 · ประตู 1" `text-label text-fg-3` · ขวา Radio |
+| **Province Combobox** (ช่องจังหวัด · 17 / 17.1 / 17.14 / 17.15) | ใช้ Input lg เดิม (350×57 · `rounded-xl`) · ไอคอน `map-pin` ซ้าย + `chevron-down` ขวา · ตอนเปิดรายการใช้สถานะ Focus (`border-focus ring-1 ring-focus`) · ตอนยังไม่เลือก placeholder "เลือกหรือพิมพ์ค้นหาจังหวัด" `text-fg-3` · พิมพ์ในช่องเพื่อกรองรายการ |
+| **Combobox Listbox** | กว้างเท่าช่อง (350) · popover ใต้ช่อง ห่าง 6 · `rounded-pop border border-line bg-surface pt-2.5 px-2 pb-2 gap-0.5 shadow-pop` · สูงสุดประมาณ 6 ตัวเลือก (272) แล้วเลื่อน · แถบเลื่อนบาง 4px ขวา · วางซ้อนทับเนื้อหาด้านล่าง ไม่ดันเลย์เอาต์ |
+| **Combobox Option** `State: Default / Selected` | สูง 44 · `flex items-center gap-2.5 rounded-lg px-3` · ตัวอักษร 16px · Default `text-fg` · Selected `bg-primary-soft text-primary font-semibold` + ไอคอน `check` ชิดขวา |
+| **Combobox Empty** | กว้าง 350 สูง 106 · ไอคอน `search` + ข้อความ "ไม่พบจังหวัดที่ค้นหา" `text-fg-3` กึ่งกลาง · โครง popover เดียวกับ Listbox |
 | **Payment Method Option** `State: Default / Selected` | `flex items-center gap-3 rounded-2xl border border-line bg-surface p-4` · Selected: `border-2 border-primary bg-primary-soft` · กล่องไอคอน `size-11 rounded-xl bg-subtle` + ไอคอน 24 `text-fg-2` (Selected: กล่อง `bg-surface` ไอคอน `text-primary`) · ชื่อ `text-title font-semibold` · คำอธิบาย `text-body text-fg-2` · ขวา Radio |
 | **Bank Option** `State: Default / Selected` | กว้าง 106 · `flex flex-col items-center gap-1.5 rounded-xl border border-line bg-surface px-2 pt-3 pb-2.5` · Selected: `border-2 border-primary bg-primary-soft` · วงโลโก้ `size-9 rounded-full overflow-hidden` แสดงไอคอนจากไฟล์ที่ PM ส่งให้ครบทั้ง 6 ธนาคาร (`size-11 object-cover` อยู่ในวงเพื่อขยายภาพเต็มกรอบ; ที่มาของไฟล์ดู README §6.12) · ชื่อธนาคาร `text-label font-medium text-center` · วางเป็น `grid grid-cols-3 gap-x-4 gap-y-2.5` |
 | **Kiosk Top Bar** | สูง 80 · `px-10 py-4.5 bg-surface border-b border-line` · แบรนด์ `text-h2 font-bold` · ไอคอน 28 · ขวาสุดเป็น Badge สถานะระบบ + นาฬิกา |
@@ -609,13 +622,13 @@ Fabric.js อ่าน CSS variable ไม่ได้เอง ต้องด�
 - **การ์ดยอดเงิน:** `rounded-2xl bg-primary-soft border border-primary p-4.5`
 - **ปุ่ม:** Button lg เต็มความกว้าง (`w-full`) วางล่างสุดของเนื้อหา · ปุ่มรองใช้ Ghost lg
 - **Flow 3 ขั้น:** ค้นหา → ตรวจสอบ → ชำระ (Step component)
-  - 17.8 เลือกรถ ยังอยู่ขั้น "ค้นหา" · 17.9–17.13 เลือกวิธีชำระ / รอยืนยัน / ผลการชำระ อยู่ขั้น "ชำระ"
-- **หน้าเลือกรถ (17.8):**
-  - ช่องค้นหา (Input lg) อยู่บนสุด แก้คำค้นได้
-  - ถัดมาเป็นหัวรายการ "ผลการค้นหา · 3 คัน" `text-body font-medium text-fg-2`
-  - รายการ Plate Match Card `flex flex-col gap-2.5`
-  - ปิดท้ายด้วยปุ่ม Primary "ยืนยัน · {ทะเบียน} {จังหวัด}" + Ghost "ไม่พบรถของฉัน · ค้นหาใหม่"
-  - หน้านี้ยาวกว่าจอ (เฟรมสูง 962) ให้เลื่อนทั้งหน้า ปุ่มไม่ต้องติดขอบล่าง
+  - 17 / 17.1 / 17.2 / 17.14 / 17.15 อยู่ขั้น "ค้นหา" · 17.3 อยู่ขั้น "ตรวจสอบ" · 17.9–17.13 เลือกวิธีชำระ / รอยืนยัน / ผลการชำระ อยู่ขั้น "ชำระ"
+- **หน้าค้นหา (17 / 17.1 / 17.2):** ฟอร์มมี 2 ช่อง เรียงแนวตั้ง `gap-4` เต็มความกว้าง
+  - "ทะเบียนรถ" (Input lg · ไอคอน `search` · ข้อความช่วย `text-label text-fg-3` "ใส่หมวดอักษรและตัวเลข เว้นวรรคหรือไม่ก็ได้") → "จังหวัด" (Province Combobox) → ปุ่ม Primary lg "ค้นหารถ" (ปิดใช้งานจนกรอกครบทั้งสองช่อง)
+  - label ของทั้งสองช่องเป็น `text-body font-medium` อยู่เหนือช่อง (gap 6)
+  - ไม่พบ (17.2): ทั้งสองช่องขึ้นกรอบ error `border-danger` + ข้อความ error ใต้ช่องจังหวัด "ไม่พบรถทะเบียน {ทะเบียน} {จังหวัด} ในที่จอดตอนนี้" + กล่องคำแนะนำพื้น `warning-soft` · ห้ามใบ้ว่ามีรถทะเบียนคล้ายกัน
+- **จังหวัดแบบพิมพ์ค้นหา (17.14 / 17.15):** แตะช่องจังหวัดเพื่อเปิด Combobox Listbox เป็น popover ใต้ช่อง (ทับกล่องคำแนะนำ ไม่มี scrim) · พิมพ์เพื่อกรองรายการ (17.14 ตัวอย่างพิมพ์ "นคร") · ไม่มีรายการตรง → Combobox Empty (17.15) · เลือกแล้วปิด popover และช่องกลับเป็นสถานะปกติ
+- **ความเป็นส่วนตัว (ตัดสิน 9 พ.ย.):** ไม่มีหน้าเลือกรถ (ยกเลิก 17.8) และห้ามแสดงรูปตอนเข้า เวลาเข้า หรือจังหวัดของรถคันอื่นใน Customer Web
 - **หน้าเลือกวิธีชำระ (17.9 / 17.10):**
   - หัวข้อ "เลือกวิธีชำระเงิน" + สรุปยอด `text-control text-fg-2`
   - ป้าย "วิธีชำระเงิน" `text-body font-medium text-fg-2` ตามด้วย Payment Method Option 2 ตัว `gap-2.5`
@@ -1065,5 +1078,6 @@ const thai = Noto_Sans_Thai({ subsets: ["thai"], weight: ["400", "500", "600", "
 | สีปุ่ม Switch ตอนปิด | Figma ผูกกับ `status/unknown` ควรเปลี่ยนเป็น token ของตัวเอง (เช่น `control/off`) |
 | Mobile Banking ชำระไม่สำเร็จ / หมดเวลา | ใช้โครงหน้า 17.6 ปุ่มหลักเป็น "เปิดแอป{ธนาคาร}อีกครั้ง" และปุ่มรองเป็น "เปลี่ยนวิธีชำระ" |
 | โลโก้ธนาคารจริง | ใช้ไอคอนทั้ง 6 แห่งจากไฟล์ที่ PM ส่งให้ (ดู Bank Option ใน 8.5 และ README §6.12) |
-| แตะรูปตอนเข้าเพื่อขยาย | Figma ยังไม่มี ยังไม่ต้องทำ (มีไอคอน `zoom-in` เตรียมไว้) |
-| รูปตอนเข้าโหลดไม่ขึ้น | กล่อง `bg-subtle` ขนาดเท่ารูป + ไอคอน `image` 20 `text-fg-3` |
+| แตะรูปตอนเข้าเพื่อขยาย | **ไม่ต้องทำแล้ว** · Customer Web เลิกแสดงรูปตอนเข้า (ยกเลิก 17.8 เมื่อ 9 พ.ย.) |
+| รูปตอนเข้าโหลดไม่ขึ้น | **ไม่ต้องทำแล้ว** (เหตุผลเดียวกัน) · ฝั่ง Admin / Kiosk ถ้าแสดงรูป ให้ใช้กล่อง `bg-subtle` ขนาดเท่ารูป + ไอคอน `image` 20 `text-fg-3` |
+| Dropdown จังหวัดแบบ bottom sheet | Figma ใช้ popover ใต้ช่อง (Combobox Listbox) ไม่ใช่ bottom sheet · ถ้าทดสอบบนมือถือจริงแล้วคีย์บอร์ดบังรายการ ต้องถามผู้ออกแบบก่อนเปลี่ยน |
