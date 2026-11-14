@@ -186,7 +186,7 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · ยั�
 | 3 | `totalSlotsByType` เป็นแหล่งข้อมูลที่สอง | จำนวนช่องทั้งหมดต่อประเภทเก็บและแก้ใน `settings.totalSlotsByType` แต่ผัง (`floors`) คือความจริงเดียวของจำนวนช่อง · ยังไม่มีหน้าไหนใช้ค่านี้ | B-41 · P6-9 |
 | 4 | การ์ดตัวอย่างแท็บค่าจอดไม่มี "ช่วงเวลาออกจากที่จอด" | ไทม์ไลน์ 14:00 → ≤ 14:15 → 14:16 ของ Figma 10.3 หายไป (ข้อความนี้เหลือ 0 ครั้งใน branch) | B-42 · P6-10 |
 | 5 | ไฟล์ใหม่ `src/components/functions.tsx` ไม่มีใครใช้ | มี `useCurrentDateTime` และ `THAI_PROVINCES` (77 จังหวัด) อยู่ในโฟลเดอร์ของ PM (`src/components/`) · ไม่มี import ที่ไหน · ใช้ `THAI_PROVINCES` เป็นรายการจังหวัดของ P2-1 / P2-10 ได้ | B-43 · P2-1 · P6-11 |
-| 6 | แท็บ "ประเภทลานจอด" ใช้สิทธิ์เดียวกับ "ประเภทช่องจอด" | ไม่มี page-key แยก (`settings.slot-types`) · README / AGENTS / DESIGN-STYLE อัปเดตเป็น 4 แท็บแล้ว | B-44 |
+| 6 | แท็บ "ประเภทลานจอด" ใช้สิทธิ์เดียวกับ "ประเภทช่องจอด" | **แก้แล้ว (14 พ.ย.):** เพิ่ม page-key `settings.parking-lot-types` เป็นสิทธิ์ที่ 4 · แถวที่ 4 ในหน้า User & Permissions · README / AGENTS / DESIGN-STYLE อัปเดตแล้ว (branch `feat/settings-lot-types-permission`) · เฟรม Figma 07.4 ยังต้องเพิ่มแถว | B-44 ✅ |
 
 ผลต่อแผนนี้: Settings มี 4 แท็บ · store เป็น 8 โดเมน (`parking-lot-types`) · ฟอร์มจำลอง Kiosk และงาน Realtime Phase 1–5 ไม่ขึ้นกับ PR นี้ ยกเว้น P2-1 ที่ใช้รายการจังหวัดร่วมกันได้
 
@@ -410,7 +410,7 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · ยั�
 | B-41 | Med | Settings · ประเภทช่องจอด | `settings.totalSlotsByType` เป็นแหล่งข้อมูลที่สองของจำนวนช่อง (ผังเป็นความจริงเดียว) | `settings.ts` · `slot-types-settings-tab.tsx` | P6-9 | ต้น |
 | B-42 | Med | Settings · ค่าจอด | การ์ดตัวอย่างไม่มี "ช่วงเวลาออกจากที่จอด" ตาม Figma 10.3 | `fee-settings-tab.tsx` | P6-10 | ต้น |
 | B-43 | Low | ทั้งระบบ | `src/components/functions.tsx` (`useCurrentDateTime` · `THAI_PROVINCES`) ไม่มีใครใช้ และอยู่ในโฟลเดอร์ที่เป็นของ PM | `src/components/functions.tsx` | P6-11 · P2-1 | อ๊อด |
-| B-44 | Low | Settings · สิทธิ์ | แท็บ "ประเภทลานจอด" ใช้ page-key `settings.slot-types` ร่วมกับประเภทช่องจอด (ยังไม่มี key แยก) | `settings-view.tsx` · `access.ts` | ตัดสินเมื่อมีผู้ใช้ที่ต้องแยกสิทธิ์ | อ๊อด |
+| B-44 | Low | Settings · สิทธิ์ | แท็บ "ประเภทลานจอด" ใช้ page-key `settings.slot-types` ร่วมกับประเภทช่องจอด (ยังไม่มี key แยก) · **แก้แล้ว 14 พ.ย.:** เพิ่ม `settings.parking-lot-types` (`access.ts` · `users.ts` · `user.json` · `edit-user-drawer.tsx` · `settings-tabs.ts`) | `settings-tabs.ts` · `access.ts` | ติดตามที่ Figma 07.4: เพิ่มแถว "ประเภทลานจอด" | อ๊อด |
 
 ### 8.1 สิ่งที่ยังไม่ได้ตรวจ
 
