@@ -47,6 +47,7 @@ const CLOSE_LABEL = "ปิด";
 const TAB_LABEL: Partial<Record<PageKey, string>> = {
   "settings.branch": "ข้อมูลสาขา",
   "settings.slot-types": "ประเภทช่องจอด",
+  "settings.parking-lot-types": "ประเภทลานจอด",
   "settings.fees": "ค่าจอดและการชำระเงิน",
 };
 

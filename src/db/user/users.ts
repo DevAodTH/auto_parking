@@ -12,6 +12,7 @@ export type PageKey =
   | "audit-logs"
   | "settings.branch"
   | "settings.slot-types"
+  | "settings.parking-lot-types"
   | "settings.fees";
 
 export type User = {

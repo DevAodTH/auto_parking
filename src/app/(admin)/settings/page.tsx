@@ -1,23 +1,17 @@
 import { Suspense } from "react";
 
 import { requirePage } from "@/db/auth/auth";
-import { SETTINGS_PAGES, accessFor } from "@/db/user/access";
+import { SETTINGS_PAGES } from "@/db/user/access";
 import { SettingsView } from "./_components/settings-view";
+import { tabsFor } from "./_components/settings-tabs";
 
 export const instant = false;
 
-const TABS = [
-  { key: "settings.branch", id: "branch", label: "ข้อมูลสาขา" },
-  { key: "settings.slot-types", id: "slot-types", label: "ประเภทช่องจอด" },
-  // The existing Settings permission list has no separate parking-lot-types key.
-  { key: "settings.slot-types", id: "parking-lot-types", label: "ประเภทลานจอด" },
-  { key: "settings.fees", id: "fees", label: "ค่าจอดและการชำระเงิน" },
-] as const;
-type SettingsTabAccess = (typeof TABS)[number];
+type SettingsTabAccess = ReturnType<typeof tabsFor>[number];
 
 export default async function Page(props: PageProps<"/settings">) {
   const user = await requirePage(SETTINGS_PAGES);
-  const allowedTabs = TABS.filter(({ key }) => accessFor(user, key) === "edit");
+  const allowedTabs = tabsFor(user);
 
   return (
     <Suspense fallback={<div className="min-h-full bg-page" />}>
