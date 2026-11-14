@@ -2,12 +2,10 @@
 
 import {
   Building2,
-  CheckCircle2,
   Clock3,
   Gift,
   RotateCw,
   Wallet,
-  TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -64,12 +62,6 @@ function formatMoney(value: number): string {
     minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(value);
-}
-
-function addMinutes(value: string, minutes: number): string {
-  const [hour, minute] = value.split(":").map(Number);
-  const total = (hour * 60 + minute + minutes) % (24 * 60);
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 export function FeeSettingsTab({
@@ -219,10 +211,6 @@ export function FeeSettingsTab({
     setError("");
     onSaved();
   }
-
-  const paidAt = "14:00";
-  const graceDeadline = addMinutes(paidAt, graceMinutes);
-  const lateAt = addMinutes(paidAt, graceMinutes + 1);
 
   return (
     <div className="flex flex-col items-start gap-4 lg:flex-row">
@@ -487,35 +475,6 @@ function SettingRow({
         </h3>
         {children}
       </div>
-    </div>
-  );
-}
-
-function TimelineItem({
-  icon: Icon,
-  tone,
-  children,
-}: {
-  icon: typeof CheckCircle2;
-  tone: "success" | "primary" | "warning";
-  children: React.ReactNode;
-}) {
-  const tones = {
-    success: "bg-success-soft text-success",
-    primary: "bg-primary-soft text-primary",
-    warning: "bg-warning-soft text-warning",
-  };
-  return (
-    <div className="flex items-start gap-3">
-      <span
-        className={cn(
-          "grid size-8 shrink-0 place-items-center rounded-full",
-          tones[tone],
-        )}
-      >
-        <Icon size={16} aria-hidden />
-      </span>
-      <div className="min-w-0">{children}</div>
     </div>
   );
 }
