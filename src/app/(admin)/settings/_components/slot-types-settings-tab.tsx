@@ -18,11 +18,11 @@ import { createElement, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
 import { Button } from "@/components/tailgrids/core/button";
-import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { Input } from "@/components/tailgrids/core/input";
 import { audit } from "@/db/audit/audit";
 import type { Building } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { setSettings, useSettings } from "@/db/settings/settings";
 import {
   addSlotType,
   deleteSlotType,
@@ -59,7 +59,7 @@ type SlotTypeDraft = {
   color: string;
   width: string;
   length: string;
-  isDefault: boolean;
+  totalSlots: string;
 };
 
 const EMPTY_DRAFT: SlotTypeDraft = {
@@ -68,7 +68,7 @@ const EMPTY_DRAFT: SlotTypeDraft = {
   color: "type-general",
   width: "2.5",
   length: "5.0",
-  isDefault: false,
+  totalSlots: "0",
 };
 
 function getIcon(id: string): LucideIcon {
@@ -87,14 +87,14 @@ function getUsageCounts(buildings: readonly Building[]): ReadonlyMap<string, num
   return counts;
 }
 
-function typeToDraft(slotType: SlotType): SlotTypeDraft {
+function typeToDraft(slotType: SlotType, totalSlots: number): SlotTypeDraft {
   return {
     name: slotType.name,
     icon: slotType.icon,
     color: slotType.color,
     width: String(slotType.width),
     length: String(slotType.length),
-    isDefault: slotType.isDefault,
+    totalSlots: String(totalSlots),
   };
 }
 
@@ -191,17 +191,18 @@ function SlotTypeForm({
         <span className="text-label font-normal text-fg-3">ใช้กับช่องที่สร้างใหม่ ขนาดเปลี่ยนแปลงภายหลังได้</span>
       </label>
 
-      <div className="flex flex-col gap-1.5">
-        <Checkbox
-          isSelected={draft.isDefault}
-          onChange={(isDefault) => onChange({ ...draft, isDefault })}
-        >
-          ล็อกประเภทนี้ ไม่ให้ลบ
-        </Checkbox>
-        <p className="pl-6 text-label text-fg-3">
-          ตั้งค่าได้ตามแต่ละสาขา · ประเภทที่มีช่องจอดใช้อยู่ยังลบไม่ได้
-        </p>
-      </div>
+      <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
+        จำนวนช่องทั้งหมด
+        <Input
+          aria-label="จำนวนช่องทั้งหมด"
+          type="number"
+          min="0"
+          step="1"
+          value={draft.totalSlots}
+          onChange={(event) => onChange({ ...draft, totalSlots: event.target.value })}
+        />
+        <span className="text-label font-normal text-fg-3">จำนวนช่องทั้งหมดที่กำหนดสำหรับประเภทนี้</span>
+      </label>
 
       <div className="flex items-center gap-3 rounded-lg bg-primary-soft px-3 py-2.5 text-label text-fg-2">
         <Info size={16} className="shrink-0 text-primary" aria-hidden />
@@ -230,6 +231,7 @@ export function SlotTypesSettingsTab({
 }) {
   const types = useSlotTypes();
   const buildings = useParkingLayout();
+  const settings = useSettings();
   const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
   const [editing, setEditing] = useState<SlotType | null>(null);
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
@@ -246,7 +248,9 @@ export function SlotTypesSettingsTab({
 
   function openEdit(slotType: SlotType) {
     setEditing(slotType);
-    setDraft(typeToDraft(slotType));
+    const totalSlots =
+      settings.totalSlotsByType[slotType.id] ?? usageCounts.get(slotType.id) ?? 0;
+    setDraft(typeToDraft(slotType, totalSlots));
     setError("");
     setFormOpen(true);
   }
@@ -255,8 +259,17 @@ export function SlotTypesSettingsTab({
     const name = draft.name.trim();
     const width = Number(draft.width);
     const length = Number(draft.length);
-    if (!name || !Number.isFinite(width) || width <= 0 || !Number.isFinite(length) || length <= 0) {
-      setError("กรุณากรอกชื่อประเภทและขนาดตั้งต้นให้ถูกต้อง");
+    const totalSlots = Number(draft.totalSlots);
+    if (
+      !name ||
+      !Number.isFinite(width) ||
+      width <= 0 ||
+      !Number.isFinite(length) ||
+      length <= 0 ||
+      !Number.isSafeInteger(totalSlots) ||
+      totalSlots < 0
+    ) {
+      setError("กรุณากรอกชื่อประเภท ขนาด และจำนวนช่องทั้งหมดให้ถูกต้อง");
       return;
     }
 
@@ -266,7 +279,6 @@ export function SlotTypesSettingsTab({
       color: draft.color,
       width,
       length,
-      isDefault: draft.isDefault,
     };
     const duplicate = types.some(
       (item) => item.id !== editing?.id && item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
@@ -276,7 +288,15 @@ export function SlotTypesSettingsTab({
       return;
     }
 
+    let savedId: string;
+    let savedMessage: string;
+    const previousTotalSlots = editing
+      ? settings.totalSlotsByType[editing.id] ?? usageCounts.get(editing.id) ?? 0
+      : 0;
+
     if (editing) {
+      savedId = editing.id;
+      savedMessage = "บันทึกการแก้ไขประเภทช่องจอดแล้ว";
       updateSlotType(editing.id, values);
       audit({
         ip: "127.0.0.1",
@@ -295,18 +315,15 @@ export function SlotTypesSettingsTab({
           ...(editing.color !== draft.color ? [{ field: "สี", before: editing.color, after: draft.color }] : []),
           ...(editing.width !== width ? [{ field: "ความกว้าง", before: `${editing.width} ม.`, after: `${width} ม.` }] : []),
           ...(editing.length !== length ? [{ field: "ความยาว", before: `${editing.length} ม.`, after: `${length} ม.` }] : []),
-          ...(editing.isDefault !== draft.isDefault
-            ? [{
-                field: "ล็อกไม่ให้ลบ",
-                before: editing.isDefault ? "เปิด" : "ปิด",
-                after: draft.isDefault ? "เปิด" : "ปิด",
-              }]
+          ...(previousTotalSlots !== totalSlots
+            ? [{ field: "จำนวนช่องทั้งหมด", before: `${previousTotalSlots} ช่อง`, after: `${totalSlots} ช่อง` }]
             : []),
         ],
       });
-      onSaved("บันทึกการแก้ไขประเภทช่องจอดแล้ว");
     } else {
       const created = addSlotType(values);
+      savedId = created.id;
+      savedMessage = "เพิ่มประเภทช่องจอดแล้ว";
       audit({
         ip: "127.0.0.1",
         actor,
@@ -319,9 +336,17 @@ export function SlotTypesSettingsTab({
         result: "สำเร็จ",
         title: "เพิ่มประเภทช่องจอดแล้ว",
       });
-      onSaved("เพิ่มประเภทช่องจอดแล้ว");
     }
 
+    const totalSlotsByType = { ...settings.totalSlotsByType };
+    types.forEach((slotType) => {
+      if (totalSlotsByType[slotType.id] === undefined) {
+        totalSlotsByType[slotType.id] = usageCounts.get(slotType.id) ?? 0;
+      }
+    });
+    totalSlotsByType[savedId] = totalSlots;
+    setSettings({ ...settings, totalSlotsByType });
+    onSaved(savedMessage);
     setFormOpen(false);
     setEditing(null);
   }
@@ -363,6 +388,7 @@ export function SlotTypesSettingsTab({
                 <th scope="col" className="px-5 py-3">ประเภท</th>
                 <th scope="col" className="px-5 py-3">ขนาดตั้งต้น</th>
                 <th scope="col" className="px-5 py-3">ช่องที่ใช้อยู่</th>
+                <th scope="col" className="px-5 py-3">จำนวนช่องทั้งหมด</th>
                 <th scope="col" className="px-5 py-3 text-right">จัดการ</th>
               </tr>
             </thead>
@@ -370,11 +396,7 @@ export function SlotTypesSettingsTab({
               {types.map((slotType) => {
                 const color = COLORS.find((item) => item.id === slotType.color) ?? COLORS[0];
                 const usage = usageCounts.get(slotType.id) ?? 0;
-                const cannotDelete = slotType.isDefault || usage > 0;
-                const deleteReason = [
-                  slotType.isDefault ? "ปิดตัวเลือกล็อกการลบก่อน" : "",
-                  usage > 0 ? `ยังมีช่องจอดใช้งาน ${usage} ช่อง` : "",
-                ].filter(Boolean).join(" · ");
+                const totalSlots = settings.totalSlotsByType[slotType.id] ?? usage;
                 return (
                   <tr key={slotType.id} className="border-t border-line text-body text-fg">
                     <td className="px-5 py-3">
@@ -383,22 +405,17 @@ export function SlotTypesSettingsTab({
                           {createElement(getIcon(slotType.icon), { size: 18, className: color.text, "aria-hidden": true })}
                         </span>
                         <span className="font-medium">{slotType.name}</span>
-                        {slotType.isDefault && (
-                          <span className="rounded-full bg-subtle px-2 py-0.5 text-label text-fg-3">ล็อกไม่ให้ลบ</span>
-                        )}
                       </div>
                     </td>
                     <td className="px-5 py-3 tabular-nums">{slotType.width.toFixed(1)} × {slotType.length.toFixed(1)} ม.</td>
                     <td className="px-5 py-3">
                       {usage > 0 ? (
-                        <>
-                          <span>{usage} ช่อง</span>
-                          <span className="mt-1 block text-label text-fg-3">ต้องเปลี่ยนประเภทช่องเหล่านี้ก่อนลบ</span>
-                        </>
+                        <span>{usage} ช่อง</span>
                       ) : (
                         <span className="text-fg-3">ยังไม่มีช่องที่ใช้</span>
                       )}
                     </td>
+                    <td className="px-5 py-3 tabular-nums">{totalSlots} ช่อง</td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
                         <Button
@@ -410,18 +427,15 @@ export function SlotTypesSettingsTab({
                           onClick={() => openEdit(slotType)}
                           className="size-8 p-0"
                         />
-                        <span title={cannotDelete ? deleteReason : undefined}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            icon={Trash2}
-                            aria-label={`ลบ ${slotType.name}`}
-                            disabled={cannotDelete}
-                            onClick={() => setDeleteTarget(slotType)}
-                            className={cn("size-8 p-0", cannotDelete && "cursor-not-allowed text-fg-3")}
-                          />
-                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          icon={Trash2}
+                          aria-label={`ลบ ${slotType.name}`}
+                          onClick={() => setDeleteTarget(slotType)}
+                          className="size-8 p-0"
+                        />
                       </div>
                     </td>
                   </tr>
@@ -432,7 +446,7 @@ export function SlotTypesSettingsTab({
         </div>
         <footer className="flex items-start gap-2 border-t border-line bg-subtle px-5 py-3 text-label text-fg-3">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden />
-          ตั้งค่าล็อกการลบได้ในหน้าจัดการประเภท · ประเภทที่มีช่องจอดใช้อยู่ลบไม่ได้
+          ลบประเภทได้ทุกประเภท แม้ยังมีช่องจอดใช้ประเภทนั้นอยู่
         </footer>
       </section>
 

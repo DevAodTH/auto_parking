@@ -10,7 +10,6 @@ export type SlotType = {
   /** Default size in metres. */
   width: number;
   length: number;
-  isDefault: boolean;
 };
 
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
@@ -25,8 +24,7 @@ function isSlotType(value: unknown): value is SlotType {
     isText(t.icon) &&
     isText(t.color) &&
     isSize(t.width) &&
-    isSize(t.length) &&
-    typeof t.isDefault === "boolean"
+    isSize(t.length)
   );
 }
 

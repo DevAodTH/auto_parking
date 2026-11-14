@@ -8,16 +8,14 @@ import { Toast } from "@/components/tailgrids/core/toast";
 import { cn } from "@/utils/cn";
 import { BranchSettingsTab } from "./branch-settings-tab";
 import { FeeSettingsTab } from "./fee-settings-tab";
+import { ParkingLotTypesSettingsTab } from "./parking-lot-types-settings-tab";
 import { SlotTypesSettingsTab } from "./slot-types-settings-tab";
 
-const TAB_DETAILS = {
-  "settings.branch": { id: "branch", label: "ข้อมูลสาขา" },
-  "settings.slot-types": { id: "slot-types", label: "ประเภทช่องจอด" },
-  "settings.fees": { id: "fees", label: "ค่าจอดและการชำระเงิน" },
-} as const;
-
-type SettingsPageKey = keyof typeof TAB_DETAILS;
-type SettingsTab = (typeof TAB_DETAILS)[SettingsPageKey]["id"];
+type SettingsTab = "branch" | "slot-types" | "parking-lot-types" | "fees";
+type SettingsTabOption = {
+  id: SettingsTab;
+  label: string;
+};
 
 export function SettingsView({
   allowedTabs,
@@ -25,7 +23,7 @@ export function SettingsView({
   actor,
   actorRole,
 }: {
-  allowedTabs: readonly { key: SettingsPageKey; id: SettingsTab }[];
+  allowedTabs: readonly SettingsTabOption[];
   initialTab: string;
   actor: string;
   actorRole: "superadmin" | "admin";
@@ -61,12 +59,11 @@ export function SettingsView({
       </header>
 
       <div className="flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist" aria-label="System Settings">
-        {allowedTabs.map(({ key, id }) => {
-          const tab = TAB_DETAILS[key];
+        {allowedTabs.map(({ id, label }) => {
           const selected = id === activeTab;
           return (
             <Button
-              key={key}
+              key={id}
               type="button"
               variant="ghost"
               size="sm"
@@ -82,7 +79,7 @@ export function SettingsView({
                   : "border-transparent text-fg-2",
               )}
             >
-              {tab.label}
+              {label}
             </Button>
           );
         })}
@@ -96,6 +93,11 @@ export function SettingsView({
       {activeTab === "slot-types" && (
         <div id="settings-panel-slot-types" role="tabpanel" aria-labelledby="settings-tab-slot-types">
           <SlotTypesSettingsTab {...actorData} onSaved={showSaved} />
+        </div>
+      )}
+      {activeTab === "parking-lot-types" && (
+        <div id="settings-panel-parking-lot-types" role="tabpanel" aria-labelledby="settings-tab-parking-lot-types">
+          <ParkingLotTypesSettingsTab {...actorData} onSaved={showSaved} />
         </div>
       )}
       {activeTab === "fees" && (

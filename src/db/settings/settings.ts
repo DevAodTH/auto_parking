@@ -3,14 +3,16 @@ import { useSyncExternalStore } from "react";
 import data from "./settings.json";
 import { createStore } from "../store";
 
-/** Figma 10 (branch) and 10.3 (fee and payment). */
+/** Shared branch and parking-charge settings. */
 export type Settings = {
   branchName: string;
   branchLogo: string | null;
   /** Fallback baht per started hour. Greater than 0, at most 2 decimals. */
   pricePerHour: number;
-  /** Optional per-slot-type hourly rates; missing entries use pricePerHour. */
-  pricePerHourBySlotType: Readonly<Record<string, number>>;
+  /** Optional per-parking-lot-type hourly rates; missing entries use pricePerHour. */
+  pricePerHourByParkingLotType: Readonly<Record<string, number>>;
+  /** Total parking spaces configured for each slot type. */
+  totalSlotsByType: Readonly<Record<string, number>>;
   /** Initial hours free per parking session. Zero preserves the existing rate behavior. */
   freeParkingHours: number;
   /** Minutes a car may take to leave after paying. */
@@ -19,13 +21,15 @@ export type Settings = {
   recalcOvertime: boolean;
 };
 
-type StoredSettings = Omit<
-  Settings,
-  "branchLogo" | "freeParkingHours" | "pricePerHourBySlotType"
-> & {
+type StoredSettings = {
+  branchName: string;
   branchLogo?: string | null;
+  pricePerHour: number;
+  pricePerHourByParkingLotType?: Readonly<Record<string, number>>;
+  totalSlotsByType?: Readonly<Record<string, number>>;
   freeParkingHours?: number;
-  pricePerHourBySlotType?: Readonly<Record<string, number>>;
+  exitGraceMinutes: number;
+  recalcOvertime: boolean;
 };
 
 const hasTwoDecimalsAtMost = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-9;
@@ -35,37 +39,62 @@ const isHourlyRate = (value: unknown): value is number =>
   value > 0 &&
   hasTwoDecimalsAtMost(value);
 
+function isRateMap(value: unknown): value is Readonly<Record<string, number>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.entries(value).every(([id, rate]) => id !== "" && isHourlyRate(rate));
+}
+
+function isCountMap(value: unknown): value is Readonly<Record<string, number>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.entries(value).every(
+    ([id, count]) => id !== "" && typeof count === "number" &&
+      Number.isSafeInteger(count) && count >= 0,
+  );
+}
+
 export function isSettings(value: unknown): value is StoredSettings {
   if (typeof value !== "object" || value === null) return false;
-  const {
-    branchName,
-    branchLogo,
-    pricePerHour,
-    pricePerHourBySlotType,
-    freeParkingHours,
-    exitGraceMinutes,
-    recalcOvertime,
-  } = value as Record<string, unknown>;
+  const settings = value as Record<string, unknown>;
+  const branchLogo = settings.branchLogo;
+  const freeParkingHours = settings.freeParkingHours;
+  const exitGraceMinutes = settings.exitGraceMinutes;
+
+  if (typeof settings.branchName !== "string" || settings.branchName === "") return false;
+  if (
+    branchLogo !== undefined &&
+    branchLogo !== null &&
+    (typeof branchLogo !== "string" ||
+      !/^data:image\/(?:png|svg\+xml);base64,/.test(branchLogo))
+  ) {
+    return false;
+  }
+  if (!isHourlyRate(settings.pricePerHour)) return false;
+  if (
+    settings.pricePerHourByParkingLotType !== undefined &&
+    !isRateMap(settings.pricePerHourByParkingLotType)
+  ) {
+    return false;
+  }
+  if (settings.totalSlotsByType !== undefined && !isCountMap(settings.totalSlotsByType)) {
+    return false;
+  }
+  if (
+    freeParkingHours !== undefined &&
+    (typeof freeParkingHours !== "number" ||
+      !Number.isSafeInteger(freeParkingHours) ||
+      freeParkingHours < 0)
+  ) {
+    return false;
+  }
   return (
-    typeof branchName === "string" &&
-    branchName !== "" &&
-    (branchLogo === undefined ||
-      branchLogo === null ||
-      (typeof branchLogo === "string" &&
-        /^data:image\/(?:png|svg\+xml);base64,/.test(branchLogo))) &&
-    isHourlyRate(pricePerHour) &&
-    (pricePerHourBySlotType === undefined ||
-      (typeof pricePerHourBySlotType === "object" &&
-        pricePerHourBySlotType !== null &&
-        !Array.isArray(pricePerHourBySlotType) &&
-        Object.entries(pricePerHourBySlotType).every(
-          ([id, rate]) => id !== "" && isHourlyRate(rate),
-        ))) &&
-    (freeParkingHours === undefined ||
-      (Number.isSafeInteger(freeParkingHours) && (freeParkingHours as number) >= 0)) &&
+    typeof exitGraceMinutes === "number" &&
     Number.isInteger(exitGraceMinutes) &&
-    (exitGraceMinutes as number) > 0 &&
-    typeof recalcOvertime === "boolean"
+    exitGraceMinutes > 0 &&
+    typeof settings.recalcOvertime === "boolean"
   );
 }
 
@@ -80,9 +109,10 @@ function normalizeSettings(input: StoredSettings): Settings {
     branchName: input.branchName,
     branchLogo: input.branchLogo ?? null,
     pricePerHour: input.pricePerHour,
-    pricePerHourBySlotType: Object.freeze({
-      ...input.pricePerHourBySlotType,
+    pricePerHourByParkingLotType: Object.freeze({
+      ...input.pricePerHourByParkingLotType,
     }),
+    totalSlotsByType: Object.freeze({ ...input.totalSlotsByType }),
     freeParkingHours: input.freeParkingHours ?? 0,
     exitGraceMinutes: input.exitGraceMinutes,
     recalcOvertime: input.recalcOvertime,
@@ -112,17 +142,47 @@ export function useSettings(): Settings {
 }
 
 export function setSettings(next: Settings): void {
+  if (!isSettings(next)) throw new Error("Settings data is invalid");
   store.set(next);
 }
 
+export function deleteParkingLotTypeRate(id: string): void {
+  const settings = normalizeSettings(store.get());
+  if (settings.pricePerHourByParkingLotType[id] === undefined) return;
+
+  const rates = { ...settings.pricePerHourByParkingLotType };
+  delete rates[id];
+  setSettings({ ...settings, pricePerHourByParkingLotType: rates });
+}
+
+export function deleteSlotTypeCapacity(id: string): void {
+  const settings = normalizeSettings(store.get());
+  if (settings.totalSlotsByType[id] === undefined) return;
+
+  const totals = { ...settings.totalSlotsByType };
+  delete totals[id];
+  setSettings({ ...settings, totalSlotsByType: totals });
+}
+
+export function getPricePerHourForParkingLotType(
+  settings: Settings,
+  parkingLotTypeId: string | null,
+): number {
+  return (
+    (parkingLotTypeId
+      ? settings.pricePerHourByParkingLotType[parkingLotTypeId]
+      : undefined) ??
+    settings.pricePerHour
+  );
+}
+
+/** @deprecated Use getPricePerHourForParkingLotType with a parking-lot type ID. */
 export function getPricePerHourForSlotType(
   settings: Settings,
   slotTypeId: string | null,
 ): number {
-  return (
-    (slotTypeId ? settings.pricePerHourBySlotType[slotTypeId] : undefined) ??
-    settings.pricePerHour
-  );
+  void slotTypeId;
+  return settings.pricePerHour;
 }
 
 export function calculateParkingCharge(

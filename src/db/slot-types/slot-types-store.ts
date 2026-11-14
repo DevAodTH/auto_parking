@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
+import { deleteSlotTypeCapacity } from "@/db/settings/settings";
 import { isSlotTypeList, SLOT_TYPES, type SlotType } from "./slot-types";
 
 const store = createStore<readonly SlotType[]>({
@@ -53,6 +54,6 @@ export function deleteSlotType(id: string): void {
   const types = store.get();
   const slotType = types.find((item) => item.id === id);
   if (!slotType) throw new Error(`Slot type ${id} does not exist`);
-  if (slotType.isDefault) throw new Error("Default slot types cannot be deleted");
   store.set(types.filter((item) => item.id !== id));
+  deleteSlotTypeCapacity(id);
 }

@@ -21,7 +21,7 @@ import { audit } from "@/db/audit/audit";
 import { findFloor } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { recordMockPayment, usePayments } from "@/db/payments/payments-store";
-import { getSlotTypes } from "@/db/slot-types/slot-types";
+import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { useSettings } from "@/db/settings/settings";
 import {
   isParked,
@@ -547,11 +547,12 @@ export function KioskGateView({
       )
     : { amount: 0, now: clock, minutes: 0 };
   const floor = findFloor(buildings, "b1");
-  const slotTypes = getSlotTypes();
+  const slotTypes = useSlotTypes();
   const freeByType = floor?.slots.reduce<Record<string, number>>((counts, slot) => {
     if (slot.status === "free") counts[slot.type] = (counts[slot.type] ?? 0) + 1;
     return counts;
   }, {}) ?? {};
+  const typeIdsOnFloor = new Set(floor?.slots.map((slot) => slot.type) ?? []);
   const availableSlots = floor?.slots.filter((slot) => slot.status === "free").length ?? 0;
   const totalSlots = floor?.slots.length ?? 0;
   const duration = displaySession ? formatDuration(exitDetails.minutes) : "";
@@ -802,29 +803,27 @@ export function KioskGateView({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                {slotTypes
-                  .filter((type) => type.isDefault)
-                  .map((type) => {
-                    const Icon =
-                      type.id === "ev"
-                        ? Zap
-                        : type.id === "accessible"
-                          ? Accessibility
-                          : type.id === "vip"
-                            ? Crown
-                            : CarFront;
-                    return (
-                      <span
-                        key={type.id}
-                        className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-caption font-medium text-fg-2"
-                      >
-                        <Icon size={13} aria-hidden />
-                        {type.name}
-                        <strong className="ml-1 text-control tabular-nums text-fg">
-                          {freeByType[type.id] ?? 0}
-                        </strong>
-                      </span>
-                    );
+                {slotTypes.filter((type) => typeIdsOnFloor.has(type.id)).map((type) => {
+                  const Icon =
+                    type.id === "ev"
+                      ? Zap
+                      : type.id === "accessible"
+                        ? Accessibility
+                        : type.id === "vip"
+                          ? Crown
+                          : CarFront;
+                  return (
+                    <span
+                      key={type.id}
+                      className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-caption font-medium text-fg-2"
+                    >
+                      <Icon size={13} aria-hidden />
+                      {type.name}
+                      <strong className="ml-1 text-control tabular-nums text-fg">
+                        {freeByType[type.id] ?? 0}
+                      </strong>
+                    </span>
+                  );
                   })}
               </div>
             </section>

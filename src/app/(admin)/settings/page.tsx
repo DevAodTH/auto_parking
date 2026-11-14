@@ -7,9 +7,11 @@ import { SettingsView } from "./_components/settings-view";
 export const instant = false;
 
 const TABS = [
-  { key: "settings.branch", id: "branch" },
-  { key: "settings.slot-types", id: "slot-types" },
-  { key: "settings.fees", id: "fees" },
+  { key: "settings.branch", id: "branch", label: "ข้อมูลสาขา" },
+  { key: "settings.slot-types", id: "slot-types", label: "ประเภทช่องจอด" },
+  // The existing Settings permission list has no separate parking-lot-types key.
+  { key: "settings.slot-types", id: "parking-lot-types", label: "ประเภทลานจอด" },
+  { key: "settings.fees", id: "fees", label: "ค่าจอดและการชำระเงิน" },
 ] as const;
 type SettingsTabAccess = (typeof TABS)[number];
 
