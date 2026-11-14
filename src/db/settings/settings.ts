@@ -11,6 +11,8 @@ export type Settings = {
   pricePerHour: number;
   /** Optional per-parking-lot-type hourly rates; missing entries use pricePerHour. */
   pricePerHourByParkingLotType: Readonly<Record<string, number>>;
+  /** Total parking spaces configured for each slot type. */
+  totalSlotsByType: Readonly<Record<string, number>>;
   /** Initial hours free per parking session. Zero preserves the existing rate behavior. */
   freeParkingHours: number;
   /** Minutes a car may take to leave after paying. */
@@ -24,6 +26,7 @@ type StoredSettings = {
   branchLogo?: string | null;
   pricePerHour: number;
   pricePerHourByParkingLotType?: Readonly<Record<string, number>>;
+  totalSlotsByType?: Readonly<Record<string, number>>;
   freeParkingHours?: number;
   exitGraceMinutes: number;
   recalcOvertime: boolean;
@@ -41,6 +44,16 @@ function isRateMap(value: unknown): value is Readonly<Record<string, number>> {
     return false;
   }
   return Object.entries(value).every(([id, rate]) => id !== "" && isHourlyRate(rate));
+}
+
+function isCountMap(value: unknown): value is Readonly<Record<string, number>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.entries(value).every(
+    ([id, count]) => id !== "" && typeof count === "number" &&
+      Number.isSafeInteger(count) && count >= 0,
+  );
 }
 
 export function isSettings(value: unknown): value is StoredSettings {
@@ -64,6 +77,9 @@ export function isSettings(value: unknown): value is StoredSettings {
     settings.pricePerHourByParkingLotType !== undefined &&
     !isRateMap(settings.pricePerHourByParkingLotType)
   ) {
+    return false;
+  }
+  if (settings.totalSlotsByType !== undefined && !isCountMap(settings.totalSlotsByType)) {
     return false;
   }
   if (
@@ -96,6 +112,7 @@ function normalizeSettings(input: StoredSettings): Settings {
     pricePerHourByParkingLotType: Object.freeze({
       ...input.pricePerHourByParkingLotType,
     }),
+    totalSlotsByType: Object.freeze({ ...input.totalSlotsByType }),
     freeParkingHours: input.freeParkingHours ?? 0,
     exitGraceMinutes: input.exitGraceMinutes,
     recalcOvertime: input.recalcOvertime,
@@ -136,6 +153,15 @@ export function deleteParkingLotTypeRate(id: string): void {
   const rates = { ...settings.pricePerHourByParkingLotType };
   delete rates[id];
   setSettings({ ...settings, pricePerHourByParkingLotType: rates });
+}
+
+export function deleteSlotTypeCapacity(id: string): void {
+  const settings = normalizeSettings(store.get());
+  if (settings.totalSlotsByType[id] === undefined) return;
+
+  const totals = { ...settings.totalSlotsByType };
+  delete totals[id];
+  setSettings({ ...settings, totalSlotsByType: totals });
 }
 
 export function getPricePerHourForParkingLotType(

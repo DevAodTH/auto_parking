@@ -3,6 +3,7 @@
   "branchLogo": null,
   "pricePerHour": 20,
   "pricePerHourByParkingLotType": {},
+  "totalSlotsByType": {},
   "freeParkingHours": 0,
   "exitGraceMinutes": 15,
   "recalcOvertime": true

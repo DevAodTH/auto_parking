@@ -23,7 +23,7 @@
 - **ผังที่จอดที่แก้ได้ เป็นข้อมูลตัวเดียวที่ทุกหน้าอ่าน:** ผังที่กดบันทึกจากหน้า Parking Layout เก็บใน store `floors` (`parking-layout-store.ts`) · Dashboard · Heat Map · Settings (ตัวนับช่องที่ใช้อยู่) · Financial Overview (ประเภทช่อง) · Kiosk · `/pay` อ่านผังที่แก้ผ่าน `useParkingLayout()` · ฟังก์ชันคำนวณรับ `buildings` เป็น parameter ไม่ import store เอง
 - **ตัวเลขที่เปลี่ยน:** การ์ด "ว่างแยกตามประเภท" บน Dashboard คำนวณจากผังแล้ว จึงเป็น 24/51 · 2/6 · 1/2 · 1/4 (เดิมเป็น fixture ตาม Figma 24/50 · 2/6 · 1/2 · 1/3) · Heat Map มีข้อมูลความร้อนของชั้น B1 เท่านั้น (เป็น seed ของ B1) ชั้นอื่นแสดง "ชั้นนี้ยังไม่มีช่องจอด" และช่องที่เพิ่มใหม่ในชั้น B1 แสดง 0
 - **store ใหม่:** `sessions` · `payments` · `slot-types` · `parking-lot-types` · `floors` (เดิมมี `audit` · `settings` · `prefs`) · sessions ยอมรับช่องที่อยู่ในผังที่แก้หรือใน seed ดังนั้นการลบช่องไม่ทำให้ sessions ถูก reset
-- **System Settings:** ประเภทช่องจอดจัดการได้ (ตัวนับช่องที่ใช้อยู่นับจากผังที่แก้) · ชื่อและโลโก้สาขา · ค่าจอดแยกตามประเภทลานจอด · ชั่วโมงจอดฟรี
+- **System Settings:** ประเภทช่องจอดจัดการได้ (ช่องที่ใช้อยู่คำนวณจากผังที่แก้, จำนวนช่องทั้งหมดกำหนดได้ใน Settings) · ชื่อและโลโก้สาขา · ค่าจอดแยกตามประเภทลานจอด · ชั่วโมงจอดฟรี
 
 **รอบก่อน (6 พ.ย.)**
 - **สิทธิ์เหลือ 2 ระดับ:** ไม่มีสิทธิ์ / แก้ไขได้ (เลิกใช้ "ดูได้" · ลบเฟรม 08.3 และ 10.25)
@@ -483,6 +483,7 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 - ☑ แท็บข้อมูลสาขา: ชื่อสาขา + โลโก้ (PNG / SVG สี่เหลี่ยมจัตุรัส ≥ 256 px ≤ 1 MB) + ตัวอย่างการแสดงผล
 - ☑ แท็บประเภทช่องจอด:
   - เพิ่ม / แก้ไขชื่อ, ไอคอน, สี, ขนาดตั้งต้น
+  - กำหนดจำนวนช่องทั้งหมดแยกตามประเภท · จำนวนช่องที่ใช้อยู่ยังคำนวณจากผังที่บันทึก
   - แก้ไขและลบได้ทุกประเภท
   - แสดงจำนวนช่องที่ใช้อยู่จากผังที่บันทึกใน Parking Layout
 - ☑ แท็บประเภทลานจอด: เพิ่ม / แก้ไข / ลบชื่อประเภท · ลบประเภทแล้วลบราคาที่ตั้งไว้ของประเภทนั้นด้วย · seed ตั้งต้น `อาคารจอดA` และ `อาคารจอดB` · ใช้สิทธิ์เดียวกับแท็บประเภทช่องจอด
@@ -603,7 +604,7 @@ Flow: 17 → 17.1 (กรอกทะเบียน + เลือกจัง�
 | `banks/banks.json` | ธนาคารสำหรับ Mobile Banking 6 แห่งตามลำดับ 17.10: `KBANK` กสิกรไทย · `SCB` ไทยพาณิชย์ · `BBL` กรุงเทพ · `KTB` กรุงไทย · `BAY` กรุงศรี · `TTB` ทีทีบี (`id` + `name`) · อ่านผ่าน `getBanks()` | ไม่เก็บ (seed คงที่) | Customer Web |
 | `audit/audit-logs.json` | ประวัติการใช้งาน 20 เคสตาม Figma 08 / 08.19 พร้อมข้อมูล drawer 08.2, 08.20–08.38 (`title`, `changes`, `extras`) · `audit.ts` ตรวจด้วย `isAuditLog` ตอนโหลด ถ้าไม่ผ่านจะ throw · ในไฟล์เป็นวันที่ตาม Figma (16–17 ต.ค. 2026 = `FIGMA_AUDIT_SEED`) แต่ `AUDIT_SEED` ที่แอปแสดงเลื่อนวันด้วย `shiftSeedDates()` ให้วันล่าสุดเป็นเมื่อวานของนาฬิกาจริง · ข้อความที่มีวันที่อยู่ในตัว (เช่น "11–17 ต.ค. 2026") ไม่เลื่อน | `audit` (ทุกครั้งที่เรียก `audit()`) · seed ไม่ถูกเขียนลง store แต่แสดงต่อท้ายรายการที่เก็บไว้ | Audit Logs |
 | `reports/*.json` (`dashboard` · `financial` · `activity` · `heat-map`) | ตัวเลขสรุปที่คำนวณไว้แล้วของ 4 หน้า (Dashboard 12, Financial 13, Activity Log 14, Parking Heat Map 15) ตามที่แต่ละเฟรมใน Figma แสดง **ไม่ปรับให้ตรงกันข้ามหน้า** (เช่น Heat Map 7 วัน 1,402 ครั้ง ส่วน Activity 1,395) · เก็บเฉพาะช่วงที่ Figma มีเฟรม `getXxx()` ใน `reports.ts` คืน `null` ถ้าไม่มีช่วงนั้น · ค่าที่อ่านจากเส้นกราฟมี `approx: true` · ค่าที่คำนวณได้ **ไม่เก็บ**: จำนวนช่อง / การแจ้งเตือน (จาก `floors`), อันดับช่องใช้มาก–น้อย, ค่าเฉลี่ยตามแถว, รายรับ 14 วัน (`getDailyRevenue` จากรายวันของ `financial`) | seed อย่างเดียว · ไม่มี store (ข้อมูลที่คำนวณจากผัง / session / ผลชำระ คำนวณสดในหน้า ไม่เก็บในไฟล์นี้) | Dashboard, Financial Overview, Activity Log, Parking Heat Map |
-| `settings/settings.json` | ชื่อสาขา (`branchName` "สาขาสยาม"), โลโก้สาขา (`branchLogo`), ราคาตั้งต้นต่อชั่วโมง (`pricePerHour` 20 บาท), ราคาแยกตามประเภทลานจอด (`pricePerHourByParkingLotType`, ค่าว่างใช้ราคาตั้งต้น), ชั่วโมงจอดฟรี (`freeParkingHours` ค่าเริ่มต้น 0), เวลาออกหลังชำระ (`exitGraceMinutes` 15 นาที), คิดค่าจอดใหม่เมื่อออกเกินเวลา (`recalcOvertime` เปิด) · `settings.ts` ตรวจ JSON ตอนโหลด ถ้าไม่ผ่านจะ throw · อัตราตามประเภทลานจอดอ่านผ่าน `getPricePerHourForParkingLotType(settings, id)` | `settings` · เก็บค่าที่ผู้ดูแลแก้ไขใน `autoparking:v1:settings` | Login (ชื่อสาขา), Sidebar, Customer Web, Settings, Kiosk |
+| `settings/settings.json` | ชื่อสาขา (`branchName` "สาขาสยาม"), โลโก้สาขา (`branchLogo`), ราคาตั้งต้นต่อชั่วโมง (`pricePerHour` 20 บาท), ราคาแยกตามประเภทลานจอด (`pricePerHourByParkingLotType`, ค่าว่างใช้ราคาตั้งต้น), จำนวนช่องทั้งหมดแยกตามประเภทช่องจอด (`totalSlotsByType`), ชั่วโมงจอดฟรี (`freeParkingHours` ค่าเริ่มต้น 0), เวลาออกหลังชำระ (`exitGraceMinutes` 15 นาที), คิดค่าจอดใหม่เมื่อออกเกินเวลา (`recalcOvertime` เปิด) · `settings.ts` ตรวจ JSON ตอนโหลด ถ้าไม่ผ่านจะ throw · อัตราตามประเภทลานจอดอ่านผ่าน `getPricePerHourForParkingLotType(settings, id)` | `settings` · เก็บค่าที่ผู้ดูแลแก้ไขใน `autoparking:v1:settings` | Login (ชื่อสาขา), Sidebar, Customer Web, Settings, Kiosk |
 
 กติกา:
 - ใช้ตัวเลขชุดเดียวกับใน Figma (เช่น ทะเบียน `ผบ 9370`, ช่อง `B-07`, รายรับ `฿10,080`) จะเทียบหน้าจอกับเฟรมได้ง่าย

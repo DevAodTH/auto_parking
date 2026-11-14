@@ -101,6 +101,7 @@ src/
     - key ขึ้นต้น `autoparking:v1:<โดเมน>` เพื่อ reset / migrate ได้
       - ตอนนี้มี store 8 โดเมน: `audit` · `settings` · `prefs` · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `parking-lot-types` (ประเภทลานจอด) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
       - `floors` เป็นข้อมูลตัวเดียวของผังที่จอด: หน้าที่แสดงผังหรือสถานะช่อง (Dashboard · Heat Map · Settings · Financial Overview · Kiosk · `/pay`) ต้องอ่านผ่าน `useParkingLayout()` ห้ามเรียก `getFloors()` ตรง ๆ (`getFloors()` ใช้ได้เฉพาะตัวตรวจ seed ฝั่ง server เช่น `loadSessions` · `slotIdsOfB1` ใน `reports.ts`)
+      - จำนวนช่องที่กำหนดทั้งหมดต่อประเภทอยู่ใน `settings.totalSlotsByType` · จำนวนช่องที่ใช้ในผังยังคำนวณจาก `useParkingLayout()` แยกกัน
       - ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts` · `freeByType` · `paymentRows` · ตัวจัดอันดับ Heat Map) ต้องรับ `buildings` เป็น parameter แล้วให้ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server ห้าม import `parking-layout-store.ts` (เป็น client module)
       - ตัวตรวจ session ฝั่ง browser (`sessions-store.ts`) รับช่องที่อยู่ในผังที่แก้หรือใน seed เพื่อให้การลบช่องไม่ทำให้ sessions ถูก reset · ข้อมูลความร้อนของ Heat Map เป็น seed ของชั้น `b1` เท่านั้น
     - อ่านครั้งแรกถ้ายังไม่มี key ให้ใช้ seed แล้วเขียนกลับ

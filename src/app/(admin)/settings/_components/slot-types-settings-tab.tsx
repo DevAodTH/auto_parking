@@ -22,6 +22,7 @@ import { Input } from "@/components/tailgrids/core/input";
 import { audit } from "@/db/audit/audit";
 import type { Building } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { setSettings, useSettings } from "@/db/settings/settings";
 import {
   addSlotType,
   deleteSlotType,
@@ -58,6 +59,7 @@ type SlotTypeDraft = {
   color: string;
   width: string;
   length: string;
+  totalSlots: string;
 };
 
 const EMPTY_DRAFT: SlotTypeDraft = {
@@ -66,6 +68,7 @@ const EMPTY_DRAFT: SlotTypeDraft = {
   color: "type-general",
   width: "2.5",
   length: "5.0",
+  totalSlots: "0",
 };
 
 function getIcon(id: string): LucideIcon {
@@ -84,13 +87,14 @@ function getUsageCounts(buildings: readonly Building[]): ReadonlyMap<string, num
   return counts;
 }
 
-function typeToDraft(slotType: SlotType): SlotTypeDraft {
+function typeToDraft(slotType: SlotType, totalSlots: number): SlotTypeDraft {
   return {
     name: slotType.name,
     icon: slotType.icon,
     color: slotType.color,
     width: String(slotType.width),
     length: String(slotType.length),
+    totalSlots: String(totalSlots),
   };
 }
 
@@ -187,6 +191,19 @@ function SlotTypeForm({
         <span className="text-label font-normal text-fg-3">ใช้กับช่องที่สร้างใหม่ ขนาดเปลี่ยนแปลงภายหลังได้</span>
       </label>
 
+      <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
+        จำนวนช่องทั้งหมด
+        <Input
+          aria-label="จำนวนช่องทั้งหมด"
+          type="number"
+          min="0"
+          step="1"
+          value={draft.totalSlots}
+          onChange={(event) => onChange({ ...draft, totalSlots: event.target.value })}
+        />
+        <span className="text-label font-normal text-fg-3">จำนวนช่องทั้งหมดที่กำหนดสำหรับประเภทนี้</span>
+      </label>
+
       <div className="flex items-center gap-3 rounded-lg bg-primary-soft px-3 py-2.5 text-label text-fg-2">
         <Info size={16} className="shrink-0 text-primary" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -214,6 +231,7 @@ export function SlotTypesSettingsTab({
 }) {
   const types = useSlotTypes();
   const buildings = useParkingLayout();
+  const settings = useSettings();
   const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
   const [editing, setEditing] = useState<SlotType | null>(null);
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
@@ -230,7 +248,9 @@ export function SlotTypesSettingsTab({
 
   function openEdit(slotType: SlotType) {
     setEditing(slotType);
-    setDraft(typeToDraft(slotType));
+    const totalSlots =
+      settings.totalSlotsByType[slotType.id] ?? usageCounts.get(slotType.id) ?? 0;
+    setDraft(typeToDraft(slotType, totalSlots));
     setError("");
     setFormOpen(true);
   }
@@ -239,8 +259,17 @@ export function SlotTypesSettingsTab({
     const name = draft.name.trim();
     const width = Number(draft.width);
     const length = Number(draft.length);
-    if (!name || !Number.isFinite(width) || width <= 0 || !Number.isFinite(length) || length <= 0) {
-      setError("กรุณากรอกชื่อประเภทและขนาดตั้งต้นให้ถูกต้อง");
+    const totalSlots = Number(draft.totalSlots);
+    if (
+      !name ||
+      !Number.isFinite(width) ||
+      width <= 0 ||
+      !Number.isFinite(length) ||
+      length <= 0 ||
+      !Number.isSafeInteger(totalSlots) ||
+      totalSlots < 0
+    ) {
+      setError("กรุณากรอกชื่อประเภท ขนาด และจำนวนช่องทั้งหมดให้ถูกต้อง");
       return;
     }
 
@@ -259,7 +288,15 @@ export function SlotTypesSettingsTab({
       return;
     }
 
+    let savedId: string;
+    let savedMessage: string;
+    const previousTotalSlots = editing
+      ? settings.totalSlotsByType[editing.id] ?? usageCounts.get(editing.id) ?? 0
+      : 0;
+
     if (editing) {
+      savedId = editing.id;
+      savedMessage = "บันทึกการแก้ไขประเภทช่องจอดแล้ว";
       updateSlotType(editing.id, values);
       audit({
         ip: "127.0.0.1",
@@ -278,11 +315,15 @@ export function SlotTypesSettingsTab({
           ...(editing.color !== draft.color ? [{ field: "สี", before: editing.color, after: draft.color }] : []),
           ...(editing.width !== width ? [{ field: "ความกว้าง", before: `${editing.width} ม.`, after: `${width} ม.` }] : []),
           ...(editing.length !== length ? [{ field: "ความยาว", before: `${editing.length} ม.`, after: `${length} ม.` }] : []),
+          ...(previousTotalSlots !== totalSlots
+            ? [{ field: "จำนวนช่องทั้งหมด", before: `${previousTotalSlots} ช่อง`, after: `${totalSlots} ช่อง` }]
+            : []),
         ],
       });
-      onSaved("บันทึกการแก้ไขประเภทช่องจอดแล้ว");
     } else {
       const created = addSlotType(values);
+      savedId = created.id;
+      savedMessage = "เพิ่มประเภทช่องจอดแล้ว";
       audit({
         ip: "127.0.0.1",
         actor,
@@ -295,9 +336,17 @@ export function SlotTypesSettingsTab({
         result: "สำเร็จ",
         title: "เพิ่มประเภทช่องจอดแล้ว",
       });
-      onSaved("เพิ่มประเภทช่องจอดแล้ว");
     }
 
+    const totalSlotsByType = { ...settings.totalSlotsByType };
+    types.forEach((slotType) => {
+      if (totalSlotsByType[slotType.id] === undefined) {
+        totalSlotsByType[slotType.id] = usageCounts.get(slotType.id) ?? 0;
+      }
+    });
+    totalSlotsByType[savedId] = totalSlots;
+    setSettings({ ...settings, totalSlotsByType });
+    onSaved(savedMessage);
     setFormOpen(false);
     setEditing(null);
   }
@@ -339,6 +388,7 @@ export function SlotTypesSettingsTab({
                 <th scope="col" className="px-5 py-3">ประเภท</th>
                 <th scope="col" className="px-5 py-3">ขนาดตั้งต้น</th>
                 <th scope="col" className="px-5 py-3">ช่องที่ใช้อยู่</th>
+                <th scope="col" className="px-5 py-3">จำนวนช่องทั้งหมด</th>
                 <th scope="col" className="px-5 py-3 text-right">จัดการ</th>
               </tr>
             </thead>
@@ -346,6 +396,7 @@ export function SlotTypesSettingsTab({
               {types.map((slotType) => {
                 const color = COLORS.find((item) => item.id === slotType.color) ?? COLORS[0];
                 const usage = usageCounts.get(slotType.id) ?? 0;
+                const totalSlots = settings.totalSlotsByType[slotType.id] ?? usage;
                 return (
                   <tr key={slotType.id} className="border-t border-line text-body text-fg">
                     <td className="px-5 py-3">
@@ -364,6 +415,7 @@ export function SlotTypesSettingsTab({
                         <span className="text-fg-3">ยังไม่มีช่องที่ใช้</span>
                       )}
                     </td>
+                    <td className="px-5 py-3 tabular-nums">{totalSlots} ช่อง</td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
                         <Button
