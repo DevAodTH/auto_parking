@@ -346,10 +346,6 @@ export function SlotTypesSettingsTab({
               {types.map((slotType) => {
                 const color = COLORS.find((item) => item.id === slotType.color) ?? COLORS[0];
                 const usage = usageCounts.get(slotType.id) ?? 0;
-                const cannotDelete = usage > 0;
-                const deleteReason = usage > 0
-                  ? `ยังมีช่องจอดใช้งาน ${usage} ช่อง`
-                  : undefined;
                 return (
                   <tr key={slotType.id} className="border-t border-line text-body text-fg">
                     <td className="px-5 py-3">
@@ -363,10 +359,7 @@ export function SlotTypesSettingsTab({
                     <td className="px-5 py-3 tabular-nums">{slotType.width.toFixed(1)} × {slotType.length.toFixed(1)} ม.</td>
                     <td className="px-5 py-3">
                       {usage > 0 ? (
-                        <>
-                          <span>{usage} ช่อง</span>
-                          <span className="mt-1 block text-label text-fg-3">ต้องเปลี่ยนประเภทช่องเหล่านี้ก่อนลบ</span>
-                        </>
+                        <span>{usage} ช่อง</span>
                       ) : (
                         <span className="text-fg-3">ยังไม่มีช่องที่ใช้</span>
                       )}
@@ -382,18 +375,15 @@ export function SlotTypesSettingsTab({
                           onClick={() => openEdit(slotType)}
                           className="size-8 p-0"
                         />
-                        <span title={cannotDelete ? deleteReason : undefined}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            icon={Trash2}
-                            aria-label={`ลบ ${slotType.name}`}
-                            disabled={cannotDelete}
-                            onClick={() => setDeleteTarget(slotType)}
-                            className={cn("size-8 p-0", cannotDelete && "cursor-not-allowed text-fg-3")}
-                          />
-                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          icon={Trash2}
+                          aria-label={`ลบ ${slotType.name}`}
+                          onClick={() => setDeleteTarget(slotType)}
+                          className="size-8 p-0"
+                        />
                       </div>
                     </td>
                   </tr>
@@ -404,7 +394,7 @@ export function SlotTypesSettingsTab({
         </div>
         <footer className="flex items-start gap-2 border-t border-line bg-subtle px-5 py-3 text-label text-fg-3">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden />
-          ตั้งค่าล็อกการลบได้ในหน้าจัดการประเภท · ประเภทที่มีช่องจอดใช้อยู่ลบไม่ได้
+          ลบประเภทได้ทุกประเภท แม้ยังมีช่องจอดใช้ประเภทนั้นอยู่
         </footer>
       </section>
 

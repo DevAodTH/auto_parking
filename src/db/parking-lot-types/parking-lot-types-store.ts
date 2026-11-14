@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
+import { deleteParkingLotTypeRate } from "@/db/settings/settings";
 import {
   isParkingLotTypeList,
   PARKING_LOT_TYPES,
@@ -15,7 +16,7 @@ const store = createStore<readonly ParkingLotType[]>({
   validate: isParkingLotTypeList,
 });
 
-export function getStoredParkingLotTypes(): readonly ParkingLotType[] {
+export function getParkingLotTypes(): readonly ParkingLotType[] {
   return store.get();
 }
 
@@ -74,4 +75,5 @@ export function deleteParkingLotType(id: string): void {
     throw new Error(`Parking lot type ${id} does not exist`);
   }
   store.set(types.filter((type) => type.id !== id));
+  deleteParkingLotTypeRate(id);
 }

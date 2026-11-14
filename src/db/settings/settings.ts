@@ -19,13 +19,14 @@ export type Settings = {
   recalcOvertime: boolean;
 };
 
-type StoredSettings = Omit<
-  Settings,
-  "branchLogo" | "freeParkingHours" | "pricePerHourByParkingLotType"
-> & {
+type StoredSettings = {
+  branchName: string;
   branchLogo?: string | null;
-  freeParkingHours?: number;
+  pricePerHour: number;
   pricePerHourByParkingLotType?: Readonly<Record<string, number>>;
+  freeParkingHours?: number;
+  exitGraceMinutes: number;
+  recalcOvertime: boolean;
 };
 
 const hasTwoDecimalsAtMost = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-9;
@@ -35,37 +36,49 @@ const isHourlyRate = (value: unknown): value is number =>
   value > 0 &&
   hasTwoDecimalsAtMost(value);
 
+function isRateMap(value: unknown): value is Readonly<Record<string, number>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.entries(value).every(([id, rate]) => id !== "" && isHourlyRate(rate));
+}
+
 export function isSettings(value: unknown): value is StoredSettings {
   if (typeof value !== "object" || value === null) return false;
-  const {
-    branchName,
-    branchLogo,
-    pricePerHour,
-    pricePerHourByParkingLotType,
-    freeParkingHours,
-    exitGraceMinutes,
-    recalcOvertime,
-  } = value as Record<string, unknown>;
+  const settings = value as Record<string, unknown>;
+  const branchLogo = settings.branchLogo;
+  const freeParkingHours = settings.freeParkingHours;
+  const exitGraceMinutes = settings.exitGraceMinutes;
+
+  if (typeof settings.branchName !== "string" || settings.branchName === "") return false;
+  if (
+    branchLogo !== undefined &&
+    branchLogo !== null &&
+    (typeof branchLogo !== "string" ||
+      !/^data:image\/(?:png|svg\+xml);base64,/.test(branchLogo))
+  ) {
+    return false;
+  }
+  if (!isHourlyRate(settings.pricePerHour)) return false;
+  if (
+    settings.pricePerHourByParkingLotType !== undefined &&
+    !isRateMap(settings.pricePerHourByParkingLotType)
+  ) {
+    return false;
+  }
+  if (
+    freeParkingHours !== undefined &&
+    (typeof freeParkingHours !== "number" ||
+      !Number.isSafeInteger(freeParkingHours) ||
+      freeParkingHours < 0)
+  ) {
+    return false;
+  }
   return (
-    typeof branchName === "string" &&
-    branchName !== "" &&
-    (branchLogo === undefined ||
-      branchLogo === null ||
-      (typeof branchLogo === "string" &&
-        /^data:image\/(?:png|svg\+xml);base64,/.test(branchLogo))) &&
-    isHourlyRate(pricePerHour) &&
-    (pricePerHourByParkingLotType === undefined ||
-      (typeof pricePerHourByParkingLotType === "object" &&
-        pricePerHourByParkingLotType !== null &&
-        !Array.isArray(pricePerHourByParkingLotType) &&
-        Object.entries(pricePerHourByParkingLotType).every(
-          ([id, rate]) => id !== "" && isHourlyRate(rate),
-        ))) &&
-    (freeParkingHours === undefined ||
-      (Number.isSafeInteger(freeParkingHours) && (freeParkingHours as number) >= 0)) &&
+    typeof exitGraceMinutes === "number" &&
     Number.isInteger(exitGraceMinutes) &&
-    (exitGraceMinutes as number) > 0 &&
-    typeof recalcOvertime === "boolean"
+    exitGraceMinutes > 0 &&
+    typeof settings.recalcOvertime === "boolean"
   );
 }
 
@@ -112,7 +125,17 @@ export function useSettings(): Settings {
 }
 
 export function setSettings(next: Settings): void {
+  if (!isSettings(next)) throw new Error("Settings data is invalid");
   store.set(next);
+}
+
+export function deleteParkingLotTypeRate(id: string): void {
+  const settings = normalizeSettings(store.get());
+  if (settings.pricePerHourByParkingLotType[id] === undefined) return;
+
+  const rates = { ...settings.pricePerHourByParkingLotType };
+  delete rates[id];
+  setSettings({ ...settings, pricePerHourByParkingLotType: rates });
 }
 
 export function getPricePerHourForParkingLotType(
