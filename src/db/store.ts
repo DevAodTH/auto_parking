@@ -4,12 +4,14 @@ export const STORE_PREFIX = "autoparking:v1:";
 export type Store<T> = {
   get(): T;
   set(next: T): void;
+  /** Commit only when localStorage accepts the write; failure leaves the last snapshot intact. */
+  setPersisted(next: T): boolean;
   subscribe(onChange: () => void): () => void;
   getServerSnapshot(): T;
   reset(): void;
 };
 
-const registry = new Set<Store<unknown>>();
+const registry = new Map<Store<unknown>, string>();
 const hasWindow = () => typeof window !== "undefined";
 
 /** Create a localStorage-backed store for one domain, with seed fallback and an in-memory fallback. */
@@ -27,14 +29,17 @@ export function createStore<T>(options: {
   let memory: T = seed; // last known value, used when storage throws
   let lastRaw: string | null | undefined; // last raw string read from or written to storage
 
-  const write = (value: T) => {
-    memory = value;
+  const write = (value: T, fallback = true): boolean => {
     try {
       const raw = JSON.stringify(value);
       localStorage.setItem(key, raw);
+      memory = value;
       lastRaw = raw;
+      return true;
     } catch {
       // storage unavailable: memory keeps the value
+      if (fallback) memory = value;
+      return false;
     }
   };
 
@@ -88,6 +93,14 @@ export function createStore<T>(options: {
       hasCache = true;
       notify();
     },
+    setPersisted(next) {
+      if (!hasWindow() || !validate(next)) return false;
+      if (!write(next, false)) return false;
+      cache = Object.freeze(next);
+      hasCache = true;
+      notify();
+      return true;
+    },
     subscribe(onChange) {
       if (hasWindow() && listeners.size === 0) {
         // storage may have changed while nobody was listening
@@ -124,32 +137,34 @@ export function createStore<T>(options: {
     },
   };
 
-  registry.add(store as Store<unknown>);
+  registry.set(store as Store<unknown>, options.domain);
   return store;
 }
 
-/** Remove every autoparking key from localStorage and reset all created stores to their seeds. */
-export function resetStore(): void {
+/** Reset domains to seed. Explicit dev resets still clear everything by default. */
+export function resetStore(preserveDomains: readonly string[] = []): void {
+  const preserved = new Set(preserveDomains);
   if (hasWindow()) {
     try {
       const keys: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k?.startsWith(STORE_PREFIX)) keys.push(k);
+        if (k?.startsWith(STORE_PREFIX) && !preserved.has(k.slice(STORE_PREFIX.length))) keys.push(k);
       }
       keys.forEach((k) => localStorage.removeItem(k));
     } catch {
       // ignore: stores still reset below
     }
   }
-  registry.forEach((s) => s.reset());
+  registry.forEach((domain, store) => { if (!preserved.has(domain)) store.reset(); });
 }
 
 const BOOT_KEY = STORE_PREFIX + "boot";
 
 /**
  * Compare the server boot id with the one stored in this browser. When they differ (or none is stored),
- * reset every store and then remember the new id (after the reset, which deletes every prefixed key).
+ * Reset demo transactions and remember the new id. Saved parking layouts survive server restarts,
+ * including when the floors store has not been registered yet (e.g. opening another page first).
  * Returns whether it reset.
  */
 export function syncBootId(id: string): boolean {
@@ -159,7 +174,7 @@ export function syncBootId(id: string): boolean {
   } catch {
     // storage blocked: reset the in-memory stores below
   }
-  resetStore();
+  resetStore(["floors"]);
   try {
     localStorage.setItem(BOOT_KEY, id);
   } catch {

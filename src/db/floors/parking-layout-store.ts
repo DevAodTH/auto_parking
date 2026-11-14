@@ -51,6 +51,11 @@ export function isParkingLayout(value: unknown): value is readonly Building[] {
         slot.length > 0 &&
         slot.x + slot.width <= floor.width + 0.000001 &&
         slot.y + slot.length <= floor.length + 0.000001,
+      ) &&
+      floor.objects.every((object) =>
+        text(object.id) && object.width > 0 && object.length > 0 &&
+        object.x + object.width <= floor.width + 0.000001 &&
+        object.y + object.length <= floor.length + 0.000001,
       ),
     ),
   );
@@ -75,6 +80,14 @@ export function useParkingLayout(): readonly Building[] {
 export function saveParkingLayout(buildings: readonly Building[]): boolean {
   if (typeof window === "undefined" || !isParkingLayout(buildings)) return false;
   // Keep draft/history objects separate from the saved snapshot.
-  store.set(structuredClone(buildings));
-  return true;
+  try {
+    return store.setPersisted(structuredClone(buildings));
+  } catch {
+    return false;
+  }
+}
+
+/** Always clone the immutable source seed, never a previously saved browser snapshot. */
+export function restoreDefaultParkingLayout(): boolean {
+  return saveParkingLayout(getFloors());
 }

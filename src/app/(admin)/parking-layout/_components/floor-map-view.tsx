@@ -45,6 +45,7 @@ export type FloorMapViewProps = {
   zoom?: number;
   grid?: boolean;
   snap?: boolean;
+  editableLanes?: boolean;
   edit?: boolean;
   onMove?: (id: string, x: number, y: number) => void;
   onPlace?: (x: number, y: number) => void;
@@ -120,7 +121,7 @@ function Transit({ object, stairs }: { object: LayoutObject; stairs: boolean }) 
 /** Theme-aware floor map shared by the view and editor of this page. */
 export function FloorMapView({
   floor, selectedId, onSelect, types = [], statuses = [], zoom = 1,
-  grid = false, snap = true, edit = false, onMove, onPlace, pan = false, className,
+  grid = false, snap = true, editableLanes = false, edit = false, onMove, onPlace, pan = false, className,
 }: FloorMapViewProps) {
   const slotTypes = useSlotTypes();
   const gridId = useId().replace(/:/g, "");
@@ -203,7 +204,21 @@ export function FloorMapView({
         </defs>
         <rect width={width} height={height} rx={3} className="fill-map-floor" />
         {objects("lane").map((object) => (
-          <rect key={object.id} x={px(object.x)} y={px(object.y)} width={px(object.width)} height={px(object.length)} className="fill-map-lane" />
+          <g key={object.id} transform={objectTransform(object)}
+            role={edit && editableLanes ? "button" : undefined} tabIndex={edit && editableLanes ? 0 : undefined}
+            aria-label={edit && editableLanes ? `${OBJECT_LABEL.lane} · ${object.id}` : undefined}
+            aria-pressed={edit && editableLanes ? object.id === selectedId : undefined}
+            className={cn(edit && editableLanes && "cursor-move outline-none")}
+            onPointerDown={(event) => { if (editableLanes) startMove(object, event); }}
+            onClick={(event) => {
+              if (!edit || !editableLanes || onPlace || pan) return;
+              event.stopPropagation();
+              if (skipClick.current) { skipClick.current = false; return; }
+              select(object.id);
+            }} onKeyDown={edit && editableLanes ? keyDown(object.id) : undefined}>
+            <rect x={px(object.x)} y={px(object.y)} width={px(object.width)} height={px(object.length)}
+              strokeWidth={object.id === selectedId ? 2 : 0} className={cn("fill-map-lane", object.id === selectedId && "stroke-primary")} />
+          </g>
         ))}
         {grid && <rect width={width} height={height} fill={`url(#${gridId})`} pointerEvents="none" />}
         {objects("arrow").map((object) => {

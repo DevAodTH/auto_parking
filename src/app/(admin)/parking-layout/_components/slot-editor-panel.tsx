@@ -47,6 +47,7 @@ export function SlotEditorPanel({
   onClose,
   onDelete,
   onDuplicate,
+  developer = false,
 }: {
   floor: Floor;
   slot: Slot;
@@ -54,6 +55,7 @@ export function SlotEditorPanel({
   onClose: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  developer?: boolean;
 }) {
   const slotTypes = useSlotTypes();
   const slotType = slotTypes.find((type) => type.id === slot.type);
@@ -258,8 +260,8 @@ export function SlotEditorPanel({
         <div className={cn("flex items-start gap-2 rounded-lg bg-primary-soft px-3 py-2.5")}>
           <Info size={16} aria-hidden className={cn("shrink-0 text-primary")} />
           <p className={cn("text-label text-fg-2")}>
-            สถานะ ว่าง / ไม่ว่าง จะมาจากเซนเซอร์ IoT
-            {slot.status === "unknown" && " · ช่องนี้ยังไม่ได้ผูกเซนเซอร์ จึงเป็น “ไม่ทราบสถานะ”"}
+            {developer ? "Developer Mode: เปลี่ยนสถานะ Mock ได้จากแถบ Developer ด้านบน และบันทึกอัตโนมัติ" : "สถานะ ว่าง / ไม่ว่าง จะมาจากเซนเซอร์ IoT"}
+            {!developer && slot.status === "unknown" && " · ช่องนี้ยังไม่ได้ผูกเซนเซอร์ จึงเป็น “ไม่ทราบสถานะ”"}
           </p>
         </div>
       </div>
