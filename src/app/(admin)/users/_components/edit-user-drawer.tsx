@@ -27,6 +27,7 @@ import type { Access, PageKey, Role, UserRow } from "@/db/user/users";
 import { isValidEmail } from "@/db/user/validation";
 import { cn } from "@/utils/cn";
 
+import { SETTINGS_TABS } from "../../settings/_components/settings-tabs";
 import { ACCESS_PAGES } from "./access-chips";
 import { RoleChangeDialog } from "./role-change-dialog";
 
@@ -44,12 +45,8 @@ const EMAIL_TAKEN = "Email นี้ถูกใช้แล้ว";
 // Figma 07.4 has no label for the close X; "ปิด" was approved in chat, same as the toast and dialogs.
 const CLOSE_LABEL = "ปิด";
 
-const TAB_LABEL: Partial<Record<PageKey, string>> = {
-  "settings.branch": "ข้อมูลสาขา",
-  "settings.slot-types": "ประเภทช่องจอด",
-  "settings.parking-lot-types": "ประเภทลานจอด",
-  "settings.fees": "ค่าจอดและการชำระเงิน",
-};
+// The matrix names each System Settings row after its tab, so the label comes from the tab list.
+const TAB_LABEL: Partial<Record<PageKey, string>> = Object.fromEntries(SETTINGS_TABS.map((t) => [t.key, t.label]));
 
 /** The pages the matrix sets: the menu pages minus User & Permissions, with System Settings as its tabs. */
 const MATRIX_PAGES: readonly PageKey[] = ACCESS_PAGES.flatMap((i) => i.pages);

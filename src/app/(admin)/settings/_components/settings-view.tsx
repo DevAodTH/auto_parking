@@ -9,9 +9,10 @@ import { cn } from "@/utils/cn";
 import { BranchSettingsTab } from "./branch-settings-tab";
 import { FeeSettingsTab } from "./fee-settings-tab";
 import { ParkingLotTypesSettingsTab } from "./parking-lot-types-settings-tab";
+import type { SettingsTabId } from "./settings-tabs";
 import { SlotTypesSettingsTab } from "./slot-types-settings-tab";
 
-type SettingsTab = "branch" | "slot-types" | "parking-lot-types" | "fees";
+type SettingsTab = SettingsTabId;
 type SettingsTabOption = {
   id: SettingsTab;
   label: string;
