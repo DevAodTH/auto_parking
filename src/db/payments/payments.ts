@@ -6,9 +6,9 @@ import data from "./payments.json";
 export type Payment = {
   /** Payment reference, e.g. "PP171343" */
   ref: string;
-  /** A session id from sessions.json */
+  /** A session id from the sessions store */
   sessionId: string;
-  /** Baht; equals the fee of the session */
+  /** Baht paid in this transaction */
   amount: number;
   method: "qr" | "bank";
   /** A bank id from banks.json when method is "bank", otherwise null */
@@ -30,7 +30,7 @@ function isPayment(v: unknown, sessions: readonly Session[]): v is Payment {
     Math.abs(Math.round(v.amount * 100) - v.amount * 100) >= 1e-9
   ) return false;
   const session = sessions.find((s) => s.id === v.sessionId);
-  if (!session || session.fee !== v.amount) return false;
+  if (!session) return false;
   if (v.method === "qr") return v.bank === null;
   return v.method === "bank" && BANKS.some((b) => b.id === v.bank);
 }
@@ -68,6 +68,33 @@ export function getPayments(): readonly Payment[] {
 
 export function paymentForSession(sessionId: string): Payment | undefined {
   return PAYMENTS.find((p) => p.sessionId === sessionId);
+}
+
+export type PaymentStatus = "paid" | "unpaid";
+
+function parsePaymentTime(value: string): Date {
+  const [date, time] = value.split(" ");
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  return new Date(year, month - 1, day, hour, minute);
+}
+
+export function getSessionPaymentStatus(
+  session: Pick<Session, "id" | "exitAt">,
+  payments: readonly Payment[],
+  exitGraceMinutes: number,
+  recalcOvertime: boolean,
+  now = new Date(),
+): PaymentStatus {
+  const lastPayment = payments
+    .filter((payment) => payment.sessionId === session.id)
+    .sort((a, b) => b.paidAt.localeCompare(a.paidAt))[0];
+  if (!lastPayment) return "unpaid";
+  if (session.exitAt !== null || !recalcOvertime) return "paid";
+
+  const deadline =
+    parsePaymentTime(lastPayment.paidAt).getTime() + exitGraceMinutes * 60_000;
+  return now.getTime() <= deadline ? "paid" : "unpaid";
 }
 
 /** Returns the mock handoff result; it never opens or deep-links to a real banking app. */
