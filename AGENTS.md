@@ -69,7 +69,7 @@ src/
 │  └─ error-card.tsx    การ์ดแจ้ง error (403 / 404)
 ├─ config/site.ts       ชื่อแบรนด์ (siteConfig.brandName)
 ├─ db/                  store.ts (ชั้นกลางของ localStorage) · 1 โดเมน = 1 โฟลเดอร์ (ฟังก์ชันกลาง + seed JSON)
-│                       settings/ · prefs/ · audit/ · user/ · auth/ · boot/ · floors/ · slot-types/ · sessions/ · customer/ · payments/ · banks/ · reports/
+│                       settings/ · prefs/ · audit/ · user/ · auth/ · boot/ · floors/ · slot-types/ · parking-lot-types/ · sessions/ · customer/ · payments/ · banks/ · reports/
 │                       (store.ts ใช้โดย audit · settings · prefs · sessions · payments · slot-types · floors · แต่ละโดเมนมีไฟล์ `*-store.ts` ของตัวเอง)
 └─ utils/               cn.ts · id.ts (newSessionId) · format.ts (formatBaht · formatInt · formatShare · formatMinutes · signed) · thai-date.ts (shortDate · datesEndingOn) · user-agent.ts · generate-password.ts · reload-to.ts
 ```
@@ -99,7 +99,7 @@ src/
 10. ทุกการเปลี่ยนแปลงสำคัญ, การเข้า / ออกจากระบบ และการ Export ต้องเรียก `audit()` กลาง · การแก้ผังที่ยังไม่บันทึกไม่ต้องลง log
 11. **กฎของ store** (`src/db/store.ts`)
     - key ขึ้นต้น `autoparking:v1:<โดเมน>` เพื่อ reset / migrate ได้
-      - ตอนนี้มี store 7 โดเมน: `audit` · `settings` · `prefs` · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
+      - ตอนนี้มี store 8 โดเมน: `audit` · `settings` · `prefs` · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `parking-lot-types` (ประเภทลานจอด) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
       - `floors` เป็นข้อมูลตัวเดียวของผังที่จอด: หน้าที่แสดงผังหรือสถานะช่อง (Dashboard · Heat Map · Settings · Financial Overview · Kiosk · `/pay`) ต้องอ่านผ่าน `useParkingLayout()` ห้ามเรียก `getFloors()` ตรง ๆ (`getFloors()` ใช้ได้เฉพาะตัวตรวจ seed ฝั่ง server เช่น `loadSessions` · `slotIdsOfB1` ใน `reports.ts`)
       - ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts` · `freeByType` · `paymentRows` · ตัวจัดอันดับ Heat Map) ต้องรับ `buildings` เป็น parameter แล้วให้ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server ห้าม import `parking-layout-store.ts` (เป็น client module)
       - ตัวตรวจ session ฝั่ง browser (`sessions-store.ts`) รับช่องที่อยู่ในผังที่แก้หรือใน seed เพื่อให้การลบช่องไม่ทำให้ sessions ถูก reset · ข้อมูลความร้อนของ Heat Map เป็น seed ของชั้น `b1` เท่านั้น

@@ -18,7 +18,6 @@ import { createElement, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
 import { Button } from "@/components/tailgrids/core/button";
-import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { Input } from "@/components/tailgrids/core/input";
 import { audit } from "@/db/audit/audit";
 import type { Building } from "@/db/floors/floors";
@@ -59,7 +58,6 @@ type SlotTypeDraft = {
   color: string;
   width: string;
   length: string;
-  isDefault: boolean;
 };
 
 const EMPTY_DRAFT: SlotTypeDraft = {
@@ -68,7 +66,6 @@ const EMPTY_DRAFT: SlotTypeDraft = {
   color: "type-general",
   width: "2.5",
   length: "5.0",
-  isDefault: false,
 };
 
 function getIcon(id: string): LucideIcon {
@@ -94,7 +91,6 @@ function typeToDraft(slotType: SlotType): SlotTypeDraft {
     color: slotType.color,
     width: String(slotType.width),
     length: String(slotType.length),
-    isDefault: slotType.isDefault,
   };
 }
 
@@ -191,18 +187,6 @@ function SlotTypeForm({
         <span className="text-label font-normal text-fg-3">ใช้กับช่องที่สร้างใหม่ ขนาดเปลี่ยนแปลงภายหลังได้</span>
       </label>
 
-      <div className="flex flex-col gap-1.5">
-        <Checkbox
-          isSelected={draft.isDefault}
-          onChange={(isDefault) => onChange({ ...draft, isDefault })}
-        >
-          ล็อกประเภทนี้ ไม่ให้ลบ
-        </Checkbox>
-        <p className="pl-6 text-label text-fg-3">
-          ตั้งค่าได้ตามแต่ละสาขา · ประเภทที่มีช่องจอดใช้อยู่ยังลบไม่ได้
-        </p>
-      </div>
-
       <div className="flex items-center gap-3 rounded-lg bg-primary-soft px-3 py-2.5 text-label text-fg-2">
         <Info size={16} className="shrink-0 text-primary" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -266,7 +250,6 @@ export function SlotTypesSettingsTab({
       color: draft.color,
       width,
       length,
-      isDefault: draft.isDefault,
     };
     const duplicate = types.some(
       (item) => item.id !== editing?.id && item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
@@ -295,13 +278,6 @@ export function SlotTypesSettingsTab({
           ...(editing.color !== draft.color ? [{ field: "สี", before: editing.color, after: draft.color }] : []),
           ...(editing.width !== width ? [{ field: "ความกว้าง", before: `${editing.width} ม.`, after: `${width} ม.` }] : []),
           ...(editing.length !== length ? [{ field: "ความยาว", before: `${editing.length} ม.`, after: `${length} ม.` }] : []),
-          ...(editing.isDefault !== draft.isDefault
-            ? [{
-                field: "ล็อกไม่ให้ลบ",
-                before: editing.isDefault ? "เปิด" : "ปิด",
-                after: draft.isDefault ? "เปิด" : "ปิด",
-              }]
-            : []),
         ],
       });
       onSaved("บันทึกการแก้ไขประเภทช่องจอดแล้ว");
@@ -370,11 +346,10 @@ export function SlotTypesSettingsTab({
               {types.map((slotType) => {
                 const color = COLORS.find((item) => item.id === slotType.color) ?? COLORS[0];
                 const usage = usageCounts.get(slotType.id) ?? 0;
-                const cannotDelete = slotType.isDefault || usage > 0;
-                const deleteReason = [
-                  slotType.isDefault ? "ปิดตัวเลือกล็อกการลบก่อน" : "",
-                  usage > 0 ? `ยังมีช่องจอดใช้งาน ${usage} ช่อง` : "",
-                ].filter(Boolean).join(" · ");
+                const cannotDelete = usage > 0;
+                const deleteReason = usage > 0
+                  ? `ยังมีช่องจอดใช้งาน ${usage} ช่อง`
+                  : undefined;
                 return (
                   <tr key={slotType.id} className="border-t border-line text-body text-fg">
                     <td className="px-5 py-3">
@@ -383,9 +358,6 @@ export function SlotTypesSettingsTab({
                           {createElement(getIcon(slotType.icon), { size: 18, className: color.text, "aria-hidden": true })}
                         </span>
                         <span className="font-medium">{slotType.name}</span>
-                        {slotType.isDefault && (
-                          <span className="rounded-full bg-subtle px-2 py-0.5 text-label text-fg-3">ล็อกไม่ให้ลบ</span>
-                        )}
                       </div>
                     </td>
                     <td className="px-5 py-3 tabular-nums">{slotType.width.toFixed(1)} × {slotType.length.toFixed(1)} ม.</td>

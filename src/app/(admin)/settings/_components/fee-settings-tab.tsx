@@ -1,8 +1,8 @@
 "use client";
 
 import {
+  Building2,
   CheckCircle2,
-  CarFront,
   Clock3,
   Gift,
   RotateCw,
@@ -20,7 +20,7 @@ import {
   setSettings,
   useSettings,
 } from "@/db/settings/settings";
-import { useSlotTypes } from "@/db/slot-types/slot-types-store";
+import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { cn } from "@/utils/cn";
 
 type FeeDraft = {
@@ -28,7 +28,7 @@ type FeeDraft = {
   freeParkingHours: string;
   exitGraceMinutes: string;
   recalcOvertime: boolean;
-  typeRates: Record<string, string>;
+  parkingLotRates: Record<string, string>;
 };
 
 function formatMoney(value: number): string {
@@ -54,19 +54,19 @@ export function FeeSettingsTab({
   onSaved: () => void;
 }) {
   const settings = useSettings();
-  const slotTypes = useSlotTypes();
+  const parkingLotTypes = useParkingLotTypes();
   const [draft, setDraft] = useState<FeeDraft | null>(null);
   const [error, setError] = useState("");
 
-  const initialTypeRates = Object.fromEntries(
-    slotTypes.map(({ id }) => [
+  const initialParkingLotRates = Object.fromEntries(
+    parkingLotTypes.map(({ id }) => [
       id,
-      settings.pricePerHourBySlotType[id] === undefined
+      settings.pricePerHourByParkingLotType[id] === undefined
         ? ""
-        : String(settings.pricePerHourBySlotType[id]),
+        : String(settings.pricePerHourByParkingLotType[id]),
     ]),
   );
-  const typeRates = draft?.typeRates ?? initialTypeRates;
+  const parkingLotRates = draft?.parkingLotRates ?? initialParkingLotRates;
   const pricePerHour = draft?.pricePerHour ?? String(settings.pricePerHour);
   const freeParkingHours = draft?.freeParkingHours ?? String(settings.freeParkingHours);
   const exitGraceMinutes = draft?.exitGraceMinutes ?? String(settings.exitGraceMinutes);
@@ -78,19 +78,22 @@ export function FeeSettingsTab({
       freeParkingHours: current?.freeParkingHours ?? String(settings.freeParkingHours),
       exitGraceMinutes: current?.exitGraceMinutes ?? String(settings.exitGraceMinutes),
       recalcOvertime: current?.recalcOvertime ?? settings.recalcOvertime,
-      typeRates: current?.typeRates ?? initialTypeRates,
+      parkingLotRates: current?.parkingLotRates ?? initialParkingLotRates,
       ...current,
       [key]: value,
     }));
   }
 
-  function updateTypeRate(id: string, value: string) {
+  function updateParkingLotRate(id: string, value: string) {
     setDraft((current) => ({
       pricePerHour: current?.pricePerHour ?? String(settings.pricePerHour),
       freeParkingHours: current?.freeParkingHours ?? String(settings.freeParkingHours),
       exitGraceMinutes: current?.exitGraceMinutes ?? String(settings.exitGraceMinutes),
       recalcOvertime: current?.recalcOvertime ?? settings.recalcOvertime,
-      typeRates: { ...(current?.typeRates ?? initialTypeRates), [id]: value },
+      parkingLotRates: {
+        ...(current?.parkingLotRates ?? initialParkingLotRates),
+        [id]: value,
+      },
     }));
   }
 
@@ -102,12 +105,12 @@ export function FeeSettingsTab({
     freeParkingHours !== String(settings.freeParkingHours) ||
     exitGraceMinutes !== String(settings.exitGraceMinutes) ||
     recalcOvertime !== settings.recalcOvertime ||
-    slotTypes.some(
+    parkingLotTypes.some(
       ({ id }) =>
-        (typeRates[id] ?? "") !==
-        (settings.pricePerHourBySlotType[id] === undefined
+        (parkingLotRates[id] ?? "") !==
+        (settings.pricePerHourByParkingLotType[id] === undefined
           ? ""
-          : String(settings.pricePerHourBySlotType[id])),
+          : String(settings.pricePerHourByParkingLotType[id])),
     );
   const example = calculateParkingCharge(180, price, freeHours);
   const validPrice =
@@ -116,8 +119,8 @@ export function FeeSettingsTab({
     Math.abs(Math.round(price * 100) - price * 100) < 1e-9;
   const validFreeHours = Number.isSafeInteger(freeHours) && freeHours >= 0;
   const validGrace = Number.isSafeInteger(graceMinutes) && graceMinutes > 0;
-  const validTypeRates = slotTypes.every(({ id }) => {
-    const value = typeRates[id] ?? "";
+  const validParkingLotRates = parkingLotTypes.every(({ id }) => {
+    const value = parkingLotRates[id] ?? "";
     if (value === "") return true;
     const rate = Number(value);
     return (
@@ -133,30 +136,30 @@ export function FeeSettingsTab({
   }
 
   function save() {
-    if (!validPrice || !validFreeHours || !validGrace || !validTypeRates) {
-      setError("ตรวจสอบข้อมูลอีกครั้ง: ราคาและอัตราแยกตามประเภทต้องมากกว่า 0 และไม่เกิน 2 ตำแหน่งทศนิยม · ชั่วโมงฟรีต้องเป็นจำนวนเต็มตั้งแต่ 0 · เวลาออกต้องเป็นจำนวนนาทีมากกว่า 0");
+    if (!validPrice || !validFreeHours || !validGrace || !validParkingLotRates) {
+      setError("ตรวจสอบข้อมูลอีกครั้ง: ราคาและอัตราแยกตามประเภทลานจอดต้องมากกว่า 0 และไม่เกิน 2 ตำแหน่งทศนิยม · ชั่วโมงฟรีต้องเป็นจำนวนเต็มตั้งแต่ 0 · เวลาออกต้องเป็นจำนวนนาทีมากกว่า 0");
       return;
     }
 
-    const activeTypeIds = new Set(slotTypes.map(({ id }) => id));
-    const pricePerHourBySlotType = Object.fromEntries(
-      Object.entries(settings.pricePerHourBySlotType).filter(([id]) =>
-        activeTypeIds.has(id),
+    const activeParkingLotTypeIds = new Set(parkingLotTypes.map(({ id }) => id));
+    const pricePerHourByParkingLotType = Object.fromEntries(
+      Object.entries(settings.pricePerHourByParkingLotType).filter(([id]) =>
+        activeParkingLotTypeIds.has(id),
       ),
     );
-    slotTypes.forEach(({ id }) => {
-      const value = typeRates[id] ?? "";
+    parkingLotTypes.forEach(({ id }) => {
+      const value = parkingLotRates[id] ?? "";
       if (value === "") {
-        delete pricePerHourBySlotType[id];
+        delete pricePerHourByParkingLotType[id];
       } else {
-        pricePerHourBySlotType[id] = Number(value);
+        pricePerHourByParkingLotType[id] = Number(value);
       }
     });
 
     const next = {
       ...settings,
       pricePerHour: price,
-      pricePerHourBySlotType,
+      pricePerHourByParkingLotType,
       freeParkingHours: freeHours,
       exitGraceMinutes: graceMinutes,
       recalcOvertime,
@@ -170,9 +173,9 @@ export function FeeSettingsTab({
       ...(settings.pricePerHour !== price
         ? [{ field: "ราคาต่อชั่วโมง (ค่าตั้งต้น)", before: `${formatMoney(settings.pricePerHour)} บาท`, after: `${formatMoney(price)} บาท` }]
         : []),
-      ...slotTypes.flatMap(({ id, name }) => {
-        const before = settings.pricePerHourBySlotType[id];
-        const after = pricePerHourBySlotType[id];
+      ...parkingLotTypes.flatMap(({ id, name }) => {
+        const before = settings.pricePerHourByParkingLotType[id];
+        const after = pricePerHourByParkingLotType[id];
         return before === after
           ? []
           : [{
@@ -252,13 +255,13 @@ export function FeeSettingsTab({
             <p className="text-label text-fg-3">ตั้งแต่จำนวนเต็มหรือทศนิยม 2 ตำแหน่ง · ต้องมากกว่า 0</p>
           </SettingRow>
 
-          <SettingRow icon={CarFront} title="ค่าจอดแยกตามประเภทช่อง">
+          <SettingRow icon={Building2} title="ค่าจอดแยกตามประเภทลานจอด">
             <p className="text-label text-fg-3">
-              เว้นว่างเพื่อใช้ราคาตั้งต้น · กำหนดได้เป็นรายประเภท
+              เว้นว่างเพื่อใช้ราคาตั้งต้น · กำหนดได้เป็นรายประเภทลานจอด
             </p>
             <div className="flex flex-col divide-y divide-line rounded-lg border border-line">
-              {slotTypes.map(({ id, name }) => {
-                const value = typeRates[id] ?? "";
+              {parkingLotTypes.map(({ id, name }) => {
+                const value = parkingLotRates[id] ?? "";
                 const rate = Number(value);
                 const valid =
                   value === "" ||
@@ -285,7 +288,7 @@ export function FeeSettingsTab({
                         step="0.01"
                         value={value}
                         placeholder={String(price)}
-                        onChange={(event) => updateTypeRate(id, event.target.value)}
+                        onChange={(event) => updateParkingLotRate(id, event.target.value)}
                         error={!valid}
                       />
                       <span className="flex h-9 items-center rounded-r-md border border-l-0 border-line bg-subtle px-2 text-label text-fg-2">

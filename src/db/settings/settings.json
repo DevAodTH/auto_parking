@@ -2,7 +2,7 @@
   "branchName": "สาขาสยาม",
   "branchLogo": null,
   "pricePerHour": 20,
-  "pricePerHourBySlotType": {},
+  "pricePerHourByParkingLotType": {},
   "freeParkingHours": 0,
   "exitGraceMinutes": 15,
   "recalcOvertime": true

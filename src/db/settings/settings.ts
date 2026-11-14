@@ -3,14 +3,14 @@ import { useSyncExternalStore } from "react";
 import data from "./settings.json";
 import { createStore } from "../store";
 
-/** Figma 10 (branch) and 10.3 (fee and payment). */
+/** Shared branch and parking-charge settings. */
 export type Settings = {
   branchName: string;
   branchLogo: string | null;
   /** Fallback baht per started hour. Greater than 0, at most 2 decimals. */
   pricePerHour: number;
-  /** Optional per-slot-type hourly rates; missing entries use pricePerHour. */
-  pricePerHourBySlotType: Readonly<Record<string, number>>;
+  /** Optional per-parking-lot-type hourly rates; missing entries use pricePerHour. */
+  pricePerHourByParkingLotType: Readonly<Record<string, number>>;
   /** Initial hours free per parking session. Zero preserves the existing rate behavior. */
   freeParkingHours: number;
   /** Minutes a car may take to leave after paying. */
@@ -21,11 +21,11 @@ export type Settings = {
 
 type StoredSettings = Omit<
   Settings,
-  "branchLogo" | "freeParkingHours" | "pricePerHourBySlotType"
+  "branchLogo" | "freeParkingHours" | "pricePerHourByParkingLotType"
 > & {
   branchLogo?: string | null;
   freeParkingHours?: number;
-  pricePerHourBySlotType?: Readonly<Record<string, number>>;
+  pricePerHourByParkingLotType?: Readonly<Record<string, number>>;
 };
 
 const hasTwoDecimalsAtMost = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-9;
@@ -41,7 +41,7 @@ export function isSettings(value: unknown): value is StoredSettings {
     branchName,
     branchLogo,
     pricePerHour,
-    pricePerHourBySlotType,
+    pricePerHourByParkingLotType,
     freeParkingHours,
     exitGraceMinutes,
     recalcOvertime,
@@ -54,11 +54,11 @@ export function isSettings(value: unknown): value is StoredSettings {
       (typeof branchLogo === "string" &&
         /^data:image\/(?:png|svg\+xml);base64,/.test(branchLogo))) &&
     isHourlyRate(pricePerHour) &&
-    (pricePerHourBySlotType === undefined ||
-      (typeof pricePerHourBySlotType === "object" &&
-        pricePerHourBySlotType !== null &&
-        !Array.isArray(pricePerHourBySlotType) &&
-        Object.entries(pricePerHourBySlotType).every(
+    (pricePerHourByParkingLotType === undefined ||
+      (typeof pricePerHourByParkingLotType === "object" &&
+        pricePerHourByParkingLotType !== null &&
+        !Array.isArray(pricePerHourByParkingLotType) &&
+        Object.entries(pricePerHourByParkingLotType).every(
           ([id, rate]) => id !== "" && isHourlyRate(rate),
         ))) &&
     (freeParkingHours === undefined ||
@@ -80,8 +80,8 @@ function normalizeSettings(input: StoredSettings): Settings {
     branchName: input.branchName,
     branchLogo: input.branchLogo ?? null,
     pricePerHour: input.pricePerHour,
-    pricePerHourBySlotType: Object.freeze({
-      ...input.pricePerHourBySlotType,
+    pricePerHourByParkingLotType: Object.freeze({
+      ...input.pricePerHourByParkingLotType,
     }),
     freeParkingHours: input.freeParkingHours ?? 0,
     exitGraceMinutes: input.exitGraceMinutes,
@@ -115,14 +115,25 @@ export function setSettings(next: Settings): void {
   store.set(next);
 }
 
+export function getPricePerHourForParkingLotType(
+  settings: Settings,
+  parkingLotTypeId: string | null,
+): number {
+  return (
+    (parkingLotTypeId
+      ? settings.pricePerHourByParkingLotType[parkingLotTypeId]
+      : undefined) ??
+    settings.pricePerHour
+  );
+}
+
+/** @deprecated Use getPricePerHourForParkingLotType with a parking-lot type ID. */
 export function getPricePerHourForSlotType(
   settings: Settings,
   slotTypeId: string | null,
 ): number {
-  return (
-    (slotTypeId ? settings.pricePerHourBySlotType[slotTypeId] : undefined) ??
-    settings.pricePerHour
-  );
+  void slotTypeId;
+  return settings.pricePerHour;
 }
 
 export function calculateParkingCharge(
