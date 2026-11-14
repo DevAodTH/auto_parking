@@ -5,6 +5,10 @@ import { useSyncExternalStore } from "react";
 import { createStore } from "@/db/store";
 import { deleteParkingLotTypeRate } from "@/db/settings/settings";
 import {
+  deleteSlotType,
+  getStoredSlotTypes,
+} from "@/db/slot-types/slot-types-store";
+import {
   isParkingLotTypeList,
   PARKING_LOT_TYPES,
   type ParkingLotType,
@@ -71,9 +75,17 @@ export function updateParkingLotType(id: string, name: string): ParkingLotType {
 
 export function deleteParkingLotType(id: string): void {
   const types = store.get();
-  if (!types.some((type) => type.id === id)) {
+  const index = types.findIndex((type) => type.id === id);
+  if (index < 0) {
     throw new Error(`Parking lot type ${id} does not exist`);
   }
+  getStoredSlotTypes()
+    .filter(
+      (type) =>
+        type.parkingLotTypeId === id ||
+        (type.parkingLotTypeId === undefined && index === 0),
+    )
+    .forEach((type) => deleteSlotType(type.id));
   store.set(types.filter((type) => type.id !== id));
   deleteParkingLotTypeRate(id);
 }

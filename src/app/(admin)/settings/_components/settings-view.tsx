@@ -8,10 +8,9 @@ import { Toast } from "@/components/tailgrids/core/toast";
 import { cn } from "@/utils/cn";
 import { BranchSettingsTab } from "./branch-settings-tab";
 import { FeeSettingsTab } from "./fee-settings-tab";
-import { ParkingLotTypesSettingsTab } from "./parking-lot-types-settings-tab";
 import { SlotTypesSettingsTab } from "./slot-types-settings-tab";
 
-type SettingsTab = "branch" | "slot-types" | "parking-lot-types" | "fees";
+type SettingsTab = "branch" | "slot-types" | "fees";
 type SettingsTabOption = {
   id: SettingsTab;
   label: string;
@@ -93,11 +92,6 @@ export function SettingsView({
       {activeTab === "slot-types" && (
         <div id="settings-panel-slot-types" role="tabpanel" aria-labelledby="settings-tab-slot-types">
           <SlotTypesSettingsTab {...actorData} onSaved={showSaved} />
-        </div>
-      )}
-      {activeTab === "parking-lot-types" && (
-        <div id="settings-panel-parking-lot-types" role="tabpanel" aria-labelledby="settings-tab-parking-lot-types">
-          <ParkingLotTypesSettingsTab {...actorData} onSaved={showSaved} />
         </div>
       )}
       {activeTab === "fees" && (

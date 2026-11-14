@@ -3,7 +3,10 @@
 import {
   Accessibility,
   Bike,
+  Building2,
   CarFront,
+  Check,
+  ChevronDown,
   Crown,
   Info,
   Pencil,
@@ -17,11 +20,24 @@ import {
 import { createElement, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/tailgrids/core/dropdown";
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
 import { audit } from "@/db/audit/audit";
 import type { Building } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import {
+  addParkingLotType,
+  deleteParkingLotType,
+  updateParkingLotType,
+  useParkingLotTypes,
+} from "@/db/parking-lot-types/parking-lot-types-store";
+import type { ParkingLotType } from "@/db/parking-lot-types/parking-lot-types";
 import { setSettings, useSettings } from "@/db/settings/settings";
 import {
   addSlotType,
@@ -229,21 +245,155 @@ export function SlotTypesSettingsTab({
   role: "Superadmin" | "Admin";
   onSaved: (message: string) => void;
 }) {
-  const types = useSlotTypes();
+  const allTypes = useSlotTypes();
+  const parkingLotTypes = useParkingLotTypes();
   const buildings = useParkingLayout();
   const settings = useSettings();
   const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
+  const [buildingId, setBuildingId] = useState("");
+  const selectedBuilding =
+    parkingLotTypes.find((building) => building.id === buildingId) ??
+    parkingLotTypes[0];
+  const types = allTypes.filter(
+    (type) =>
+      selectedBuilding !== undefined &&
+      (type.parkingLotTypeId === selectedBuilding.id ||
+        (type.parkingLotTypeId === undefined &&
+          selectedBuilding.id === parkingLotTypes[0]?.id)),
+  );
   const [editing, setEditing] = useState<SlotType | null>(null);
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
   const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<SlotType | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [buildingDialogOpen, setBuildingDialogOpen] = useState(false);
+  const [editingBuilding, setEditingBuilding] = useState<ParkingLotType | null>(null);
+  const [deleteBuildingTarget, setDeleteBuildingTarget] = useState<ParkingLotType | null>(null);
+  const [buildingName, setBuildingName] = useState("");
+  const [buildingError, setBuildingError] = useState("");
 
   function openAdd() {
+    if (!selectedBuilding) {
+      setError("กรุณาเพิ่มอาคารก่อนเพิ่มประเภทช่องจอด");
+      return;
+    }
     setEditing(null);
     setDraft(EMPTY_DRAFT);
     setError("");
     setFormOpen(true);
+  }
+
+  function openAddBuilding() {
+    setEditingBuilding(null);
+    setBuildingName("");
+    setBuildingError("");
+    setBuildingDialogOpen(true);
+  }
+
+  function openEditBuilding() {
+    if (!selectedBuilding) return;
+    setEditingBuilding(selectedBuilding);
+    setBuildingName(selectedBuilding.name);
+    setBuildingError("");
+    setBuildingDialogOpen(true);
+  }
+
+  function saveBuilding() {
+    const name = buildingName.trim();
+    if (!name) {
+      setBuildingError("กรุณากรอกชื่ออาคาร");
+      return;
+    }
+    if (
+      parkingLotTypes.some(
+        (building) =>
+          building.id !== editingBuilding?.id &&
+          building.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+      )
+    ) {
+      setBuildingError("มีชื่ออาคารนี้แล้ว กรุณาใช้ชื่ออื่น");
+      return;
+    }
+
+    if (editingBuilding) {
+      if (editingBuilding.name !== name) {
+        updateParkingLotType(editingBuilding.id, name);
+        audit({
+          ip: "127.0.0.1",
+          actor,
+          role,
+          action: "แก้ไข",
+          page: "System Settings",
+          detail: `แก้ไขชื่ออาคาร ${editingBuilding.name}`,
+          target: `System Settings · ประเภทช่องจอด · ${editingBuilding.id}`,
+          device: "Admin Web",
+          result: "สำเร็จ",
+          title: "แก้ไขชื่ออาคารแล้ว",
+          changes: [{ field: "ชื่ออาคาร", before: editingBuilding.name, after: name }],
+        });
+        onSaved("แก้ไขชื่ออาคารแล้ว");
+      }
+    } else {
+      const created = addParkingLotType(name);
+      audit({
+        ip: "127.0.0.1",
+        actor,
+        role,
+        action: "สร้าง",
+        page: "System Settings",
+        detail: `เพิ่มอาคาร ${created.name}`,
+        target: `System Settings · ประเภทช่องจอด · ${created.id}`,
+        device: "Admin Web",
+        result: "สำเร็จ",
+        title: "เพิ่มอาคารแล้ว",
+      });
+      setBuildingId(created.id);
+      onSaved("เพิ่มอาคารแล้ว");
+    }
+
+    setBuildingDialogOpen(false);
+    setEditingBuilding(null);
+  }
+
+  function confirmDeleteBuilding() {
+    if (!deleteBuildingTarget) return;
+    const index = parkingLotTypes.findIndex(
+      (building) => building.id === deleteBuildingTarget.id,
+    );
+    const relatedTypes = allTypes.filter(
+      (type) =>
+        type.parkingLotTypeId === deleteBuildingTarget.id ||
+        (type.parkingLotTypeId === undefined &&
+          deleteBuildingTarget.id === parkingLotTypes[0]?.id),
+    );
+    deleteParkingLotType(deleteBuildingTarget.id);
+    audit({
+      ip: "127.0.0.1",
+      actor,
+      role,
+      action: "ลบ",
+      page: "System Settings",
+      detail: `ลบอาคาร ${deleteBuildingTarget.name} และประเภทช่องจอด ${relatedTypes.length} รายการ`,
+      target: `System Settings · ประเภทช่องจอด · ${deleteBuildingTarget.id}`,
+      device: "Admin Web",
+      result: "สำเร็จ",
+      title: "ลบอาคารแล้ว",
+      changes: [
+        { field: "ชื่ออาคาร", before: deleteBuildingTarget.name, after: "ลบแล้ว" },
+        ...(relatedTypes.length > 0
+          ? [{ field: "ประเภทช่องจอด", before: relatedTypes.map((type) => type.name).join(", "), after: "ลบแล้ว" }]
+          : []),
+        { field: "ค่าจอด", before: "ตั้งค่าไว้หรือใช้ค่าตั้งต้น", after: "ลบแล้ว" },
+      ],
+    });
+    const nextBuilding = parkingLotTypes.find(
+      (building, currentIndex) => currentIndex !== index,
+    );
+    if (buildingId === deleteBuildingTarget.id) {
+      setBuildingId(nextBuilding?.id ?? "");
+    }
+    setDeleteBuildingTarget(null);
+    onSaved("ลบอาคารและข้อมูลที่เกี่ยวข้องแล้ว");
   }
 
   function openEdit(slotType: SlotType) {
@@ -256,6 +406,10 @@ export function SlotTypesSettingsTab({
   }
 
   function saveType() {
+    if (!selectedBuilding) {
+      setError("กรุณาเพิ่มอาคารก่อนเพิ่มประเภทช่องจอด");
+      return;
+    }
     const name = draft.name.trim();
     const width = Number(draft.width);
     const length = Number(draft.length);
@@ -275,6 +429,7 @@ export function SlotTypesSettingsTab({
 
     const values = {
       name,
+      parkingLotTypeId: selectedBuilding.id,
       icon: draft.icon,
       color: draft.color,
       width,
@@ -315,6 +470,9 @@ export function SlotTypesSettingsTab({
           ...(editing.color !== draft.color ? [{ field: "สี", before: editing.color, after: draft.color }] : []),
           ...(editing.width !== width ? [{ field: "ความกว้าง", before: `${editing.width} ม.`, after: `${width} ม.` }] : []),
           ...(editing.length !== length ? [{ field: "ความยาว", before: `${editing.length} ม.`, after: `${length} ม.` }] : []),
+          ...(editing.parkingLotTypeId !== selectedBuilding.id
+            ? [{ field: "อาคาร", before: parkingLotTypes.find((building) => building.id === editing.parkingLotTypeId)?.name ?? parkingLotTypes[0]?.name ?? "ยังไม่ระบุ", after: selectedBuilding.name }]
+            : []),
           ...(previousTotalSlots !== totalSlots
             ? [{ field: "จำนวนช่องทั้งหมด", before: `${previousTotalSlots} ช่อง`, after: `${totalSlots} ช่อง` }]
             : []),
@@ -330,7 +488,7 @@ export function SlotTypesSettingsTab({
         role,
         action: "สร้าง",
         page: "System Settings",
-        detail: `เพิ่มประเภทช่องจอด ${created.name}`,
+        detail: `เพิ่มประเภทช่องจอด ${created.name} · ${selectedBuilding.name}`,
         target: `System Settings · ประเภทช่องจอด · ${created.id}`,
         device: "Admin Web",
         result: "สำเร็จ",
@@ -361,7 +519,7 @@ export function SlotTypesSettingsTab({
       role,
       action: "ลบ",
       page: "System Settings",
-      detail: `ลบประเภทช่องจอด ${removed.name}`,
+      detail: `ลบประเภทช่องจอด ${removed.name} · ${parkingLotTypes.find((building) => building.id === removed.parkingLotTypeId)?.name ?? parkingLotTypes[0]?.name ?? ""}`,
       target: `System Settings · ประเภทช่องจอด · ${removed.id}`,
       device: "Admin Web",
       result: "สำเร็จ",
@@ -377,9 +535,70 @@ export function SlotTypesSettingsTab({
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 className="text-h3 font-semibold text-fg">ประเภทช่องจอด</h2>
-            <p className="mt-1 text-label text-fg-3">ใช้เลือกความกว้างช่องจอดในหน้า Parking Layout</p>
+            <p className="mt-1 text-label text-fg-3">จัดการประเภทช่องจอดแยกตามอาคาร</p>
           </div>
-          <Button size="sm" icon={Plus} onClick={openAdd}>เพิ่มประเภท</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={`เลือกอาคาร: ${selectedBuilding?.name ?? ""}`}
+                className="flex h-9 min-w-48 cursor-default items-center gap-2 rounded-md border border-line bg-surface pr-2.5 pl-3 text-control text-fg aria-expanded:border-focus aria-expanded:ring-1 aria-expanded:ring-focus data-focus-visible:border-focus data-focus-visible:ring-1 data-focus-visible:ring-focus"
+              >
+                <Building2 size={16} className="shrink-0 text-fg-2" aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {selectedBuilding?.name ?? "เลือกอาคาร"}
+                </span>
+                <ChevronDown size={16} className="shrink-0 text-fg-3" aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                aria-label="เลือกอาคาร"
+                placement="bottom start"
+                className="min-w-52 p-1.5"
+              >
+                {parkingLotTypes.map((building) => {
+                  const selected = building.id === selectedBuilding?.id;
+                  return (
+                    <DropdownMenuItem
+                      key={building.id}
+                      id={building.id}
+                      textValue={building.name}
+                      onAction={() => setBuildingId(building.id)}
+                    >
+                      <span className="truncate">{building.name}</span>
+                      {selected && <Check size={16} aria-hidden className="ml-auto shrink-0" />}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button size="sm" variant="secondary" icon={Plus} aria-label="เพิ่มอาคาร" onClick={openAddBuilding}>
+              เพิ่ม
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={Pencil}
+              aria-label={`แก้ไขชื่อ ${selectedBuilding?.name ?? "อาคาร"}`}
+              disabled={!selectedBuilding}
+              onClick={openEditBuilding}
+              className="size-8 p-0"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={Trash2}
+              aria-label={`ลบ ${selectedBuilding?.name ?? "อาคาร"}`}
+              disabled={!selectedBuilding}
+              onClick={() => {
+                if (selectedBuilding) setDeleteBuildingTarget(selectedBuilding);
+              }}
+              className="size-8 p-0"
+            />
+            <Button size="sm" icon={Plus} onClick={openAdd} disabled={!selectedBuilding}>
+              เพิ่มประเภท
+            </Button>
+          </div>
         </header>
         <div className="overflow-x-auto">
           <table className="w-full min-w-140 border-collapse text-left">
@@ -393,6 +612,15 @@ export function SlotTypesSettingsTab({
               </tr>
             </thead>
             <tbody>
+              {types.length === 0 && (
+                <tr className="border-t border-line text-body text-fg-3">
+                  <td colSpan={5} className="px-5 py-8 text-center">
+                    {selectedBuilding
+                      ? "อาคารนี้ยังไม่มีประเภทช่องจอด"
+                      : "ยังไม่มีอาคาร กรุณาเพิ่มอาคารก่อน"}
+                  </td>
+                </tr>
+              )}
               {types.map((slotType) => {
                 const color = COLORS.find((item) => item.id === slotType.color) ?? COLORS[0];
                 const usage = usageCounts.get(slotType.id) ?? 0;
@@ -449,6 +677,54 @@ export function SlotTypesSettingsTab({
           ลบประเภทได้ทุกประเภท แม้ยังมีช่องจอดใช้ประเภทนั้นอยู่
         </footer>
       </section>
+
+      <ConfirmDialog
+        isOpen={buildingDialogOpen}
+        onOpenChange={(open) => {
+          setBuildingDialogOpen(open);
+          if (!open) {
+            setBuildingName("");
+            setBuildingError("");
+            setEditingBuilding(null);
+          }
+        }}
+        icon={Building2}
+        title={editingBuilding ? "แก้ไขชื่ออาคาร" : "เพิ่มอาคาร"}
+        description={editingBuilding ? "แก้ไขชื่ออาคารที่เลือก" : "ระบุชื่ออาคารที่ต้องการเพิ่ม"}
+        confirmLabel={editingBuilding ? "บันทึก" : "เพิ่ม"}
+        onConfirm={saveBuilding}
+        showCloseButton
+        className="w-112"
+      >
+        <label className="mt-2 flex flex-col gap-1.5 text-body font-medium text-fg">
+          ชื่ออาคาร
+          <Input
+            aria-label="ชื่ออาคาร"
+            value={buildingName}
+            maxLength={60}
+            error={Boolean(buildingError)}
+            onChange={(event) => {
+              setBuildingName(event.target.value);
+              setBuildingError("");
+            }}
+            placeholder="เช่น อาคารB"
+          />
+          {buildingError && <span role="alert" className="text-label text-danger">{buildingError}</span>}
+        </label>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        isOpen={deleteBuildingTarget !== null}
+        onOpenChange={(open) => !open && setDeleteBuildingTarget(null)}
+        icon={Trash2}
+        iconTone="danger"
+        title={`ลบ ${deleteBuildingTarget?.name ?? "อาคาร"}?`}
+        description="ประเภทช่องจอดและค่าจอดที่ผูกกับอาคารนี้จะถูกลบด้วย"
+        confirmLabel="ลบอาคาร"
+        confirmVariant="danger-solid"
+        onConfirm={confirmDeleteBuilding}
+        showCloseButton
+      />
 
       <ConfirmDialog
         isOpen={formOpen}
