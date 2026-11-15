@@ -8,14 +8,13 @@ import { useCustomerSessions } from "@/db/customer/customer-store";
 import { isParked } from "@/db/sessions/sessions";
 import { PayCheckoutView } from "./pay-checkout-view";
 
+// บอกว่า client hydrate แล้วโดยไม่อ่าน localStorage หรือ setState ใน effect
 const subscribeToHydration = () => () => {};
 const getClientHydration = () => true;
 const getServerHydration = () => false;
 
 type Props = {
-  customerSessionId: string;
   vehicleId: string;
-  searchQuery: string;
   step: string;
   method: string;
   bank: string;
@@ -24,16 +23,19 @@ type Props = {
   paidAt: string;
 };
 
+// Client boundary สำหรับหา session ใน customer seed หรือ localStorage ก่อนแสดง checkout
 export function PaySessionCheckoutView(props: Props) {
   const router = useRouter();
+  // แสดงหน้า "ไม่พบรถ" หลัง client พร้อมแล้ว ป้องกัน false negative จากข้อมูล runtime ใน browser
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
     getClientHydration,
     getServerHydration,
   );
+  const { vehicleId, ...checkoutProps } = props;
   const sessions = useCustomerSessions();
   const session = sessions.find(
-    (item) => item.id === props.vehicleId && isParked(item),
+    (item) => item.id === vehicleId && isParked(item),
   );
 
   if (!session) {
@@ -54,5 +56,6 @@ export function PaySessionCheckoutView(props: Props) {
     );
   }
 
-  return <PayCheckoutView {...props} session={session} />;
+  // vehicleId ใช้ค้นรถในหน้านี้เท่านั้น จึงไม่ส่งต่อเป็น prop ของ checkout
+  return <PayCheckoutView {...checkoutProps} session={session} />;
 }

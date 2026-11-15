@@ -3,6 +3,7 @@ import data from "./slot-types.json";
 export type SlotType = {
   id: string;
   name: string;
+  parkingLotTypeId?: string;
   /** lucide icon name */
   icon: string;
   /** DESIGN-STYLE colour token name (never hex) */
@@ -21,6 +22,7 @@ function isSlotType(value: unknown): value is SlotType {
   return (
     isText(t.id) &&
     isText(t.name) &&
+    (t.parkingLotTypeId === undefined || isText(t.parkingLotTypeId)) &&
     isText(t.icon) &&
     isText(t.color) &&
     isSize(t.width) &&

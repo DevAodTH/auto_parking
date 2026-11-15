@@ -3,28 +3,31 @@ import { io } from "next/cache";
 
 import { KioskGateView } from "../_components/kiosk-gate-view";
 
-export default function Page(props: PageProps<"/kiosk/entry">) {
+export default function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ step?: string | string[] }>;
+}) {
   return (
     <Suspense fallback={<div className="min-h-full flex-1 bg-page" />}>
-      <KioskPageContent searchParams={props.searchParams} />
+      <KioskPageContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function KioskPageContent({
   searchParams,
-}: Pick<PageProps<"/kiosk/entry">, "searchParams">) {
-  const query = await searchParams;
-  const state = Array.isArray(query.state) ? query.state[0] ?? "" : query.state ?? "";
-  const demo = Array.isArray(query.demo) ? query.demo[0] : query.demo;
+}: {
+  searchParams: Promise<{ step?: string | string[] }>;
+}) {
   await io();
+  const { step } = await searchParams;
 
   return (
     <KioskGateView
       mode="entry"
-      initialState={state}
       initialTime={new Date().toISOString()}
-      demo={demo === "1"}
+      initialStep={Array.isArray(step) ? step[0] ?? "" : step ?? ""}
     />
   );
 }
