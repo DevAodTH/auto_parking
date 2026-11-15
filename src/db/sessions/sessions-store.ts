@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
 import { newSessionId } from "@/utils/id";
@@ -13,12 +13,22 @@ import type { Session } from "./session-schema";
 
 // A stored session may point at a slot that was later deleted from the edited layout, or at one
 // that only the edited layout has. Accept both, so editing the layout never resets the sessions.
-const isStoredSessionList = createSessionListValidator(
+const validateStoredSessions = createSessionListValidator(
   (floor, slot) =>
     hasSlot(getFloors(), floor, slot) || hasSlot(getParkingLayout(), floor, slot),
 );
 
+function isStoredSessionList(value: unknown): value is readonly Session[] {
+  if (!validateStoredSessions(value)) return false;
+  const storedIds = new Set(value.map((session) => session.id));
+  const customerSeed = getCustomerSessions().filter(
+    (session) => !storedIds.has(session.id),
+  );
+  return validateStoredSessions([...customerSeed, ...value]);
+}
+
 const SEED = loadSessions(data);
+const SEED_SESSION_IDS = new Set(SEED.map((session) => session.id));
 const store = createStore<readonly Session[]>({
   domain: "sessions",
   seed: SEED,
@@ -48,6 +58,14 @@ export function ensureCustomerSession(sessionId: string): Session {
 
 export function useSessions(): readonly Session[] {
   return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
+}
+
+export function useRuntimeSessions(): readonly Session[] {
+  const sessions = useSessions();
+  return useMemo(
+    () => sessions.filter((session) => !SEED_SESSION_IDS.has(session.id)),
+    [sessions],
+  );
 }
 
 export function createSession(input: Omit<Session, "id">): Session {

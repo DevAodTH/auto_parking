@@ -61,7 +61,7 @@ export function paymentRows(
           plate: s.plate,
           province: s.province,
           slot: s.slot,
-          slotType: slotType(s.floor, s.slot),
+          slotType: s.floor && s.slot ? slotType(s.floor, s.slot) : null,
           entryTime: time(s.entryAt),
           exitTime: time(s.exitAt),
           duration: formatDuration(s.entryAt, s.exitAt),

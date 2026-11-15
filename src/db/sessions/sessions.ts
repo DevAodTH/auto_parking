@@ -3,11 +3,12 @@ import { loadSessions } from "./session-schema";
 import type { Session } from "./session-schema";
 
 export {
+  GATES,
   isSessionList,
   loadSessions,
   VEHICLE_TYPES,
 } from "./session-schema";
-export type { Session, VehicleType } from "./session-schema";
+export type { Gate, Session, VehicleType } from "./session-schema";
 
 const SESSIONS: readonly Session[] = loadSessions(data);
 
