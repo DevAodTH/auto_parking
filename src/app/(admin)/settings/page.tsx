@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 
 import { requirePage } from "@/db/auth/auth";
-import { SETTINGS_PAGES } from "@/db/user/access";
+import { accessFor, SETTINGS_PAGES } from "@/db/user/access";
 import { SettingsView } from "./_components/settings-view";
-import { tabsFor } from "./_components/settings-tabs";
 
 // ปิด instant rendering สำหรับหน้า Settings ตามรูปแบบที่ route นี้ใช้
 export const instant = false;

@@ -162,6 +162,11 @@ function getExitDeadline(paidAt: Date, graceMinutes: number): string {
   return formatClock(new Date(paidAt.getTime() + graceMinutes * 60_000));
 }
 
+// เตือนให้ออกรถเมื่อชำระแล้วและ Session ยังไม่มีเวลาที่ออกจริง
+function shouldShowExitReminder(session: Session, paymentCompleted: boolean) {
+  return paymentCompleted && session.exitAt === null;
+}
+
 // จัดรูปแบบเวลาเป็น 24 ชั่วโมง HH:MM
 function formatClock(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -268,6 +273,10 @@ export function PayCheckoutView({
   const freeParking = amount === 0 && !paidAt;
   const paymentCompleted = useRef(false);
   const paidDetail = state === "paid" && step === "detail";
+  const showExitReminder = shouldShowExitReminder(
+    session,
+    paid || paidDetail,
+  );
   const qrFailed = method === "qr" && (state === "failed" || state === "expired");
   const bankFailed = method === "bank" && state === "failed";
   const bankExpired = method === "bank" && state === "expired";
@@ -387,6 +396,7 @@ export function PayCheckoutView({
             settings.exitGraceMinutes,
           )}
           graceMinutes={settings.exitGraceMinutes}
+          showExitReminder={showExitReminder}
           onHome={goToPaySearch}
         />
       ) : (
@@ -418,6 +428,7 @@ export function PayCheckoutView({
               paidAmount={paidAmount}
               lastPaidAtLabel={formatPaymentDate(lastPaidAt)}
               exitDeadline={exitDeadline}
+              showExitReminder={showExitReminder}
               onPayOvertime={payOvertime}
               onHome={goToPaySearch}
             />

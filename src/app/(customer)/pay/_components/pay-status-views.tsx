@@ -56,6 +56,7 @@ export function PaymentSuccessView({
   paymentReference,
   exitDeadline,
   graceMinutes,
+  showExitReminder,
   onHome,
 }: {
   session: Session;
@@ -64,6 +65,7 @@ export function PaymentSuccessView({
   paymentReference: string;
   exitDeadline: string;
   graceMinutes: number;
+  showExitReminder: boolean;
   onHome: () => void;
 }) {
   return (
@@ -72,10 +74,12 @@ export function PaymentSuccessView({
         <span className="grid size-22 place-items-center rounded-full bg-success-soft text-success">
           <CheckCircle2 size={54} aria-hidden />
         </span>
-        <h2 className="text-h1 font-bold text-success">ชำระเงินสำเร็จ</h2>
-        <p className="text-h3 font-semibold text-fg">
-          กรุณาออกจากพื้นที่จอดภายใน {graceMinutes} นาที
-        </p>
+        <h2 className="text-h1 font-bold text-success">ชำระเงินเรียบร้อย</h2>
+        {showExitReminder && (
+          <p className="text-h3 font-semibold text-fg">
+            กรุณาออกจากพื้นที่จอดภายใน {graceMinutes} นาทีหลังชำระ
+          </p>
+        )}
       </section>
       <dl className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4.5">
         <DetailRow label="ทะเบียน" value={session.plate} />
@@ -86,12 +90,16 @@ export function PaymentSuccessView({
           value={paymentReference}
           tabular
         />
-        <DetailRow label="หมดเวลาออก" value={exitDeadline} tabular />
+        {showExitReminder && (
+          <DetailRow label="หมดเวลาออก" value={exitDeadline} tabular />
+        )}
       </dl>
-      <p className="text-center text-lead text-warning">
-        หากเกิน {graceMinutes} นาที ต้องชำระค่าจอดเพิ่ม
-        โดยคิดใหม่นับจากเวลาที่ชำระครั้งนี้
-      </p>
+      {showExitReminder && (
+        <p className="text-center text-lead text-warning">
+          หากเกิน {graceMinutes} นาที ต้องชำระค่าจอดเพิ่ม
+          โดยคิดใหม่นับจากเวลาที่ชำระครั้งนี้
+        </p>
+      )}
       <Button
         size="lg"
         variant="secondary"
@@ -115,6 +123,7 @@ export function PaidDetailView({
   paidAmount,
   lastPaidAtLabel,
   exitDeadline,
+  showExitReminder,
   onPayOvertime,
   onHome,
 }: {
@@ -127,6 +136,7 @@ export function PaidDetailView({
   paidAmount: number;
   lastPaidAtLabel: string;
   exitDeadline: string;
+  showExitReminder: boolean;
   onPayOvertime: () => void;
   onHome: () => void;
 }) {
@@ -175,11 +185,12 @@ export function PaidDetailView({
           <section className="flex flex-col gap-2 rounded-2xl border border-success bg-success-soft p-4.5">
             <div className="flex items-center gap-2.5 text-h3 font-bold text-success">
               <CheckCircle2 size={24} aria-hidden />
-              ไม่มียอดค้างชำระ
+              {showExitReminder ? "ชำระเงินเรียบร้อย" : "ไม่มียอดค้างชำระ"}
             </div>
             <p className="text-lead text-fg-2">
-              ชำระ ฿{formatMoney(paidAmount)} แล้วเมื่อ {lastPaidAtLabel} ·
-              ออกจากพื้นที่ได้ถึง {exitDeadline}
+              {showExitReminder
+                ? `กรุณาออกจากพื้นที่จอดภายใน ${graceMinutes} นาทีหลังชำระ`
+                : `ชำระ ฿${formatMoney(paidAmount)} แล้วเมื่อ ${lastPaidAtLabel} · ออกจากพื้นที่ได้ถึง ${exitDeadline}`}
             </p>
           </section>
           <Button
