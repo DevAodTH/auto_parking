@@ -15,6 +15,8 @@ import { newSessionId } from "@/utils/id";
 
 import { ParkingSelect } from "./parking-select";
 import { GRID_SIZE_METRES, gridCells } from "./parking-grid";
+import { MAX_SLOT_ID_LENGTH, type CapacityViolation } from "@/db/floors/layout-settings";
+import { nextSlotId } from "./parking-editor-model";
 
 type Rectangle = { x: number; y: number; width: number; length: number };
 type Direction = "horizontal" | "vertical";
@@ -30,12 +32,12 @@ function slotBounds(slot: Slot): Rectangle {
   return { x: slot.x + (slot.width - width) / 2, y: slot.y + (slot.length - length) / 2, width, length };
 }
 
-/** Lane and arrow artwork is a background; solid objects and existing slots block placement. */
+/** Arrow artwork is a background; solid objects and existing slots block placement. */
 function findRowPosition(floor: Floor, width: number, length: number): { x: number; y: number } | null {
   if (width > floor.width || length > floor.length) return null;
   const obstacles: Rectangle[] = [
     ...floor.slots.map(slotBounds),
-    ...floor.objects.filter((object) => object.kind !== "lane" && object.kind !== "arrow"),
+    ...floor.objects.filter((object) => object.kind !== "arrow"),
   ];
   const available = (x: number, y: number) =>
     x >= 0 && y >= 0 && x + width <= floor.width && y + length <= floor.length &&
@@ -66,6 +68,7 @@ function rowPreview(floor: Floor, type: SlotType | undefined, prefix: string, fi
   }
   if (!type) return { error: "กรุณาเลือกประเภทช่องจอด" };
   const ids = Array.from({ length: count }, (_, index) => `${prefix}-${String(start + index).padStart(2, "0")}`);
+  if (ids.some((id) => id.length > MAX_SLOT_ID_LENGTH)) return { error: `เลขช่องจอดต้องไม่เกิน ${MAX_SLOT_ID_LENGTH} ตัวอักษร กรุณาลด Prefix หรือเลขเริ่ม` };
   const used = new Set(floor.slots.map((slot) => slot.id.toUpperCase()));
   const duplicate = ids.find((id) => used.has(id));
   if (duplicate) return { error: `เลขช่อง ${duplicate} มีอยู่แล้วในชั้น ${floor.name}` };
@@ -86,29 +89,31 @@ function rowPreview(floor: Floor, type: SlotType | undefined, prefix: string, fi
   return { error: "", slots, width, length, ids };
 }
 
-export function RowDialog({ open, onOpenChange, floor, onPlace }: {
+export function RowDialog({ open, onOpenChange, floor, buildingName = "", remaining = {}, onPlace }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   floor: Floor;
+  buildingName?: string;
+  remaining?: Readonly<Record<string, number>>;
   onPlace: (next: Floor) => void;
 }) {
   return (
     <ModalOverlay isOpen={open} onOpenChange={onOpenChange} isDismissable className={cn("fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4")}>
-      <Modal className={cn("max-h-full w-75 max-w-full overflow-y-auto rounded-modal border border-line bg-surface shadow-modal outline-none")}>
+      <Modal className={cn("max-h-full w-105 max-w-full overflow-y-auto rounded-modal border border-line bg-surface shadow-modal outline-none")}>
         <Dialog className={cn("outline-none")}>
-          {open && <RowForm floor={floor} onClose={() => onOpenChange(false)} onPlace={onPlace} />}
+          {open && <RowForm floor={floor} buildingName={buildingName} remaining={remaining} onClose={() => onOpenChange(false)} onPlace={onPlace} />}
         </Dialog>
       </Modal>
     </ModalOverlay>
   );
 }
 
-function RowForm({ floor, onClose, onPlace }: { floor: Floor; onClose: () => void; onPlace: (next: Floor) => void }) {
+function RowForm({ floor, buildingName, remaining, onClose, onPlace }: { floor: Floor; buildingName: string; remaining: Readonly<Record<string, number>>; onClose: () => void; onPlace: (next: Floor) => void }) {
   const slotTypes = useSlotTypes();
   const [typeId, setTypeId] = useState(slotTypes[0]?.id ?? "");
   const [prefix, setPrefix] = useState("E");
-  const [first, setFirst] = useState("01");
-  const [total, setTotal] = useState("16");
+  const [first, setFirst] = useState(() => nextSlotId(floor, "E").split("-").at(-1)!);
+  const [total, setTotal] = useState(() => String(Math.min(16, Math.max(1, remaining[slotTypes[0]?.id] ?? 16))));
   const [direction, setDirection] = useState<Direction>("horizontal");
   const type = slotTypes.find((item) => item.id === typeId);
   const preview = useMemo(() => rowPreview(floor, type, prefix, first, total, direction), [floor, type, prefix, first, total, direction]);
@@ -131,8 +136,10 @@ function RowForm({ floor, onClose, onPlace }: { floor: Floor; onClose: () => voi
     <form noValidate onSubmit={submit} className={cn("flex flex-col gap-4 p-4")}>
       <div className={cn("flex items-center gap-2")}>
         <Rows3 size={16} aria-hidden className={cn("text-fg-2")} />
-        <Heading slot="title" className={cn("text-title font-semibold text-fg")}>วางเป็นแถว</Heading>
+        <Heading slot="title" className={cn("text-title font-semibold text-fg")}>สร้างช่องจอดเป็นแถว</Heading>
       </div>
+      <p className={cn("text-label text-fg-2 tabular-nums")}>{buildingName} · ชั้น {floor.name} · พื้นที่ {floor.width} × {floor.length} ม.</p>
+      <p className={cn("text-caption text-fg-3")}>เลือกจำนวนช่องที่จะสร้างต่อเนื่องกัน ระบบจะหาพื้นที่ว่างและรันเลขตาม Prefix ให้อัตโนมัติ</p>
       <div className={cn("flex flex-col gap-1.5")}>
         <p className={cn("text-label font-medium text-fg-2")}>ประเภทช่องจอด</p>
         <ParkingSelect label="ประเภทช่องจอด" options={slotTypes.map((item) => ({ id: item.id, label: item.name }))} value={typeId} onChange={setTypeId} icon={SquareParking} className={cn("w-full")} />
@@ -140,7 +147,7 @@ function RowForm({ floor, onClose, onPlace }: { floor: Floor; onClose: () => voi
       <div className={cn("grid grid-cols-3 gap-2")}>
         <div className={cn("flex min-w-0 flex-col gap-1.5")}>
           <label htmlFor="parking-row-prefix" className={cn("text-label font-medium text-fg-2")}>Prefix</label>
-          <Input id="parking-row-prefix" value={prefix} onChange={(event) => setPrefix(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} autoComplete="off" />
+          <Input id="parking-row-prefix" maxLength={8} value={prefix} onChange={(event) => setPrefix(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} autoComplete="off" />
         </div>
         <div className={cn("flex min-w-0 flex-col gap-1.5")}>
           <label htmlFor="parking-row-first" className={cn("text-label font-medium text-fg-2")}>เลขเริ่ม</label>
@@ -155,6 +162,7 @@ function RowForm({ floor, onClose, onPlace }: { floor: Floor; onClose: () => voi
       <div className={cn("flex flex-col gap-1 rounded-lg bg-subtle px-3 py-2.5 text-label text-fg-2 tabular-nums")}>
         <p className={cn("break-words")}>ตัวอย่าง: {example || "กรอกข้อมูลแถวช่องจอด"}</p>
         {type && <p>ต่อช่องจอด: {gridCells(type.width)} × {gridCells(type.length)} ช่องตาราง</p>}
+        {type && remaining[type.id] !== undefined && <p>อาคารนี้เพิ่มประเภท {type.name} ได้อีก {remaining[type.id]} ช่อง (รวมทุกชั้น)</p>}
         <p className={cn("text-caption text-fg-3")}>1 ช่องตาราง = {GRID_SIZE_METRES} × {GRID_SIZE_METRES} ม.</p>
         {type && Number.isFinite(count) && count > 0 && count <= 100 && (
           <p className={cn("text-caption text-fg-3")}>
@@ -165,10 +173,14 @@ function RowForm({ floor, onClose, onPlace }: { floor: Floor; onClose: () => voi
       {preview.error && <p id="parking-row-error" role="alert" className={cn("text-label text-danger")}>{preview.error}</p>}
       <div className={cn("flex justify-end gap-2 border-t border-line pt-3")}>
         <Button variant="secondary" size="sm" onClick={onClose}>ยกเลิก</Button>
-        <Button type="submit" size="sm" icon={Rows3} disabled={Boolean(preview.error)} aria-describedby={preview.error ? "parking-row-error" : undefined}>วางเป็นแถว</Button>
+        <Button type="submit" size="sm" icon={Rows3} disabled={Boolean(preview.error)} aria-describedby={preview.error ? "parking-row-error" : undefined}>สร้าง {Number.isSafeInteger(count) && count > 0 ? count : 0} ช่องจอด</Button>
       </div>
     </form>
   );
+}
+
+export function CapacityDialog({ violation, typeName, onClose }: { violation: CapacityViolation | null; typeName: string; onClose: () => void }) {
+  return <ModalOverlay isOpen={violation !== null} onOpenChange={(open) => { if (!open) onClose(); }} isDismissable className={cn("fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4")}><Modal className={cn("w-105 max-w-full rounded-modal bg-surface p-6 shadow-modal outline-none")}><Dialog className={cn("flex flex-col gap-4 outline-none")}><Heading slot="title" className={cn("text-lead font-semibold text-fg")}>จำนวนช่องจอดประเภทนี้ถึงขีดจำกัดแล้ว</Heading>{violation && <p className={cn("text-body text-fg-2 tabular-nums")}>{violation.building} กำหนดประเภท {typeName} ได้สูงสุด {violation.limit} ช่อง รวมทุกชั้น ปัจจุบันใช้ {violation.used} ช่อง การทำรายการนี้จะเป็น {violation.requested} ช่อง กรุณาลดจำนวนหรือเพิ่มจำนวนที่ System Settings</p>}<Button className={cn("self-end")} onClick={onClose}>ตกลง</Button></Dialog></Modal></ModalOverlay>;
 }
 
 export function AddFloorDialog({ open, onOpenChange, building, onAdd }: {

@@ -131,6 +131,19 @@ const store = createStore<StoredSettings>({
 export function getSettings(): Settings {
   return { ...SEED };
 }
+/** Event-handler read of current browser settings. */
+export function getStoredSettings(): Settings { return normalizeSettings(store.get()); }
+
+/** Migrate the old implicit "total = current usage" once, so deleting slots never shrinks the limit. */
+export function initializeSlotCapacities(usage: Readonly<Record<string, number>>): void {
+  const settings = normalizeSettings(store.get());
+  const totals = { ...settings.totalSlotsByType };
+  let changed = false;
+  for (const [type, count] of Object.entries(usage)) {
+    if (totals[type] === undefined) { totals[type] = count; changed = true; }
+  }
+  if (changed) setSettings({ ...settings, totalSlotsByType: totals });
+}
 
 export function useSettings(): Settings {
   const stored = useSyncExternalStore(

@@ -23,6 +23,7 @@ export function getParkingLotTypes(): readonly ParkingLotType[] {
 export function useParkingLotTypes(): readonly ParkingLotType[] {
   return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
 }
+export const subscribeParkingLotTypes = store.subscribe;
 
 export function addParkingLotType(name: string): ParkingLotType {
   const trimmedName = name.trim();

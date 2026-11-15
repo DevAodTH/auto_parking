@@ -1,4 +1,5 @@
 "use client";
+import { slotCapacity } from "@/db/floors/layout-settings";
 
 import {
   Accessibility,
@@ -14,7 +15,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { createElement, useMemo, useState } from "react";
+import { createElement, useEffect, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
 import { Button } from "@/components/tailgrids/core/button";
@@ -22,7 +23,7 @@ import { Input } from "@/components/tailgrids/core/input";
 import { audit } from "@/db/audit/audit";
 import type { Building } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
-import { setSettings, useSettings } from "@/db/settings/settings";
+import { initializeSlotCapacities, setSettings, useSettings } from "@/db/settings/settings";
 import {
   addSlotType,
   deleteSlotType,
@@ -233,6 +234,7 @@ export function SlotTypesSettingsTab({
   const buildings = useParkingLayout();
   const settings = useSettings();
   const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
+  useEffect(() => { initializeSlotCapacities(Object.fromEntries(types.map((type) => [type.id, usageCounts.get(type.id) ?? 0]))); }, [types, usageCounts]);
   const [editing, setEditing] = useState<SlotType | null>(null);
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
   const [error, setError] = useState("");
@@ -249,7 +251,7 @@ export function SlotTypesSettingsTab({
   function openEdit(slotType: SlotType) {
     setEditing(slotType);
     const totalSlots =
-      settings.totalSlotsByType[slotType.id] ?? usageCounts.get(slotType.id) ?? 0;
+      slotCapacity(settings.totalSlotsByType, slotType.id);
     setDraft(typeToDraft(slotType, totalSlots));
     setError("");
     setFormOpen(true);
@@ -291,13 +293,14 @@ export function SlotTypesSettingsTab({
     let savedId: string;
     let savedMessage: string;
     const previousTotalSlots = editing
-      ? settings.totalSlotsByType[editing.id] ?? usageCounts.get(editing.id) ?? 0
+      ? slotCapacity(settings.totalSlotsByType, editing.id)
       : 0;
 
     if (editing) {
       savedId = editing.id;
       savedMessage = "บันทึกการแก้ไขประเภทช่องจอดแล้ว";
-      updateSlotType(editing.id, values);
+      try { updateSlotType(editing.id, values); }
+      catch (error) { setError(error instanceof Error ? error.message : "ไม่สามารถบันทึกประเภทช่องจอดได้"); return; }
       audit({
         ip: "127.0.0.1",
         actor,
@@ -341,7 +344,7 @@ export function SlotTypesSettingsTab({
     const totalSlotsByType = { ...settings.totalSlotsByType };
     types.forEach((slotType) => {
       if (totalSlotsByType[slotType.id] === undefined) {
-        totalSlotsByType[slotType.id] = usageCounts.get(slotType.id) ?? 0;
+        totalSlotsByType[slotType.id] = slotCapacity(settings.totalSlotsByType, slotType.id);
       }
     });
     totalSlotsByType[savedId] = totalSlots;
@@ -377,7 +380,7 @@ export function SlotTypesSettingsTab({
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 className="text-h3 font-semibold text-fg">ประเภทช่องจอด</h2>
-            <p className="mt-1 text-label text-fg-3">ใช้เลือกความกว้างช่องจอดในหน้า Parking Layout</p>
+            <p className="mt-1 text-label text-fg-3">กำหนดขนาดช่องจอดที่ใช้ใน Parking Layout · จำนวนช่องทั้งหมดเป็นเพดานต่ออาคาร รวมทุกชั้น</p>
           </div>
           <Button size="sm" icon={Plus} onClick={openAdd}>เพิ่มประเภท</Button>
         </header>
@@ -396,7 +399,7 @@ export function SlotTypesSettingsTab({
               {types.map((slotType) => {
                 const color = COLORS.find((item) => item.id === slotType.color) ?? COLORS[0];
                 const usage = usageCounts.get(slotType.id) ?? 0;
-                const totalSlots = settings.totalSlotsByType[slotType.id] ?? usage;
+                const totalSlots = slotCapacity(settings.totalSlotsByType, slotType.id);
                 return (
                   <tr key={slotType.id} className="border-t border-line text-body text-fg">
                     <td className="px-5 py-3">

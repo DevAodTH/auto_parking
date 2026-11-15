@@ -4,7 +4,7 @@ import data from "./floors.json";
 export const SLOT_STATUSES = ["free", "occupied", "disabled", "unknown"] as const;
 export type SlotStatus = (typeof SLOT_STATUSES)[number];
 
-export const OBJECT_KINDS = ["lane", "arrow", "pillar", "gate-in", "gate-out", "elevator", "stairs", "door"] as const;
+export const OBJECT_KINDS = ["arrow", "pillar", "gate-in", "gate-out", "elevator", "stairs", "door"] as const;
 export type ObjectKind = (typeof OBJECT_KINDS)[number];
 
 /** All lengths are metres from the floor's top-left corner (16 px = 1 m in Figma). */
@@ -42,7 +42,7 @@ export type Floor = {
   objects: readonly LayoutObject[];
 };
 
-export type Building = { id: string; name: string; floors: readonly Floor[] };
+export type Building = { id: string; name: string; parkingLotTypeId?: string; floors: readonly Floor[] };
 
 const rec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
@@ -98,6 +98,7 @@ function isBuilding(v: unknown): v is Building {
     isText(v.id) &&
     isText(v.name) &&
     Array.isArray(v.floors) &&
+    (v.parkingLotTypeId === undefined || isText(v.parkingLotTypeId)) &&
     v.floors.every(isFloor) &&
     unique(v.floors.map((f: Floor) => f.id))
   );

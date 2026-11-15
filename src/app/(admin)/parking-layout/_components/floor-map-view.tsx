@@ -4,7 +4,7 @@ import {
   Accessibility, ArrowRight, ArrowUpDown, Bike, Car, Crown, DoorOpen,
   LogIn, LogOut, SquareParking, Truck, X, Zap, type LucideIcon,
 } from "lucide-react";
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import type { Floor, LayoutObject, Slot, SlotStatus } from "@/db/floors/floors";
@@ -13,6 +13,7 @@ import { cn } from "@/utils/cn";
 
 import { SlotStatusBadge, SlotTypeIcon } from "./floor-overview";
 import { GRID_SIZE_METRES, PIXELS_PER_METRE, positionOnFloor } from "./parking-grid";
+import { moveSelection, itemsInBox, type Box } from "./parking-selection";
 
 /** Floor geometry follows the design's scale: one metre is sixteen pixels. */
 const UNIT = PIXELS_PER_METRE;
@@ -29,7 +30,7 @@ const STATUS: Record<SlotStatus, { label: string; shape: string; icon: string }>
   unknown: { label: "ไม่ทราบสถานะ", shape: "fill-slot-unknown-soft stroke-slot-unknown", icon: "text-fg-3" },
 };
 const OBJECT_LABEL: Record<LayoutObject["kind"], string> = {
-  lane: "ช่องทางวิ่ง", arrow: "ลูกศรทิศทาง", pillar: "เสา",
+  arrow: "ลูกศรทิศทาง", pillar: "เสา",
   "gate-in": "ทางเข้า", "gate-out": "ทางออก", elevator: "ลิฟต์", stairs: "บันได", door: "ประตูคนเดิน",
 };
 const objectTransform = (object: LayoutObject) => object.rotation
@@ -39,6 +40,10 @@ const objectTransform = (object: LayoutObject) => object.rotation
 export type FloorMapViewProps = {
   floor: Floor;
   selectedId: string | null;
+  selectedIds?: readonly string[];
+  onSelectMany?: (ids: string[]) => void;
+  marquee?: boolean;
+  onMoveMany?: (ids: readonly string[], dx: number, dy: number) => void;
   onSelect: (id: string) => void;
   types?: readonly string[];
   statuses?: readonly SlotStatus[];
@@ -59,6 +64,9 @@ type Drag = {
   pointerId: number;
   next: Point;
   moved: boolean;
+  ids: readonly string[];
+  dx: number;
+  dy: number;
 };
 
 function floorPoint(svg: SVGSVGElement, clientX: number, clientY: number): Point | null {
@@ -119,7 +127,7 @@ function Transit({ object, stairs }: { object: LayoutObject; stairs: boolean }) 
 
 /** Theme-aware floor map shared by the view and editor of this page. */
 export function FloorMapView({
-  floor, selectedId, onSelect, types = [], statuses = [], zoom = 1,
+  floor, selectedId, selectedIds = selectedId ? [selectedId] : [], onSelect, onSelectMany, onMoveMany, marquee = false, types = [], statuses = [], zoom = 1,
   grid = false, snap = true, edit = false, onMove, onPlace, pan = false, className,
 }: FloorMapViewProps) {
   const slotTypes = useSlotTypes();
@@ -127,13 +135,19 @@ export function FloorMapView({
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
   const skipClick = useRef(false);
+  const boxDrag = useRef<{ start: Point; point: Point; pointerId: number; additive: boolean } | null>(null);
+  const [box, setBox] = useState<(Box & { additive: boolean }) | null>(null);
+  const [groupPreview, setGroupPreview] = useState<Floor | null>(null);
   const [preview, setPreview] = useState<{ id: string; point: Point } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const selected = floor.slots.find((slot) => slot.id === selectedId);
   const selectedType = slotTypes.find((type) => type.id === selected?.type);
   const width = px(floor.width);
   const height = px(floor.length);
-  const objectItems = floor.objects.map((object) => preview?.id === object.id ? { ...object, ...preview.point } : object);
+  const drawFloor = groupPreview ?? floor;
+  const boxIds = box ? itemsInBox(floor, box) : [];
+  const highlighted = box ? [...(box.additive ? selectedIds : []), ...boxIds] : selectedIds;
+  const objectItems = drawFloor.objects.map((object) => preview?.id === object.id ? { ...object, ...preview.point } : object);
   const objects = (kind: LayoutObject["kind"]) => objectItems.filter((object) => object.kind === kind);
 
   const select = (id: string) => {
@@ -152,15 +166,36 @@ export function FloorMapView({
     if (!point) return;
     event.preventDefault();
     event.stopPropagation();
-    select(item.id);
-    drag.current = { item, start: point, pointerId: event.pointerId, next: { x: item.x, y: item.y }, moved: false };
+    svgRef.current.focus();
+    if (event.shiftKey && onSelectMany) {
+      onSelectMany(selectedIds.includes(item.id) ? selectedIds.filter((id) => id !== item.id) : [...selectedIds, item.id]);
+      skipClick.current = true; return;
+    }
+    const ids = selectedIds.includes(item.id) ? selectedIds : [item.id];
+    if (!selectedIds.includes(item.id)) select(item.id);
+    drag.current = { item, start: point, pointerId: event.pointerId, next: { x: item.x, y: item.y }, moved: false, ids, dx: 0, dy: 0 };
     svgRef.current.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent<SVGSVGElement>) => {
+    if (boxDrag.current) {
+      const point = floorPoint(event.currentTarget, event.clientX, event.clientY);
+      if (!point) return;
+      boxDrag.current.point = point;
+      const start = boxDrag.current.start;
+      setBox({ x: Math.min(start.x, point.x), y: Math.min(start.y, point.y), width: Math.abs(point.x - start.x), length: Math.abs(point.y - start.y), additive: boxDrag.current.additive });
+      return;
+    }
     const current = drag.current;
     if (!current) return;
     const point = floorPoint(event.currentTarget, event.clientX, event.clientY);
     if (!point) return;
+    if (current.ids.length > 1 && onMoveMany) {
+      const nextFloor = moveSelection(floor, current.ids, point.x - current.start.x, point.y - current.start.y, snap);
+      const moved = [...nextFloor.slots, ...nextFloor.objects].find((item) => item.id === current.item.id)!;
+      current.dx = moved.x - current.item.x; current.dy = moved.y - current.item.y;
+      current.moved ||= Math.abs(current.dx) + Math.abs(current.dy) > 0.05;
+      setGroupPreview(nextFloor); return;
+    }
     const next = positionOnFloor(floor, current.item, current.item.x + point.x - current.start.x, current.item.y + point.y - current.start.y, snap);
     if (!next) return;
     current.next = next;
@@ -168,25 +203,60 @@ export function FloorMapView({
     if (current.moved) setPreview({ id: current.item.id, point: current.next });
   };
   const finishMove = (event: PointerEvent<SVGSVGElement>, cancelled = false) => {
+    if (boxDrag.current) {
+      const current = boxDrag.current;
+      boxDrag.current = null;
+      if (!cancelled) {
+        const rect = { x: Math.min(current.start.x, current.point.x), y: Math.min(current.start.y, current.point.y), width: Math.abs(current.point.x - current.start.x), length: Math.abs(current.point.y - current.start.y) };
+        onSelectMany?.([...new Set([...(current.additive ? selectedIds : []), ...itemsInBox(floor, rect)])]);
+        skipClick.current = true;
+      }
+      setBox(null);
+      if (event.currentTarget.hasPointerCapture(current.pointerId)) event.currentTarget.releasePointerCapture(current.pointerId);
+      return;
+    }
     const current = drag.current;
     drag.current = null;
     setPreview(null);
+    setGroupPreview(null);
     if (!current) return;
     if (event.currentTarget.hasPointerCapture(current.pointerId)) event.currentTarget.releasePointerCapture(current.pointerId);
     if (!cancelled && current.moved) {
       skipClick.current = true;
-      onMove?.(current.item.id, current.next.x, current.next.y);
+      if (current.ids.length > 1 && onMoveMany) onMoveMany(current.ids, current.dx, current.dy);
+      else onMove?.(current.item.id, current.next.x, current.next.y);
     }
   };
+  useEffect(() => {
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const pointer = boxDrag.current?.pointerId ?? drag.current?.pointerId;
+      if (pointer !== undefined && svgRef.current?.hasPointerCapture(pointer)) svgRef.current.releasePointerCapture(pointer);
+      boxDrag.current = null; drag.current = null; setBox(null); setPreview(null); setGroupPreview(null);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
 
   return (
-    <div className={cn("relative mx-auto", zoom === 1 ? "w-full max-w-192" : "w-max max-w-none", className)}>
+    <div className={cn("relative mx-auto select-none", zoom === 1 ? "w-full max-w-192" : "w-max max-w-none", className)}>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
         width={width * zoom} height={height * zoom}
         className={cn("block overflow-visible", zoom === 1 ? "h-auto w-full" : "max-w-none", edit && "touch-none", pan ? "cursor-grab" : edit && onPlace ? "cursor-crosshair" : "")}
         role="group" aria-label={`ผังที่จอด ชั้น ${floor.name}`}
+        tabIndex={edit ? 0 : undefined}
+        onDragStart={(event) => event.preventDefault()}
+        onPointerDownCapture={(event) => {
+          if (!edit || !onSelectMany || onPlace || pan || event.button !== 0) return;
+          if (!marquee && (event.target as Element).closest('[role="button"]')) return;
+          const point = floorPoint(event.currentTarget, event.clientX, event.clientY);
+          if (!point) return;
+          event.preventDefault(); event.stopPropagation();
+          event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId);
+          boxDrag.current = { start: point, point, pointerId: event.pointerId, additive: event.shiftKey };
+        }}
         onPointerMove={move} onPointerUp={finishMove}
         onPointerCancel={(event) => finishMove(event, true)}
         onClick={(event) => {
@@ -202,9 +272,6 @@ export function FloorMapView({
           </pattern>
         </defs>
         <rect width={width} height={height} rx={3} className="fill-map-floor" />
-        {objects("lane").map((object) => (
-          <rect key={object.id} x={px(object.x)} y={px(object.y)} width={px(object.width)} height={px(object.length)} className="fill-map-lane" />
-        ))}
         {grid && <rect width={width} height={height} fill={`url(#${gridId})`} pointerEvents="none" />}
         {objects("arrow").map((object) => {
           const x = px(object.x + object.width / 2);
@@ -216,7 +283,7 @@ export function FloorMapView({
           );
         })}
 
-        {floor.slots.map((slot) => {
+        {drawFloor.slots.map((slot, slotIndex) => {
           const point = preview?.id === slot.id ? preview.point : slot;
           const x = px(point.x);
           const y = px(point.y);
@@ -229,25 +296,26 @@ export function FloorMapView({
           const dimmed = (types.length > 0 && !types.includes(slot.type)) || (statuses.length > 0 && !statuses.includes(slot.status));
           const label = `${slot.id} · ${type?.name ?? slot.type} · ${status.label}`;
           return (
-            <g key={slot.id} role="button" tabIndex={0} aria-label={label} aria-pressed={slot.id === selectedId}
+            <g key={slot.id} role="button" tabIndex={0} aria-label={label} aria-pressed={highlighted.includes(slot.id)}
               transform={slot.rotation ? `rotate(${slot.rotation} ${x + w / 2} ${y + h / 2})` : undefined}
               className={cn("group outline-none", edit && onMove ? "cursor-move" : "cursor-pointer", dimmed && "opacity-25")}
               onPointerDown={(event) => startMove(slot, event)}
               onClick={(event) => {
                 event.stopPropagation();
                 if (skipClick.current) { skipClick.current = false; return; }
-                select(slot.id);
+                if (highlighted.length <= 1 || !highlighted.includes(slot.id)) select(slot.id);
               }} onKeyDown={keyDown(slot.id)}>
               <title>{label}</title>
               <rect x={x} y={y} width={w} height={h} rx={4} strokeWidth={1.5}
                 strokeDasharray={slot.status === "disabled" ? "3 2" : undefined}
                 className={cn(status.shape, "group-hover:stroke-primary group-focus-visible:stroke-primary group-focus-visible:stroke-2")} />
-              <text x={x + w / 2} y={y + h / 2 - 8} textAnchor="middle"
+              <defs><clipPath id={`${gridId}-label-${slotIndex}`}><rect x={x + 3} y={y} width={Math.max(0, w - 6)} height={h} /></clipPath></defs>
+              <text x={x + w / 2} y={y + h / 2 - 8} textAnchor="middle" clipPath={`url(#${gridId}-label-${slotIndex})`}
                 className={cn("text-micro font-semibold tabular-nums", muted ? "fill-fg-2" : "fill-fg")}>
-                {slot.id}
+                {slot.id.length > Math.max(3, Math.floor((w - 6) / 6)) ? `${slot.id.slice(0, Math.max(2, Math.floor((w - 6) / 6) - 1))}…` : slot.id}
               </text>
               <Icon x={x + w / 2 - 9} y={y + h / 2 + 1} size={18} aria-hidden className={status.icon} />
-              {slot.id === selectedId && (
+              {highlighted.includes(slot.id) && (
                 <rect x={x - 3} y={y - 3} width={w + 6} height={h + 6} rx={6} strokeWidth={2}
                   pointerEvents="none" className="fill-none stroke-primary" />
               )}
@@ -272,25 +340,26 @@ export function FloorMapView({
               size={16} className="text-fg" />
           </g>
         ))}
-        {edit && !onPlace && !pan && objectItems.filter((object) => object.kind !== "lane").map((object) => (
+        {edit && !onPlace && !pan && objectItems.map((object) => (
           <g key={`select-${object.id}`} role="button" tabIndex={0}
-            aria-label={`${OBJECT_LABEL[object.kind]} · ${object.id}`} aria-pressed={object.id === selectedId}
+            aria-label={`${OBJECT_LABEL[object.kind]} · ${object.id}`} aria-pressed={highlighted.includes(object.id)}
             transform={objectTransform(object)} className="group cursor-move outline-none"
             onPointerDown={(event) => startMove(object, event)}
             onClick={(event) => {
               event.stopPropagation();
               if (skipClick.current) { skipClick.current = false; return; }
-              select(object.id);
+              if (highlighted.length <= 1 || !highlighted.includes(object.id)) select(object.id);
             }} onKeyDown={keyDown(object.id)}>
             <title>{OBJECT_LABEL[object.kind]}</title>
             <rect x={px(object.x)} y={px(object.y)} width={px(object.width)} height={px(object.length)} rx={4}
               pointerEvents="all" className="fill-none stroke-transparent group-hover:stroke-primary group-focus-visible:stroke-primary" />
-            {object.id === selectedId && (
+            {highlighted.includes(object.id) && (
               <rect x={px(object.x) - 3} y={px(object.y) - 3} width={px(object.width) + 6} height={px(object.length) + 6}
                 rx={6} strokeWidth={2} pointerEvents="none" className="fill-none stroke-primary" />
             )}
           </g>
         ))}
+        {box && <rect x={px(box.x)} y={px(box.y)} width={px(box.width)} height={px(box.length)} strokeWidth={1.5} pointerEvents="none" className="fill-primary-soft stroke-primary opacity-50" />}
       </svg>
 
       {selected && !edit && dismissed !== selected.id && (

@@ -4,6 +4,12 @@ import { useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
 import { getFloors, isBuildingList, type Building } from "./floors";
+import { getStoredSlotTypes, subscribeSlotTypes } from "@/db/slot-types/slot-types-store";
+import { SLOT_TYPES } from "@/db/slot-types/slot-types";
+import { getParkingLotTypes, subscribeParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
+import { PARKING_LOT_TYPES } from "@/db/parking-lot-types/parking-lot-types";
+import { projectLayout } from "./layout-settings";
+import { removeLegacyRoads } from "./layout-migrations";
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -51,6 +57,11 @@ export function isParkingLayout(value: unknown): value is readonly Building[] {
         slot.length > 0 &&
         slot.x + slot.width <= floor.width + 0.000001 &&
         slot.y + slot.length <= floor.length + 0.000001,
+      ) &&
+      floor.objects.every((object) =>
+        text(object.id) && object.width > 0 && object.length > 0 &&
+        object.x + object.width <= floor.width + 0.000001 &&
+        object.y + object.length <= floor.length + 0.000001,
       ),
     ),
   );
@@ -60,21 +71,50 @@ const store = createStore<readonly Building[]>({
   domain: "floors",
   seed: getFloors(),
   validate: isParkingLayout,
+  migrate: removeLegacyRoads,
 });
 
 /** Read from an event handler, effect, or external-store subscription only. */
+const serverLayout = projectLayout(getFloors(), SLOT_TYPES, PARKING_LOT_TYPES);
+let lastSource: readonly Building[] | undefined;
+let lastTypes: ReturnType<typeof getStoredSlotTypes> | undefined;
+let lastLots: ReturnType<typeof getParkingLotTypes> | undefined;
+let lastLayout = serverLayout;
 export function getParkingLayout(): readonly Building[] {
-  return store.get();
+  const source = store.get(), types = getStoredSlotTypes(), lots = getParkingLotTypes();
+  if (source !== lastSource || types !== lastTypes || lots !== lastLots) {
+    lastSource = source; lastTypes = types; lastLots = lots;
+    lastLayout = projectLayout(source, types, lots);
+  }
+  return lastLayout;
 }
+const subscribe = (listener: () => void) => {
+  const unsubscribe = [store.subscribe(listener), subscribeSlotTypes(listener), subscribeParkingLotTypes(listener)];
+  return () => unsubscribe.forEach((stop) => stop());
+};
 
 export function useParkingLayout(): readonly Building[] {
-  return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
+  return useSyncExternalStore(subscribe, getParkingLayout, () => serverLayout);
+}
+
+export function resolveParkingLayout(source: readonly Building[]): readonly Building[] {
+  return projectLayout(source, getStoredSlotTypes(), getParkingLotTypes());
 }
 
 /** The page records the actor and audit entry only after a valid save. */
 export function saveParkingLayout(buildings: readonly Building[]): boolean {
-  if (typeof window === "undefined" || !isParkingLayout(buildings)) return false;
+  if (typeof window === "undefined") return false;
   // Keep draft/history objects separate from the saved snapshot.
-  store.set(structuredClone(buildings));
-  return true;
+  try {
+    const current = resolveParkingLayout(buildings);
+    if (!isParkingLayout(current)) return false;
+    return store.setPersisted(structuredClone(current));
+  } catch {
+    return false;
+  }
+}
+
+/** Always clone the immutable source seed, never a previously saved browser snapshot. */
+export function restoreDefaultParkingLayout(): boolean {
+  return saveParkingLayout(getFloors());
 }
