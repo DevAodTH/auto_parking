@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
 import { newSessionId } from "@/utils/id";
@@ -28,6 +28,7 @@ function isStoredSessionList(value: unknown): value is readonly Session[] {
 }
 
 const SEED = loadSessions(data);
+const SEED_SESSION_IDS = new Set(SEED.map((session) => session.id));
 const store = createStore<readonly Session[]>({
   domain: "sessions",
   seed: SEED,
@@ -57,6 +58,14 @@ export function ensureCustomerSession(sessionId: string): Session {
 
 export function useSessions(): readonly Session[] {
   return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
+}
+
+export function useRuntimeSessions(): readonly Session[] {
+  const sessions = useSessions();
+  return useMemo(
+    () => sessions.filter((session) => !SEED_SESSION_IDS.has(session.id)),
+    [sessions],
+  );
 }
 
 export function createSession(input: Omit<Session, "id">): Session {

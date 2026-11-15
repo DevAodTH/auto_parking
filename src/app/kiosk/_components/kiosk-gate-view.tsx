@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { THAI_PROVINCES } from "@/components/functions";
 import { audit } from "@/db/audit/audit";
-import { getCustomerSessions } from "@/db/customer/customer";
+import { useCustomerSessions } from "@/db/customer/customer-store";
 import {
   getSessionPaymentStatus,
   type Payment,
@@ -20,7 +20,6 @@ import { GATES, type Session } from "@/db/sessions/sessions";
 import {
   createSession,
   updateSession,
-  useSessions,
 } from "@/db/sessions/sessions-store";
 
 import { EntryEditView } from "./entry/entry-edit-view";
@@ -134,7 +133,7 @@ export function KioskGateView({
 }) {
   const router = useRouter();
   const settings = useSettings();
-  const sessions = useSessions();
+  const sessions = useCustomerSessions();
   const payments = usePayments();
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [clock, setClock] = useState(() => new Date(initialTime));
@@ -230,7 +229,7 @@ export function KioskGateView({
 
     const normalizePlate = (value: string) =>
       value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
-    const sameVehicle = [...sessions, ...getCustomerSessions()].filter(
+    const sameVehicle = sessions.filter(
       (session) =>
         normalizePlate(session.plate) === normalizePlate(cleanPlate) &&
         session.province === province,
@@ -302,7 +301,7 @@ export function KioskGateView({
     const exitStamp = stamp(parsedExitTime);
     const normalizePlate = (value: string) =>
       value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
-    const overlapsAnotherVisit = [...sessions, ...getCustomerSessions()].some(
+    const overlapsAnotherVisit = sessions.some(
       (session) =>
         session.id !== selectedSession.id &&
         normalizePlate(session.plate) === normalizePlate(selectedSession.plate) &&
