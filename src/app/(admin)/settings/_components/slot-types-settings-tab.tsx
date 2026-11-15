@@ -17,7 +17,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { createElement, useMemo, useState } from "react";
+import { createElement, useState } from "react";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
 import {
@@ -28,7 +28,6 @@ import {
 } from "@/components/tailgrids/core/dropdown";
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
-import { audit } from "@/db/audit/audit";
 import type { Building } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import {
@@ -47,7 +46,20 @@ import {
 } from "@/db/slot-types/slot-types-store";
 import type { SlotType } from "@/db/slot-types/slot-types";
 import { cn } from "@/utils/cn";
+import {
+  logSettingsAction,
+  type SettingsAuditChange as AuditChange,
+} from "./settings-audit";
 
+type SlotTypeDialogState =
+  | { mode: "add" }
+  | { mode: "edit"; slotType: SlotType };
+
+type BuildingDialogState =
+  | { mode: "add" }
+  | { mode: "edit"; building: ParkingLotType };
+
+// รายการไอคอนที่เลือกได้ในฟอร์มประเภทช่องจอด
 const ICONS: readonly { id: string; icon: LucideIcon; label: string }[] = [
   { id: "car", icon: CarFront, label: "รถยนต์ทั่วไป" },
   { id: "zap", icon: Zap, label: "EV" },
@@ -58,6 +70,7 @@ const ICONS: readonly { id: string; icon: LucideIcon; label: string }[] = [
   { id: "parking", icon: SquareParking, label: "ที่จอดรถ" },
 ];
 
+// สีต้องเป็น token ที่กำหนดไว้ใน DESIGN-STYLE.md เพื่อให้ใช้ได้ทั้งธีมสว่างและมืด
 const COLORS = [
   { id: "type-general", label: "เทา", dot: "bg-type-general", text: "text-type-general" },
   { id: "type-ev", label: "ฟ้า", dot: "bg-type-ev", text: "text-type-ev" },
@@ -87,22 +100,102 @@ const EMPTY_DRAFT: SlotTypeDraft = {
   totalSlots: "0",
 };
 
+// ใช้ไอคอนทั่วไปแทนเมื่อข้อมูลเก่ามีชื่อไอคอนที่ไม่มีในรายการปัจจุบัน
 function getIcon(id: string): LucideIcon {
   return ICONS.find((item) => item.id === id)?.icon ?? SquareParking;
 }
 
+function getColor(id: string) {
+  return COLORS.find((item) => item.id === id) ?? COLORS[0];
+}
+
+// นับจำนวนช่องในผังตาม ID ประเภท เพื่อแสดงจำนวนที่กำลังถูกใช้งานในตาราง Settings
 function getUsageCounts(buildings: readonly Building[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
-  buildings.forEach((building) =>
-    building.floors.forEach((floor) =>
-      floor.slots.forEach((slot) =>
-        counts.set(slot.type, (counts.get(slot.type) ?? 0) + 1),
-      ),
-    ),
-  );
+  for (const building of buildings) {
+    for (const floor of building.floors) {
+      for (const slot of floor.slots) {
+        counts.set(slot.type, (counts.get(slot.type) ?? 0) + 1);
+      }
+    }
+  }
   return counts;
 }
 
+// ประเภทที่ไม่มี parkingLotTypeId มาจากข้อมูลเวอร์ชันก่อน จัดให้อยู่กับอาคารแรกเพื่อไม่ให้หายจากหน้าจอ
+function getTypesForBuilding(
+  types: readonly SlotType[],
+  buildingId: string | undefined,
+  defaultBuildingId: string | undefined,
+): readonly SlotType[] {
+  if (!buildingId) return [];
+  return types.filter(
+    (type) =>
+      type.parkingLotTypeId === buildingId ||
+      (type.parkingLotTypeId === undefined && buildingId === defaultBuildingId),
+  );
+}
+
+// ใช้ค่าที่ตั้งจำนวนช่องไว้ก่อน ถ้ายังไม่ตั้งจึงแสดงจำนวนช่องที่พบในผัง
+function getTotalSlots(
+  slotTypeId: string,
+  settingsTotals: Readonly<Record<string, number>>,
+  usageCounts: ReadonlyMap<string, number>,
+): number {
+  return settingsTotals[slotTypeId] ?? usageCounts.get(slotTypeId) ?? 0;
+}
+
+// สร้างรายการเปลี่ยนแปลงสำหรับ Audit Log โดยเทียบค่าก่อนแก้กับค่าที่กำลังบันทึก
+function getSlotTypeChanges(
+  before: SlotType,
+  after: Omit<SlotType, "id">,
+  beforeTotal: number,
+  afterTotal: number,
+  beforeBuildingName: string,
+  afterBuildingName: string,
+): AuditChange[] {
+  const changes: AuditChange[] = [];
+  if (before.name !== after.name) {
+    changes.push({ field: "ชื่อประเภท", before: before.name, after: after.name });
+  }
+  if (before.icon !== after.icon) {
+    changes.push({ field: "ไอคอน", before: before.icon, after: after.icon });
+  }
+  if (before.color !== after.color) {
+    changes.push({ field: "สี", before: before.color, after: after.color });
+  }
+  if (before.width !== after.width) {
+    changes.push({
+      field: "ความกว้าง",
+      before: `${before.width} ม.`,
+      after: `${after.width} ม.`,
+    });
+  }
+  if (before.length !== after.length) {
+    changes.push({
+      field: "ความยาว",
+      before: `${before.length} ม.`,
+      after: `${after.length} ม.`,
+    });
+  }
+  if (before.parkingLotTypeId !== after.parkingLotTypeId) {
+    changes.push({
+      field: "อาคาร",
+      before: beforeBuildingName,
+      after: afterBuildingName,
+    });
+  }
+  if (beforeTotal !== afterTotal) {
+    changes.push({
+      field: "จำนวนช่องทั้งหมด",
+      before: `${beforeTotal} ช่อง`,
+      after: `${afterTotal} ช่อง`,
+    });
+  }
+  return changes;
+}
+
+// แปลงข้อมูลประเภทช่องจอดและจำนวนช่องให้เป็นข้อความที่ฟอร์ม input ใช้แก้ไขได้
 function typeToDraft(slotType: SlotType, totalSlots: number): SlotTypeDraft {
   return {
     name: slotType.name,
@@ -123,7 +216,7 @@ function SlotTypeForm({
   onChange: (draft: SlotTypeDraft) => void;
   error: string;
 }) {
-  const color = COLORS.find((item) => item.id === draft.color) ?? COLORS[0];
+  const color = getColor(draft.color);
   return (
     <div className="mt-4 flex flex-col gap-4">
       <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
@@ -245,59 +338,77 @@ export function SlotTypesSettingsTab({
   role: "Superadmin" | "Admin";
   onSaved: (message: string) => void;
 }) {
+  // อ่านข้อมูลจาก store กลาง แล้วใช้ผังปัจจุบันนับจำนวนช่องของแต่ละประเภท
   const allTypes = useSlotTypes();
   const parkingLotTypes = useParkingLotTypes();
   const buildings = useParkingLayout();
   const settings = useSettings();
-  const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
+  const usageCounts = getUsageCounts(buildings);
+
+  // ถ้ายังไม่ได้เลือกอาคาร ให้แสดงอาคารแรกในรายการเป็นค่าเริ่มต้น
   const [buildingId, setBuildingId] = useState("");
   const selectedBuilding =
     parkingLotTypes.find((building) => building.id === buildingId) ??
     parkingLotTypes[0];
-  const types = allTypes.filter(
-    (type) =>
-      selectedBuilding !== undefined &&
-      (type.parkingLotTypeId === selectedBuilding.id ||
-        (type.parkingLotTypeId === undefined &&
-          selectedBuilding.id === parkingLotTypes[0]?.id)),
+  const types = getTypesForBuilding(
+    allTypes,
+    selectedBuilding?.id,
+    parkingLotTypes[0]?.id,
   );
-  const [editing, setEditing] = useState<SlotType | null>(null);
+
+  // เก็บค่าฟอร์มและรายการที่กำลังเปิด dialog แยกกัน เพื่อไม่ให้สถานะของ dialog ซ้ำซ้อน
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
   const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<SlotType | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [buildingDialogOpen, setBuildingDialogOpen] = useState(false);
-  const [editingBuilding, setEditingBuilding] = useState<ParkingLotType | null>(null);
+  const [slotTypeDialog, setSlotTypeDialog] =
+    useState<SlotTypeDialogState | null>(null);
+  const [buildingDialog, setBuildingDialog] =
+    useState<BuildingDialogState | null>(null);
   const [deleteBuildingTarget, setDeleteBuildingTarget] = useState<ParkingLotType | null>(null);
   const [buildingName, setBuildingName] = useState("");
   const [buildingError, setBuildingError] = useState("");
+  const editing =
+    slotTypeDialog?.mode === "edit" ? slotTypeDialog.slotType : null;
+  const editingBuilding =
+    buildingDialog?.mode === "edit" ? buildingDialog.building : null;
 
+  // เปิดฟอร์มเพิ่มหรือแก้ไขประเภท โดยใช้ state เดียวระบุทั้ง dialog และรายการที่เลือก
   function openAdd() {
     if (!selectedBuilding) {
       setError("กรุณาเพิ่มอาคารก่อนเพิ่มประเภทช่องจอด");
       return;
     }
-    setEditing(null);
     setDraft(EMPTY_DRAFT);
     setError("");
-    setFormOpen(true);
+    setSlotTypeDialog({ mode: "add" });
   }
 
+  function openEdit(slotType: SlotType) {
+    const totalSlots = getTotalSlots(
+      slotType.id,
+      settings.totalSlotsByType,
+      usageCounts,
+    );
+    setDraft(typeToDraft(slotType, totalSlots));
+    setError("");
+    setSlotTypeDialog({ mode: "edit", slotType });
+  }
+
+  // เปิด dialog เพิ่มอาคารหรือเตรียมชื่อปัจจุบันไว้สำหรับแก้ไข
   function openAddBuilding() {
-    setEditingBuilding(null);
+    setBuildingDialog({ mode: "add" });
     setBuildingName("");
     setBuildingError("");
-    setBuildingDialogOpen(true);
   }
 
   function openEditBuilding() {
     if (!selectedBuilding) return;
-    setEditingBuilding(selectedBuilding);
+    setBuildingDialog({ mode: "edit", building: selectedBuilding });
     setBuildingName(selectedBuilding.name);
     setBuildingError("");
-    setBuildingDialogOpen(true);
   }
 
+  // ตรวจชื่อว่างหรือชื่อซ้ำก่อนบันทึก แล้วแยกการเพิ่มกับแก้ไขเพื่อบันทึก Audit ให้ตรงเหตุการณ์
   function saveBuilding() {
     const name = buildingName.trim();
     if (!name) {
@@ -316,75 +427,80 @@ export function SlotTypesSettingsTab({
     }
 
     if (editingBuilding) {
-      if (editingBuilding.name !== name) {
-        updateParkingLotType(editingBuilding.id, name);
-        audit({
-          ip: "127.0.0.1",
-          actor,
-          role,
-          action: "แก้ไข",
-          page: "System Settings",
-          detail: `แก้ไขชื่ออาคาร ${editingBuilding.name}`,
-          target: `System Settings · ประเภทช่องจอด · ${editingBuilding.id}`,
-          device: "Admin Web",
-          result: "สำเร็จ",
-          title: "แก้ไขชื่ออาคารแล้ว",
-          changes: [{ field: "ชื่ออาคาร", before: editingBuilding.name, after: name }],
-        });
-        onSaved("แก้ไขชื่ออาคารแล้ว");
+      if (editingBuilding.name === name) {
+        setBuildingDialog(null);
+        return;
       }
+
+      updateParkingLotType(editingBuilding.id, name);
+      logSettingsAction({
+        actor,
+        role,
+        action: "แก้ไข",
+        detail: `แก้ไขชื่ออาคาร ${editingBuilding.name}`,
+        target: `System Settings · ประเภทช่องจอด · ${editingBuilding.id}`,
+        title: "แก้ไขชื่ออาคารแล้ว",
+        changes: [{ field: "ชื่ออาคาร", before: editingBuilding.name, after: name }],
+      });
+      onSaved("แก้ไขชื่ออาคารแล้ว");
     } else {
       const created = addParkingLotType(name);
-      audit({
-        ip: "127.0.0.1",
+      logSettingsAction({
         actor,
         role,
         action: "สร้าง",
-        page: "System Settings",
         detail: `เพิ่มอาคาร ${created.name}`,
         target: `System Settings · ประเภทช่องจอด · ${created.id}`,
-        device: "Admin Web",
-        result: "สำเร็จ",
         title: "เพิ่มอาคารแล้ว",
       });
       setBuildingId(created.id);
       onSaved("เพิ่มอาคารแล้ว");
     }
 
-    setBuildingDialogOpen(false);
-    setEditingBuilding(null);
+    setBuildingDialog(null);
   }
 
+  // ลบอาคารผ่าน store ซึ่งจัดการลบประเภท ค่าจอด และจำนวนช่องที่ผูกอยู่ด้วย
   function confirmDeleteBuilding() {
     if (!deleteBuildingTarget) return;
     const index = parkingLotTypes.findIndex(
       (building) => building.id === deleteBuildingTarget.id,
     );
-    const relatedTypes = allTypes.filter(
-      (type) =>
-        type.parkingLotTypeId === deleteBuildingTarget.id ||
-        (type.parkingLotTypeId === undefined &&
-          deleteBuildingTarget.id === parkingLotTypes[0]?.id),
+    const relatedTypes = getTypesForBuilding(
+      allTypes,
+      deleteBuildingTarget.id,
+      parkingLotTypes[0]?.id,
     );
+    const buildingRate =
+      settings.pricePerHourByParkingLotType[deleteBuildingTarget.id];
     deleteParkingLotType(deleteBuildingTarget.id);
-    audit({
-      ip: "127.0.0.1",
+
+    const changes: AuditChange[] = [
+      { field: "ชื่ออาคาร", before: deleteBuildingTarget.name, after: "ลบแล้ว" },
+    ];
+    if (relatedTypes.length > 0) {
+      changes.push({
+        field: "ประเภทช่องจอด",
+        before: relatedTypes.map((type) => type.name).join(", "),
+        after: "ลบแล้ว",
+      });
+    }
+    if (buildingRate !== undefined) {
+      changes.push({
+        field: "ค่าจอดต่อชั่วโมง",
+        before: `${buildingRate} บาท`,
+        after: "ลบแล้ว",
+      });
+    }
+
+    logSettingsAction({
       actor,
       role,
       action: "ลบ",
-      page: "System Settings",
       detail: `ลบอาคาร ${deleteBuildingTarget.name} และประเภทช่องจอด ${relatedTypes.length} รายการ`,
       target: `System Settings · ประเภทช่องจอด · ${deleteBuildingTarget.id}`,
-      device: "Admin Web",
-      result: "สำเร็จ",
       title: "ลบอาคารแล้ว",
-      changes: [
-        { field: "ชื่ออาคาร", before: deleteBuildingTarget.name, after: "ลบแล้ว" },
-        ...(relatedTypes.length > 0
-          ? [{ field: "ประเภทช่องจอด", before: relatedTypes.map((type) => type.name).join(", "), after: "ลบแล้ว" }]
-          : []),
-        { field: "ค่าจอด", before: "ตั้งค่าไว้หรือใช้ค่าตั้งต้น", after: "ลบแล้ว" },
-      ],
+      changes,
     });
     const nextBuilding = parkingLotTypes.find(
       (building, currentIndex) => currentIndex !== index,
@@ -396,15 +512,7 @@ export function SlotTypesSettingsTab({
     onSaved("ลบอาคารและข้อมูลที่เกี่ยวข้องแล้ว");
   }
 
-  function openEdit(slotType: SlotType) {
-    setEditing(slotType);
-    const totalSlots =
-      settings.totalSlotsByType[slotType.id] ?? usageCounts.get(slotType.id) ?? 0;
-    setDraft(typeToDraft(slotType, totalSlots));
-    setError("");
-    setFormOpen(true);
-  }
-
+  // ตรวจข้อมูลฟอร์ม บันทึกประเภทกับจำนวนช่อง แล้วเขียน Audit Log เฉพาะค่าที่เปลี่ยน
   function saveType() {
     if (!selectedBuilding) {
       setError("กรุณาเพิ่มอาคารก่อนเพิ่มประเภทช่องจอด");
@@ -443,92 +551,121 @@ export function SlotTypesSettingsTab({
       return;
     }
 
-    let savedId: string;
-    let savedMessage: string;
     const previousTotalSlots = editing
-      ? settings.totalSlotsByType[editing.id] ?? usageCounts.get(editing.id) ?? 0
+      ? getTotalSlots(editing.id, settings.totalSlotsByType, usageCounts)
       : 0;
+    const savedType = editing
+      ? updateSlotType(editing.id, values)
+      : addSlotType(values);
 
     if (editing) {
-      savedId = editing.id;
-      savedMessage = "บันทึกการแก้ไขประเภทช่องจอดแล้ว";
-      updateSlotType(editing.id, values);
-      audit({
-        ip: "127.0.0.1",
+      const oldBuildingName =
+        parkingLotTypes.find(
+          (building) => building.id === editing.parkingLotTypeId,
+        )?.name ?? parkingLotTypes[0]?.name ?? "ยังไม่ระบุ";
+      logSettingsAction({
         actor,
         role,
         action: "แก้ไข",
-        page: "System Settings",
-        detail: `แก้ไขประเภทช่องจอด ${editing.name}`,
+        detail: `แก้ไขประเภทช่องจอด ${editing.name} · ${selectedBuilding.name}`,
         target: `System Settings · ประเภทช่องจอด · ${editing.id}`,
-        device: "Admin Web",
-        result: "สำเร็จ",
         title: "แก้ไขประเภทช่องจอด",
-        changes: [
-          ...(editing.name !== name ? [{ field: "ชื่อประเภท", before: editing.name, after: name }] : []),
-          ...(editing.icon !== draft.icon ? [{ field: "ไอคอน", before: editing.icon, after: draft.icon }] : []),
-          ...(editing.color !== draft.color ? [{ field: "สี", before: editing.color, after: draft.color }] : []),
-          ...(editing.width !== width ? [{ field: "ความกว้าง", before: `${editing.width} ม.`, after: `${width} ม.` }] : []),
-          ...(editing.length !== length ? [{ field: "ความยาว", before: `${editing.length} ม.`, after: `${length} ม.` }] : []),
-          ...(editing.parkingLotTypeId !== selectedBuilding.id
-            ? [{ field: "อาคาร", before: parkingLotTypes.find((building) => building.id === editing.parkingLotTypeId)?.name ?? parkingLotTypes[0]?.name ?? "ยังไม่ระบุ", after: selectedBuilding.name }]
-            : []),
-          ...(previousTotalSlots !== totalSlots
-            ? [{ field: "จำนวนช่องทั้งหมด", before: `${previousTotalSlots} ช่อง`, after: `${totalSlots} ช่อง` }]
-            : []),
-        ],
+        changes: getSlotTypeChanges(
+          editing,
+          values,
+          previousTotalSlots,
+          totalSlots,
+          oldBuildingName,
+          selectedBuilding.name,
+        ),
       });
     } else {
-      const created = addSlotType(values);
-      savedId = created.id;
-      savedMessage = "เพิ่มประเภทช่องจอดแล้ว";
-      audit({
-        ip: "127.0.0.1",
+      logSettingsAction({
         actor,
         role,
         action: "สร้าง",
-        page: "System Settings",
-        detail: `เพิ่มประเภทช่องจอด ${created.name} · ${selectedBuilding.name}`,
-        target: `System Settings · ประเภทช่องจอด · ${created.id}`,
-        device: "Admin Web",
-        result: "สำเร็จ",
+        detail: `เพิ่มประเภทช่องจอด ${savedType.name} · ${selectedBuilding.name}`,
+        target: `System Settings · ประเภทช่องจอด · ${savedType.id}`,
         title: "เพิ่มประเภทช่องจอดแล้ว",
       });
     }
 
     const totalSlotsByType = { ...settings.totalSlotsByType };
-    types.forEach((slotType) => {
+    for (const slotType of types) {
       if (totalSlotsByType[slotType.id] === undefined) {
         totalSlotsByType[slotType.id] = usageCounts.get(slotType.id) ?? 0;
       }
-    });
-    totalSlotsByType[savedId] = totalSlots;
+    }
+    totalSlotsByType[savedType.id] = totalSlots;
     setSettings({ ...settings, totalSlotsByType });
-    onSaved(savedMessage);
-    setFormOpen(false);
-    setEditing(null);
+    onSaved(editing ? "บันทึกการแก้ไขประเภทช่องจอดแล้ว" : "เพิ่มประเภทช่องจอดแล้ว");
+    setSlotTypeDialog(null);
   }
 
+  // ลบประเภทที่เลือกผ่าน store เพื่อให้จำนวนช่องที่ตั้งไว้ถูกลบตามไปด้วย
   function confirmDelete() {
     if (!deleteTarget) return;
     const removed = deleteTarget;
+    const buildingName =
+      parkingLotTypes.find(
+        (building) => building.id === removed.parkingLotTypeId,
+      )?.name ?? parkingLotTypes[0]?.name ?? "";
+
     deleteSlotType(removed.id);
-    audit({
-      ip: "127.0.0.1",
+    logSettingsAction({
       actor,
       role,
       action: "ลบ",
-      page: "System Settings",
-      detail: `ลบประเภทช่องจอด ${removed.name} · ${parkingLotTypes.find((building) => building.id === removed.parkingLotTypeId)?.name ?? parkingLotTypes[0]?.name ?? ""}`,
+      detail: `ลบประเภทช่องจอด ${removed.name} · ${buildingName}`,
       target: `System Settings · ประเภทช่องจอด · ${removed.id}`,
-      device: "Admin Web",
-      result: "สำเร็จ",
       title: "ลบประเภทช่องจอดแล้ว",
     });
     setDeleteTarget(null);
     onSaved("ลบประเภทช่องจอดแล้ว");
   }
 
+  // เมื่อปิด dialog ให้ล้างข้อมูลชั่วคราว เพื่อไม่ให้ค่าเก่าค้างเมื่อเปิดครั้งถัดไป
+  function handleSlotTypeDialogOpenChange(open: boolean) {
+    if (!open) {
+      setSlotTypeDialog(null);
+      setError("");
+    }
+  }
+
+  function handleBuildingDialogOpenChange(open: boolean) {
+    if (!open) {
+      setBuildingDialog(null);
+      setBuildingName("");
+      setBuildingError("");
+    }
+  }
+
+  function handleBuildingNameChange(value: string) {
+    setBuildingName(value);
+    setBuildingError("");
+  }
+
+  function handleDeleteBuildingDialogOpenChange(open: boolean) {
+    if (!open) setDeleteBuildingTarget(null);
+  }
+
+  function handleDeleteSlotTypeDialogOpenChange(open: boolean) {
+    if (!open) setDeleteTarget(null);
+  }
+
+  function openDeleteBuilding() {
+    if (selectedBuilding) setDeleteBuildingTarget(selectedBuilding);
+  }
+
+  function openDeleteSlotType(slotType: SlotType) {
+    setDeleteTarget(slotType);
+  }
+
+  function selectBuilding(id: string) {
+    setBuildingId(id);
+  }
+
+  // JSX ด้านล่างมีหน้าที่แสดงผล โดยใช้ handler ที่ประกาศไว้ด้านบน
   return (
     <>
       <section className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -561,7 +698,7 @@ export function SlotTypesSettingsTab({
                       key={building.id}
                       id={building.id}
                       textValue={building.name}
-                      onAction={() => setBuildingId(building.id)}
+                      onAction={() => selectBuilding(building.id)}
                     >
                       <span className="truncate">{building.name}</span>
                       {selected && <Check size={16} aria-hidden className="ml-auto shrink-0" />}
@@ -590,9 +727,7 @@ export function SlotTypesSettingsTab({
               icon={Trash2}
               aria-label={`ลบ ${selectedBuilding?.name ?? "อาคาร"}`}
               disabled={!selectedBuilding}
-              onClick={() => {
-                if (selectedBuilding) setDeleteBuildingTarget(selectedBuilding);
-              }}
+              onClick={openDeleteBuilding}
               className="size-8 p-0"
             />
             <Button size="sm" icon={Plus} onClick={openAdd} disabled={!selectedBuilding}>
@@ -622,9 +757,13 @@ export function SlotTypesSettingsTab({
                 </tr>
               )}
               {types.map((slotType) => {
-                const color = COLORS.find((item) => item.id === slotType.color) ?? COLORS[0];
+                const color = getColor(slotType.color);
                 const usage = usageCounts.get(slotType.id) ?? 0;
-                const totalSlots = settings.totalSlotsByType[slotType.id] ?? usage;
+                const totalSlots = getTotalSlots(
+                  slotType.id,
+                  settings.totalSlotsByType,
+                  usageCounts,
+                );
                 return (
                   <tr key={slotType.id} className="border-t border-line text-body text-fg">
                     <td className="px-5 py-3">
@@ -661,7 +800,7 @@ export function SlotTypesSettingsTab({
                           size="sm"
                           icon={Trash2}
                           aria-label={`ลบ ${slotType.name}`}
-                          onClick={() => setDeleteTarget(slotType)}
+                          onClick={() => openDeleteSlotType(slotType)}
                           className="size-8 p-0"
                         />
                       </div>
@@ -679,15 +818,8 @@ export function SlotTypesSettingsTab({
       </section>
 
       <ConfirmDialog
-        isOpen={buildingDialogOpen}
-        onOpenChange={(open) => {
-          setBuildingDialogOpen(open);
-          if (!open) {
-            setBuildingName("");
-            setBuildingError("");
-            setEditingBuilding(null);
-          }
-        }}
+        isOpen={buildingDialog !== null}
+        onOpenChange={handleBuildingDialogOpenChange}
         icon={Building2}
         title={editingBuilding ? "แก้ไขชื่ออาคาร" : "เพิ่มอาคาร"}
         description={editingBuilding ? "แก้ไขชื่ออาคารที่เลือก" : "ระบุชื่ออาคารที่ต้องการเพิ่ม"}
@@ -703,10 +835,7 @@ export function SlotTypesSettingsTab({
             value={buildingName}
             maxLength={60}
             error={Boolean(buildingError)}
-            onChange={(event) => {
-              setBuildingName(event.target.value);
-              setBuildingError("");
-            }}
+            onChange={(event) => handleBuildingNameChange(event.target.value)}
             placeholder="เช่น อาคารB"
           />
           {buildingError && <span role="alert" className="text-label text-danger">{buildingError}</span>}
@@ -715,7 +844,7 @@ export function SlotTypesSettingsTab({
 
       <ConfirmDialog
         isOpen={deleteBuildingTarget !== null}
-        onOpenChange={(open) => !open && setDeleteBuildingTarget(null)}
+        onOpenChange={handleDeleteBuildingDialogOpenChange}
         icon={Trash2}
         iconTone="danger"
         title={`ลบ ${deleteBuildingTarget?.name ?? "อาคาร"}?`}
@@ -727,14 +856,8 @@ export function SlotTypesSettingsTab({
       />
 
       <ConfirmDialog
-        isOpen={formOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setFormOpen(false);
-            setEditing(null);
-            setError("");
-          }
-        }}
+        isOpen={slotTypeDialog !== null}
+        onOpenChange={handleSlotTypeDialogOpenChange}
         icon={SquareParking}
         title={editing ? "แก้ไขประเภทช่องจอด" : "เพิ่มประเภทช่องจอด"}
         description={editing
@@ -750,7 +873,7 @@ export function SlotTypesSettingsTab({
 
       <ConfirmDialog
         isOpen={deleteTarget !== null}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        onOpenChange={handleDeleteSlotTypeDialogOpenChange}
         icon={Trash2}
         iconTone="danger"
         title={`ลบประเภท ${deleteTarget?.name ?? ""}?`}

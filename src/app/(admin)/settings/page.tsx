@@ -13,22 +13,7 @@ const TABS = [
 ] as const;
 type SettingsTabAccess = (typeof TABS)[number];
 
-export default async function Page(props: PageProps<"/settings">) {
-  const user = await requirePage(SETTINGS_PAGES);
-  const allowedTabs = TABS.filter(({ key }) => accessFor(user, key) === "edit");
-
-  return (
-    <Suspense fallback={<div className="min-h-full bg-page" />}>
-      <SettingsPageContent
-        searchParams={props.searchParams}
-        allowedTabs={allowedTabs}
-        actor={user.username}
-        actorRole={user.role}
-      />
-    </Suspense>
-  );
-}
-
+// อ่านแท็บจาก URL และใช้แท็บแรกที่ผู้ใช้ได้รับสิทธิ์เมื่อค่าไม่ถูกต้องหรือไม่มีสิทธิ์
 async function SettingsPageContent({
   searchParams,
   allowedTabs,
@@ -52,5 +37,21 @@ async function SettingsPageContent({
       actor={actor}
       actorRole={actorRole}
     />
+  );
+}
+
+export default async function Page(props: PageProps<"/settings">) {
+  const user = await requirePage(SETTINGS_PAGES);
+  const allowedTabs = TABS.filter(({ key }) => accessFor(user, key) === "edit");
+
+  return (
+    <Suspense fallback={<div className="min-h-full bg-page" />}>
+      <SettingsPageContent
+        searchParams={props.searchParams}
+        allowedTabs={allowedTabs}
+        actor={user.username}
+        actorRole={user.role}
+      />
+    </Suspense>
   );
 }

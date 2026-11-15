@@ -11,7 +11,6 @@ import { useState } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
-import { audit } from "@/db/audit/audit";
 import {
   calculateParkingCharge,
   setSettings,
@@ -21,6 +20,7 @@ import {
 import type { ParkingLotType } from "@/db/parking-lot-types/parking-lot-types";
 import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { cn } from "@/utils/cn";
+import { logSettingsAction } from "./settings-audit";
 
 type FeeDraft = {
   pricePerHour: string;
@@ -30,6 +30,7 @@ type FeeDraft = {
   parkingLotRates: Record<string, string>;
 };
 
+// สร้างค่าฟอร์มจาก Settings ปัจจุบัน รวมราคาที่กำหนดแยกตามอาคาร
 function createDraft(
   settings: Settings,
   parkingLotTypes: readonly ParkingLotType[],
@@ -64,6 +65,34 @@ function formatMoney(value: number): string {
   }).format(value);
 }
 
+// แสดงแถวการตั้งค่าที่ใช้รูปแบบไอคอน หัวข้อ และเนื้อหาเหมือนกัน
+function SettingRow({
+  icon: Icon,
+  title,
+  required = false,
+  children,
+}: {
+  icon: typeof Wallet;
+  title: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3 py-5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+        <Icon size={20} aria-hidden />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <h3 className="text-body font-semibold text-fg">
+          {title}
+          {required && <span className="text-danger"> *</span>}
+        </h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function FeeSettingsTab({
   actor,
   role,
@@ -73,6 +102,7 @@ export function FeeSettingsTab({
   role: "Superadmin" | "Admin";
   onSaved: () => void;
 }) {
+  // เก็บค่าที่กำลังแก้ในฟอร์มแยกจาก store จนกว่าจะกดบันทึก
   const settings = useSettings();
   const parkingLotTypes = useParkingLotTypes();
   const [draft, setDraft] = useState(() =>
@@ -105,6 +135,8 @@ export function FeeSettingsTab({
           ? ""
           : String(settings.pricePerHourByParkingLotType[id])),
     );
+
+  // ค่าที่ใช้ตรวจความถูกต้องและสร้างตัวอย่างค่าจอดในหน้าจอ
   const example = calculateParkingCharge(180, price, freeHours);
   const validPrice = isValidRate(draft.pricePerHour);
   const validFreeHours = Number.isSafeInteger(freeHours) && freeHours >= 0;
@@ -120,6 +152,7 @@ export function FeeSettingsTab({
     setError("");
   }
 
+  // ตรวจทุกช่องก่อนบันทึก แล้วสร้างรายละเอียดเฉพาะค่าที่มีการเปลี่ยน
   function save() {
     if (
       !validPrice ||
@@ -194,16 +227,12 @@ export function FeeSettingsTab({
     }
 
     setSettings(next);
-    audit({
-      ip: "127.0.0.1",
+    logSettingsAction({
       actor,
       role,
       action: "แก้ไข",
-      page: "System Settings",
       detail: "แก้ไขค่าจอดและการชำระเงิน",
       target: "System Settings · ค่าจอดและการชำระเงิน",
-      device: "Admin Web",
-      result: "สำเร็จ",
       title: "แก้ไขค่าจอดและการชำระเงิน",
       changes,
     });
@@ -448,33 +477,6 @@ export function FeeSettingsTab({
           </div>
         </div>
       </section>
-    </div>
-  );
-}
-
-function SettingRow({
-  icon: Icon,
-  title,
-  required = false,
-  children,
-}: {
-  icon: typeof Wallet;
-  title: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-3 py-5">
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
-        <Icon size={20} aria-hidden />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h3 className="text-body font-semibold text-fg">
-          {title}
-          {required && <span className="text-danger"> *</span>}
-        </h3>
-        {children}
-      </div>
     </div>
   );
 }

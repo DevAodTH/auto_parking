@@ -16,38 +16,56 @@ type SettingsTabOption = {
   label: string;
 };
 
+type SettingsViewProps = {
+  allowedTabs: readonly SettingsTabOption[];
+  initialTab: SettingsTab;
+  actor: string;
+  actorRole: "superadmin" | "admin";
+};
+
 export function SettingsView({
   allowedTabs,
   initialTab,
   actor,
   actorRole,
-}: {
-  allowedTabs: readonly SettingsTabOption[];
-  initialTab: string;
-  actor: string;
-  actorRole: "superadmin" | "admin";
-}) {
+}: SettingsViewProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState(initialTab as SettingsTab);
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
 
+  // แสดงข้อความยืนยันหลังแท็บย่อยบันทึกข้อมูลสำเร็จ
   function showSaved(message: string) {
     setToastMessage(message);
     setToastOpen(true);
   }
 
-  function selectTab(tab: string) {
+  // เปลี่ยนแท็บเฉพาะแท็บที่ผู้ใช้มีสิทธิ์ และเก็บแท็บที่เลือกไว้ใน URL
+  function selectTab(tab: SettingsTab) {
     if (!allowedTabs.some((item) => item.id === tab)) return;
-    setActiveTab(tab as SettingsTab);
+    setActiveTab(tab);
     router.replace(`/settings?tab=${encodeURIComponent(tab)}`, { scroll: false });
   }
 
+  function showBranchSaved() {
+    showSaved("บันทึกข้อมูลสาขาแล้ว");
+  }
+
+  function showFeesSaved() {
+    showSaved("บันทึกค่าจอดและการชำระเงินแล้ว");
+  }
+
+  function closeToast() {
+    setToastOpen(false);
+  }
+
+  // แปลง Role จากรูปแบบ auth ให้ตรงกับรูปแบบ Audit ของแท็บต่าง ๆ
   const actorData = {
     actor,
     role: actorRole === "superadmin" ? "Superadmin" as const : "Admin" as const,
   };
 
+  // ส่วน JSX ทำหน้าที่แสดงแท็บที่ได้รับอนุญาตและเนื้อหาของแท็บที่เลือก
   return (
     <main className="flex min-w-0 flex-col gap-5">
       <header className="flex flex-col gap-1">
@@ -86,7 +104,7 @@ export function SettingsView({
 
       {activeTab === "branch" && (
         <div id="settings-panel-branch" role="tabpanel" aria-labelledby="settings-tab-branch">
-          <BranchSettingsTab {...actorData} onSaved={() => showSaved("บันทึกข้อมูลสาขาแล้ว")} />
+          <BranchSettingsTab {...actorData} onSaved={showBranchSaved} />
         </div>
       )}
       {activeTab === "slot-types" && (
@@ -96,7 +114,7 @@ export function SettingsView({
       )}
       {activeTab === "fees" && (
         <div id="settings-panel-fees" role="tabpanel" aria-labelledby="settings-tab-fees">
-          <FeeSettingsTab {...actorData} onSaved={() => showSaved("บันทึกค่าจอดและการชำระเงินแล้ว")} />
+          <FeeSettingsTab {...actorData} onSaved={showFeesSaved} />
         </div>
       )}
 
@@ -104,7 +122,7 @@ export function SettingsView({
         open={toastOpen}
         title={toastMessage}
         description="บันทึกการเปลี่ยนแปลงลง Audit Logs แล้ว"
-        onClose={() => setToastOpen(false)}
+        onClose={closeToast}
       />
     </main>
   );

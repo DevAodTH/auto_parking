@@ -39,23 +39,32 @@ const isHourlyRate = (value: unknown): value is number =>
   value > 0 &&
   hasTwoDecimalsAtMost(value);
 
-function isRateMap(value: unknown): value is Readonly<Record<string, number>> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  return Object.entries(value).every(([id, rate]) => id !== "" && isHourlyRate(rate));
+// ตรวจรูปแบบ object ก่อนตรวจค่าภายใน map เพื่อให้ rate และจำนวนช่องใช้ guard เดียวกัน
+function isObjectMap(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isCountMap(value: unknown): value is Readonly<Record<string, number>> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  return Object.entries(value).every(
-    ([id, count]) => id !== "" && typeof count === "number" &&
-      Number.isSafeInteger(count) && count >= 0,
+function isRateMap(value: unknown): value is Readonly<Record<string, number>> {
+  return (
+    isObjectMap(value) &&
+    Object.entries(value).every(([id, rate]) => id !== "" && isHourlyRate(rate))
   );
 }
 
+function isCountMap(value: unknown): value is Readonly<Record<string, number>> {
+  return (
+    isObjectMap(value) &&
+    Object.entries(value).every(
+      ([id, count]) =>
+        id !== "" &&
+        typeof count === "number" &&
+        Number.isSafeInteger(count) &&
+        count >= 0,
+    )
+  );
+}
+
+// ตรวจข้อมูลก่อนนำ seed หรือค่าจาก localStorage ไปใช้งาน
 export function isSettings(value: unknown): value is StoredSettings {
   if (typeof value !== "object" || value === null) return false;
   const settings = value as Record<string, unknown>;
@@ -121,6 +130,7 @@ function normalizeSettings(input: StoredSettings): Settings {
 
 const SEED: Settings = loadSettings(data);
 
+// ค่าที่ผู้ดูแลแก้ไขเก็บใน store domain "settings"
 const store = createStore<StoredSettings>({
   domain: "settings",
   seed: SEED,
@@ -132,6 +142,7 @@ export function getSettings(): Settings {
   return { ...SEED };
 }
 
+// Subscribe กับ store เพื่อให้หน้า Settings และหน้าอื่นอัปเดตเมื่อค่าถูกเปลี่ยน
 export function useSettings(): Settings {
   const stored = useSyncExternalStore(
     store.subscribe,
@@ -146,6 +157,7 @@ export function setSettings(next: Settings): void {
   store.set(next);
 }
 
+// ล้างค่าที่ผูกกับอาคารหรือประเภทที่ถูกลบ ป้องกันข้อมูลกำพร้าใน Settings
 export function deleteParkingLotTypeRate(id: string): void {
   const settings = normalizeSettings(store.get());
   if (settings.pricePerHourByParkingLotType[id] === undefined) return;
@@ -185,6 +197,7 @@ export function getPricePerHourForSlotType(
   return settings.pricePerHour;
 }
 
+// คิดค่าจอดเป็นรายชั่วโมง โดยหักชั่วโมงฟรีและปัดเศษเวลาที่คิดเงินขึ้นเป็นชั่วโมง
 export function calculateParkingCharge(
   durationMinutes: number,
   pricePerHour: number,

@@ -1,5 +1,6 @@
 import data from "./parking-lot-types.json";
 
+// อาคารหนึ่งรายการมีเพียง ID สำหรับอ้างอิง และชื่อที่แสดงใน Settings
 export type ParkingLotType = {
   id: string;
   name: string;
@@ -7,6 +8,7 @@ export type ParkingLotType = {
 
 export const PARKING_LOT_TYPES: readonly ParkingLotType[] = data;
 
+// ตรวจชื่อและ ID ก่อนนำข้อมูลจาก store มาใช้
 function isParkingLotType(value: unknown): value is ParkingLotType {
   if (typeof value !== "object" || value === null) return false;
   const type = value as Record<string, unknown>;

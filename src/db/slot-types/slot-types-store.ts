@@ -12,14 +12,17 @@ const store = createStore<readonly SlotType[]>({
   validate: isSlotTypeList,
 });
 
+// อ่านรายการปัจจุบันโดยตรง ใช้เมื่อต้องตรวจหรือจัดการข้อมูลจาก store อื่น
 export function getStoredSlotTypes(): readonly SlotType[] {
   return store.get();
 }
 
+// Hook สำหรับหน้า Settings และ Parking Layout ที่ต้องติดตามรายการประเภท
 export function useSlotTypes(): readonly SlotType[] {
   return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
 }
 
+// เพิ่มประเภทใหม่ด้วย ID สุ่ม เพื่อไม่ชนกับ seed หรือประเภทที่ผู้ใช้เพิ่มไว้แล้ว
 export function addSlotType(
   input: Omit<SlotType, "id">,
 ): SlotType {
@@ -33,6 +36,7 @@ export function addSlotType(
   return slotType;
 }
 
+// แก้ไขข้อมูลประเภทโดยคง ID เดิมไว้ให้ช่องจอดในผังอ้างอิงต่อได้
 export function updateSlotType(
   id: string,
   changes: Omit<SlotType, "id">,
@@ -50,6 +54,7 @@ export function updateSlotType(
   return updated;
 }
 
+// เมื่อลบประเภท ให้ล้างจำนวนช่องที่ตั้งไว้ด้วย แต่ไม่แก้ช่องในผังที่อ้าง ID นี้
 export function deleteSlotType(id: string): void {
   const types = store.get();
   const slotType = types.find((item) => item.id === id);

@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import { Building2, Upload, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
 import { siteConfig } from "@/config/site";
-import { audit } from "@/db/audit/audit";
 import { setSettings, useSettings } from "@/db/settings/settings";
 import { cn } from "@/utils/cn";
+import { logSettingsAction } from "./settings-audit";
 
 const MAX_FILE_SIZE = 1024 * 1024;
 
@@ -91,6 +91,34 @@ function BrandMark({ logo, size = "size-9" }: { logo: string | null; size?: stri
   );
 }
 
+function PreviewLabel({ children }: { children: React.ReactNode }) {
+  return <p className="text-label font-medium text-fg-3">{children}</p>;
+}
+
+function BrandPreview({
+  logo,
+  branchName,
+  inverted = false,
+}: {
+  logo: string | null;
+  branchName: string;
+  inverted?: boolean;
+}) {
+  return (
+    <div className={cn("flex items-center gap-3 rounded-lg border border-line p-3", inverted && "bg-primary text-on-primary")}>
+      <BrandMark logo={logo} />
+      <span className="flex min-w-0 flex-col">
+        <span className={cn("truncate text-control font-bold", inverted ? "text-on-primary" : "text-fg")}>
+          {siteConfig.brandName}
+        </span>
+        <span className={cn("truncate text-label", inverted ? "text-on-primary/80" : "text-fg-2")}>
+          {branchName}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 export function BranchSettingsTab({
   actor,
   role,
@@ -108,6 +136,7 @@ export function BranchSettingsTab({
   const branchName = draft?.branchName ?? settings.branchName;
   const branchLogo = draft ? draft.branchLogo : settings.branchLogo;
 
+  // อ่านและตรวจไฟล์ก่อนเก็บไว้ใน draft เท่านั้น จนกว่าผู้ใช้จะกดบันทึก
   async function chooseLogo(file: File | undefined) {
     if (!file) return;
     setError("");
@@ -131,16 +160,12 @@ export function BranchSettingsTab({
 
     const next = { ...settings, branchName: name, branchLogo };
     setSettings(next);
-    audit({
-      ip: "127.0.0.1",
+    logSettingsAction({
       actor,
       role,
       action: "แก้ไข",
-      page: "System Settings",
       detail: "แก้ไขข้อมูลสาขา",
       target: "System Settings · ข้อมูลสาขา",
-      device: "Admin Web",
-      result: "สำเร็จ",
       title: "แก้ไขข้อมูลสาขา",
       changes: [
         ...(settings.branchName !== name
@@ -173,6 +198,19 @@ export function BranchSettingsTab({
       branchName: current?.branchName ?? settings.branchName,
       branchLogo: logo,
     }));
+  }
+
+  function openLogoPicker() {
+    fileInput.current?.click();
+  }
+
+  function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
+    void chooseLogo(event.currentTarget.files?.[0]);
+    event.currentTarget.value = "";
+  }
+
+  function removeLogo() {
+    updateBranchLogo(null);
   }
 
   const changed =
@@ -208,12 +246,9 @@ export function BranchSettingsTab({
                 accept="image/png,image/svg+xml"
                 className="sr-only"
                 aria-label="เลือกไฟล์โลโก้"
-                onChange={(event) => {
-                  void chooseLogo(event.target.files?.[0]);
-                  event.target.value = "";
-                }}
+                onChange={handleLogoFileChange}
               />
-              <Button variant="secondary" size="sm" icon={Upload} onClick={() => fileInput.current?.click()}>
+              <Button variant="secondary" size="sm" icon={Upload} onClick={openLogoPicker}>
                 อัปโหลดโลโก้
               </Button>
               {branchLogo ? (
@@ -221,7 +256,7 @@ export function BranchSettingsTab({
                   variant="ghost"
                   size="sm"
                   icon={X}
-                  onClick={() => updateBranchLogo(null)}
+                  onClick={removeLogo}
                 >
                   ลบโลโก้
                 </Button>
@@ -255,34 +290,6 @@ export function BranchSettingsTab({
           <BrandPreview logo={branchLogo} branchName={branchName || "ชื่อสาขา"} inverted />
         </div>
       </section>
-    </div>
-  );
-}
-
-function PreviewLabel({ children }: { children: React.ReactNode }) {
-  return <p className="text-label font-medium text-fg-3">{children}</p>;
-}
-
-function BrandPreview({
-  logo,
-  branchName,
-  inverted = false,
-}: {
-  logo: string | null;
-  branchName: string;
-  inverted?: boolean;
-}) {
-  return (
-    <div className={cn("flex items-center gap-3 rounded-lg border border-line p-3", inverted && "bg-primary text-on-primary")}>
-      <BrandMark logo={logo} />
-      <span className="flex min-w-0 flex-col">
-        <span className={cn("truncate text-control font-bold", inverted ? "text-on-primary" : "text-fg")}>
-          {siteConfig.brandName}
-        </span>
-        <span className={cn("truncate text-label", inverted ? "text-on-primary/80" : "text-fg-2")}>
-          {branchName}
-        </span>
-      </span>
     </div>
   );
 }
