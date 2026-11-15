@@ -95,7 +95,7 @@ function getParkingTime(session: Session, freeParkingHours: number) {
 }
 
 export function getSessionSlotTypeId(session: Session, buildings: readonly Building[]): string | null {
-  if (!session.slot) return null;
+  if (!session.floor || !session.slot) return null;
   return slotOf(buildings, session.floor, session.slot)?.type ?? null;
 }
 

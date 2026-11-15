@@ -13,10 +13,19 @@ import type { Session } from "./session-schema";
 
 // A stored session may point at a slot that was later deleted from the edited layout, or at one
 // that only the edited layout has. Accept both, so editing the layout never resets the sessions.
-const isStoredSessionList = createSessionListValidator(
+const validateStoredSessions = createSessionListValidator(
   (floor, slot) =>
     hasSlot(getFloors(), floor, slot) || hasSlot(getParkingLayout(), floor, slot),
 );
+
+function isStoredSessionList(value: unknown): value is readonly Session[] {
+  if (!validateStoredSessions(value)) return false;
+  const storedIds = new Set(value.map((session) => session.id));
+  const customerSeed = getCustomerSessions().filter(
+    (session) => !storedIds.has(session.id),
+  );
+  return validateStoredSessions([...customerSeed, ...value]);
+}
 
 const SEED = loadSessions(data);
 const store = createStore<readonly Session[]>({

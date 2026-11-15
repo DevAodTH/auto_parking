@@ -32,6 +32,7 @@ export function recordMockPayment(input: {
   bank?: string | null;
   reference?: string;
   paidAt?: Date;
+  source?: "customer" | "kiosk";
 }): Payment {
   const method = input.method ?? "qr";
   const bank = method === "bank" ? input.bank ?? null : null;
@@ -39,8 +40,8 @@ export function recordMockPayment(input: {
   const existing = store.get().find((payment) => payment.ref === ref);
   if (existing) return existing;
 
-  ensureCustomerSession(input.sessionId);
-  updateSession(input.sessionId, { fee: input.amount });
+  const session = ensureCustomerSession(input.sessionId);
+  updateSession(input.sessionId, { fee: (session.fee ?? 0) + input.amount });
   const paidAt = input.paidAt ?? new Date();
   const payment: Payment = Object.freeze({
     ref,
@@ -55,15 +56,16 @@ export function recordMockPayment(input: {
     throw new Error("Cannot save an invalid payment");
   }
   store.set(next);
+  const fromKiosk = input.source === "kiosk";
   audit({
     ip: "127.0.0.1",
-    actor: "ลูกค้า",
+    actor: fromKiosk ? "ระบบ" : "ลูกค้า",
     role: null,
     action: "สร้าง",
-    page: "Customer Web",
+    page: fromKiosk ? "Kiosk ทางออก" : "Customer Web",
     detail: `ชำระค่าจอด ${payment.amount} บาท`,
     target: input.sessionId,
-    device: "Customer Web",
+    device: fromKiosk ? "CAM-EXIT-01" : "Customer Web",
     result: "สำเร็จ",
     title: "ชำระค่าจอด",
     extras: [{ label: "ช่องทาง", value: method === "qr" ? "QR PromptPay" : "Mobile Banking" }],
