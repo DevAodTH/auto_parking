@@ -7,6 +7,35 @@ import { removeLegacyRoads } from "./layout-migrations";
 export const MAX_SLOT_ID_LENGTH = 12;
 // Existing floor IDs predate the lot-type settings. Keep their IDs (sessions refer to them).
 const LEGACY_LOTS: Readonly<Record<string, string>> = { "lot-a": "bld-a", "lot-b": "bld-b" };
+
+/** Resolve by stable ID, including layouts created before buildings were Settings records. */
+export function parkingLotForBuilding(building: Building, lots: readonly ParkingLotType[]): ParkingLotType | undefined {
+  return building.parkingLotTypeId
+    ? lots.find((lot) => lot.id === building.parkingLotTypeId)
+    : lots.find((lot) => lot.id === building.id || LEGACY_LOTS[lot.id] === building.id);
+}
+
+export function slotTypesForBuilding(building: Building, types: readonly SlotType[], lots: readonly ParkingLotType[]): readonly SlotType[] {
+  const lot = parkingLotForBuilding(building, lots);
+  if (!lot) return [];
+  // Match Settings: old types without an owner belong to the first building only.
+  return types.filter((type) => (type.parkingLotTypeId ?? lots[0]?.id) === lot.id);
+}
+
+/** Keep legacy deleted-type references readable, but reject known types owned by another building. */
+export function slotTypeBuildingViolation(buildings: readonly Building[], types: readonly SlotType[], lots: readonly ParkingLotType[]): { building: string; type: string } | null {
+  const known = new Map(types.map((type) => [type.id, type]));
+  for (const building of buildings) {
+    const allowed = new Set(slotTypesForBuilding(building, types, lots).map((type) => type.id));
+    for (const floor of building.floors) for (const slot of floor.slots) {
+      const type = known.get(slot.type);
+      if (type && !allowed.has(type.id)) return { building: building.name, type: type.name };
+    }
+  }
+  return null;
+}
+
+export const SLOT_TYPE_BUILDING_ERROR = "ประเภทช่องจอดนี้ไม่ได้กำหนดไว้สำหรับอาคารนี้ กรุณาเลือกประเภทช่องจอดของอาคารนี้";
 const seedTotals: Record<string, number> = {};
 getFloors().forEach((building) => building.floors.forEach((floor) => floor.slots.forEach((slot) => { seedTotals[slot.type] = (seedTotals[slot.type] ?? 0) + 1; })));
 const DEFAULT_TOTALS = Object.freeze(seedTotals);
@@ -21,7 +50,7 @@ export function projectLayout(source: readonly Building[], types: readonly SlotT
   source = removeLegacyRoads(source) as readonly Building[];
   const byType = new Map(types.map((type) => [type.id, type]));
   const output = source.map((building) => {
-    const lot = lots.find((item) => item.id === building.parkingLotTypeId || item.id === building.id || LEGACY_LOTS[item.id] === building.id);
+    const lot = parkingLotForBuilding(building, lots);
     const floors = building.floors.map((floor) => {
       let changed = false;
       const slots = floor.slots.map((slot) => {

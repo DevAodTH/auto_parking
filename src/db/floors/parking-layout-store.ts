@@ -8,7 +8,7 @@ import { getStoredSlotTypes, subscribeSlotTypes } from "@/db/slot-types/slot-typ
 import { SLOT_TYPES } from "@/db/slot-types/slot-types";
 import { getParkingLotTypes, subscribeParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { PARKING_LOT_TYPES } from "@/db/parking-lot-types/parking-lot-types";
-import { projectLayout } from "./layout-settings";
+import { projectLayout, slotTypeBuildingViolation } from "./layout-settings";
 import { removeLegacyRoads } from "./layout-migrations";
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -108,6 +108,7 @@ export function saveParkingLayout(buildings: readonly Building[]): boolean {
   try {
     const current = resolveParkingLayout(buildings);
     if (!isParkingLayout(current)) return false;
+    if (slotTypeBuildingViolation(current, getStoredSlotTypes(), getParkingLotTypes())) return false;
     return store.setPersisted(structuredClone(current));
   } catch {
     return false;

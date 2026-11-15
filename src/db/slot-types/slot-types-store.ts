@@ -6,6 +6,8 @@ import { createStore } from "@/db/store";
 import { deleteSlotTypeCapacity } from "@/db/settings/settings";
 import { getParkingLayout } from "@/db/floors/parking-layout-store";
 import { positionOnFloor } from "@/db/floors/layout-geometry";
+import { slotTypeBuildingViolation, SLOT_TYPE_BUILDING_ERROR } from "@/db/floors/layout-settings";
+import { getParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { isSlotTypeList, SLOT_TYPES, type SlotType } from "./slot-types";
 
 const store = createStore<readonly SlotType[]>({
@@ -68,6 +70,11 @@ export function updateSlotType(
   const next = types.map((slotType, currentIndex) =>
     currentIndex === index ? updated : slotType,
   );
+  // Changing ownership must not leave slots in the previous building using a foreign type.
+  if (updated.parkingLotTypeId !== types[index].parkingLotTypeId &&
+      slotTypeBuildingViolation(getParkingLayout(), next, getParkingLotTypes())) {
+    throw new Error(SLOT_TYPE_BUILDING_ERROR);
+  }
   // ตรวจ schema ของข้อมูลใหม่ทั้งหมดก่อนเขียนลง store
   if (!isSlotTypeList(next)) throw new Error("Cannot save an invalid slot type");
   // persist ข้อมูลใหม่และแจ้ง component ที่ subscribe อยู่

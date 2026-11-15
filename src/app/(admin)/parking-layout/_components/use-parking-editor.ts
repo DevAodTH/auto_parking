@@ -4,9 +4,9 @@ import { useMemo, useRef, useState } from "react";
 
 import type { Building } from "@/db/floors/floors";
 import { getParkingLayout, resolveParkingLayout, restoreDefaultParkingLayout, saveParkingLayout, useParkingLayout } from "@/db/floors/parking-layout-store";
-import { useSlotTypes } from "@/db/slot-types/slot-types-store";
-import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
-import { projectLayout } from "@/db/floors/layout-settings";
+import { getStoredSlotTypes, useSlotTypes } from "@/db/slot-types/slot-types-store";
+import { getParkingLotTypes, useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
+import { projectLayout, slotTypeBuildingViolation, SLOT_TYPE_BUILDING_ERROR } from "@/db/floors/layout-settings";
 
 import { cloneBuildings } from "./parking-editor-model";
 
@@ -37,6 +37,11 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
   const draft = history.developer ? saved : history.frames[history.cursor] ?? saved;
   const buildings = useMemo(() => projectLayout(draft, types, lots), [draft, types, lots]);
   const changed = !history.developer && history.cursor >= 0 && JSON.stringify(draft) !== history.baseline;
+  const validBuildingTypes = (layout: Layout) => {
+    if (!slotTypeBuildingViolation(layout, getStoredSlotTypes(), getParkingLotTypes())) return true;
+    onError(SLOT_TYPE_BUILDING_ERROR);
+    return false;
+  };
 
   const begin = () => {
     if (latest.current.developer) return;
@@ -47,6 +52,7 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
     const before = current();
     const after = transform(before);
     if (equal(before, after)) return false;
+    if (!validBuildingTypes(after)) return false;
     if (validate && !validate(before, after)) return false;
     const state = latest.current;
     if (state.developer && !saveParkingLayout(after)) { onError(SAVE_ERROR); return false; }
@@ -68,6 +74,7 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
       return false;
     }
     const after = resolveParkingLayout(state.frames[cursor]);
+    if (!validBuildingTypes(after)) return false;
     if (validate && !validate(before, after)) return false;
     if (state.developer && !saveParkingLayout(after)) { onError(SAVE_ERROR); return false; }
     replace({ ...state, cursor });
@@ -77,6 +84,7 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
   const save = (): boolean => {
     const before = getParkingLayout();
     const after = current();
+    if (!validBuildingTypes(after)) return false;
     if (validate && !validate(before, after)) return false;
     if (!saveParkingLayout(after)) { onError(SAVE_ERROR); return false; }
     replace({ ...latest.current, frames: [cloneBuildings(after)], cursor: 0, baseline: JSON.stringify(after) });

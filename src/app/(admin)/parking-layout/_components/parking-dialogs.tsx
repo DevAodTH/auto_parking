@@ -9,7 +9,6 @@ import { Input } from "@/components/tailgrids/core/input";
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
 import type { Building, Floor, Slot } from "@/db/floors/floors";
 import type { SlotType } from "@/db/slot-types/slot-types";
-import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 import { newSessionId } from "@/utils/id";
 
@@ -89,10 +88,11 @@ function rowPreview(floor: Floor, type: SlotType | undefined, prefix: string, fi
   return { error: "", slots, width, length, ids };
 }
 
-export function RowDialog({ open, onOpenChange, floor, buildingName = "", remaining = {}, onPlace }: {
+export function RowDialog({ open, onOpenChange, floor, slotTypes, buildingName = "", remaining = {}, onPlace }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   floor: Floor;
+  slotTypes: readonly SlotType[];
   buildingName?: string;
   remaining?: Readonly<Record<string, number>>;
   onPlace: (next: Floor) => void;
@@ -101,21 +101,20 @@ export function RowDialog({ open, onOpenChange, floor, buildingName = "", remain
     <ModalOverlay isOpen={open} onOpenChange={onOpenChange} isDismissable className={cn("fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4")}>
       <Modal className={cn("max-h-full w-105 max-w-full overflow-y-auto rounded-modal border border-line bg-surface shadow-modal outline-none")}>
         <Dialog className={cn("outline-none")}>
-          {open && <RowForm floor={floor} buildingName={buildingName} remaining={remaining} onClose={() => onOpenChange(false)} onPlace={onPlace} />}
+          {open && <RowForm key={floor.id} floor={floor} slotTypes={slotTypes} buildingName={buildingName} remaining={remaining} onClose={() => onOpenChange(false)} onPlace={onPlace} />}
         </Dialog>
       </Modal>
     </ModalOverlay>
   );
 }
 
-function RowForm({ floor, buildingName, remaining, onClose, onPlace }: { floor: Floor; buildingName: string; remaining: Readonly<Record<string, number>>; onClose: () => void; onPlace: (next: Floor) => void }) {
-  const slotTypes = useSlotTypes();
+function RowForm({ floor, slotTypes, buildingName, remaining, onClose, onPlace }: { floor: Floor; slotTypes: readonly SlotType[]; buildingName: string; remaining: Readonly<Record<string, number>>; onClose: () => void; onPlace: (next: Floor) => void }) {
   const [typeId, setTypeId] = useState(slotTypes[0]?.id ?? "");
   const [prefix, setPrefix] = useState("E");
   const [first, setFirst] = useState(() => nextSlotId(floor, "E").split("-").at(-1)!);
   const [total, setTotal] = useState(() => String(Math.min(16, Math.max(1, remaining[slotTypes[0]?.id] ?? 16))));
   const [direction, setDirection] = useState<Direction>("horizontal");
-  const type = slotTypes.find((item) => item.id === typeId);
+  const type = slotTypes.find((item) => item.id === typeId) ?? slotTypes[0];
   const preview = useMemo(() => rowPreview(floor, type, prefix, first, total, direction), [floor, type, prefix, first, total, direction]);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -142,7 +141,7 @@ function RowForm({ floor, buildingName, remaining, onClose, onPlace }: { floor: 
       <p className={cn("text-caption text-fg-3")}>เลือกจำนวนช่องที่จะสร้างต่อเนื่องกัน ระบบจะหาพื้นที่ว่างและรันเลขตาม Prefix ให้อัตโนมัติ</p>
       <div className={cn("flex flex-col gap-1.5")}>
         <p className={cn("text-label font-medium text-fg-2")}>ประเภทช่องจอด</p>
-        <ParkingSelect label="ประเภทช่องจอด" options={slotTypes.map((item) => ({ id: item.id, label: item.name }))} value={typeId} onChange={setTypeId} icon={SquareParking} className={cn("w-full")} />
+        <ParkingSelect label="ประเภทช่องจอด" options={slotTypes.map((item) => ({ id: item.id, label: item.name }))} value={type?.id ?? ""} onChange={setTypeId} icon={SquareParking} className={cn("w-full")} />
       </div>
       <div className={cn("grid grid-cols-3 gap-2")}>
         <div className={cn("flex min-w-0 flex-col gap-1.5")}>

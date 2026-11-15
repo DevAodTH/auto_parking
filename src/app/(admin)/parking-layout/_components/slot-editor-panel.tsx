@@ -23,7 +23,7 @@ import { Card } from "@/components/tailgrids/core/card";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { Input } from "@/components/tailgrids/core/input";
 import type { Floor, Slot, SlotStatus } from "@/db/floors/floors";
-import { useSlotTypes } from "@/db/slot-types/slot-types-store";
+import type { SlotType } from "@/db/slot-types/slot-types";
 import { cn } from "@/utils/cn";
 
 import { SlotStatusBadge } from "./floor-overview";
@@ -44,6 +44,7 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
 export function SlotEditorPanel({
   floor,
   slot,
+  slotTypes,
   onUpdate,
   onClose,
   onDelete,
@@ -52,13 +53,13 @@ export function SlotEditorPanel({
 }: {
   floor: Floor;
   slot: Slot;
+  slotTypes: readonly SlotType[];
   onUpdate: (patch: Partial<Slot>) => void;
   onClose: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
   developer?: boolean;
 }) {
-  const slotTypes = useSlotTypes();
   const slotType = slotTypes.find((type) => type.id === slot.type);
   const [name, setName] = useState(slot.id);
   const [nameError, setNameError] = useState("");
