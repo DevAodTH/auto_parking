@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 
 import { getCustomerSessions } from "./customer";
-import { useSessions } from "@/db/sessions/sessions-store";
+import { useRuntimeSessions } from "@/db/sessions/sessions-store";
 import type { Session } from "@/db/sessions/session-schema";
 
 function getVisitKey(session: Session) {
@@ -11,7 +11,7 @@ function getVisitKey(session: Session) {
 }
 
 export function useCustomerSessions() {
-  const sessions = useSessions();
+  const sessions = useRuntimeSessions();
   return useMemo(() => {
     const byId = new Map(
       getCustomerSessions().map((session) => [getVisitKey(session), session]),
