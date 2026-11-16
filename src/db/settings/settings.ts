@@ -1,3 +1,8 @@
+/**
+ * แหล่งข้อมูลกลางของค่าตั้งค่า Settings
+ * โหลดค่าเริ่มต้นจาก settings.json, เก็บการแก้ไขผ่าน createStore ใน domain settings
+ * และเปิด hook/helper ให้หน้า Settings กับ Customer ใช้อ่านราคาและคำนวณค่าจอดร่วมกัน
+ */
 import { useSyncExternalStore } from "react";
 
 import data from "./settings.json";

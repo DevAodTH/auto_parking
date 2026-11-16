@@ -1,3 +1,8 @@
+/**
+ * รูปแบบและกติกาอ่านข้อมูลรายการชำระ
+ * payments.json เป็น seed สำหรับรายงาน; รายการใหม่และการชำระจำลองอยู่ใน payments-store.ts
+ * โมดูลนี้ตรวจ schema, สร้างเลขอ้างอิง และคำนวณสถานะจ่ายของ session
+ */
 import { BANKS } from "@/db/banks/banks";
 import { getCustomerSessions } from "@/db/customer/customer";
 import { getSessions } from "@/db/sessions/sessions";

@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * ที่เก็บรายการชำระของ Customer/Kiosk ใน browser
+ * เริ่มจาก payments.json ผ่าน createStore; recordMockPayment บันทึกธุรกรรม,
+ * ปรับยอด session และส่งรายการ Audit ผ่านโมดูลกลางที่ import ด้านล่าง
+ */
+
 import { useEffect, useSyncExternalStore } from "react";
 
 import { audit } from "@/db/audit/audit";

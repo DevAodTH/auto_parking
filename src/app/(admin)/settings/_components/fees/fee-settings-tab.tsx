@@ -130,13 +130,10 @@ export function FeeSettingsTab({
 
   // อัปเดตราคาเฉพาะอาคารโดยคงราคาและ draft field อื่นไว้
   function updateParkingLotRate(id: string, value: string) {
-    setDraft({
-      ...draft,
-      parkingLotRates: {
-        ...draft.parkingLotRates,
-        [id]: value,
-      },
-    });
+    setDraft((current) => ({
+      ...current,
+      parkingLotRates: { ...current.parkingLotRates, [id]: value },
+    }));
   }
 
   // แปลงค่า input ที่เป็นข้อความเป็นตัวเลขไว้ตรวจและคำนวณตัวอย่าง
@@ -319,7 +316,10 @@ export function FeeSettingsTab({
                 step="0.01"
                 value={draft.pricePerHour}
                 onChange={(event) =>
-                  setDraft({ ...draft, pricePerHour: event.target.value })
+                  setDraft((current) => ({
+                    ...current,
+                    pricePerHour: event.target.value,
+                  }))
                 }
                 error={!validPrice}
               />
@@ -395,7 +395,10 @@ export function FeeSettingsTab({
                 step="1"
                 value={draft.freeParkingHours}
                 onChange={(event) =>
-                  setDraft({ ...draft, freeParkingHours: event.target.value })
+                  setDraft((current) => ({
+                    ...current,
+                    freeParkingHours: event.target.value,
+                  }))
                 }
                 error={!validFreeHours}
               />
@@ -429,7 +432,10 @@ export function FeeSettingsTab({
                 step="1"
                 value={draft.exitGraceMinutes}
                 onChange={(event) =>
-                  setDraft({ ...draft, exitGraceMinutes: event.target.value })
+                  setDraft((current) => ({
+                    ...current,
+                    exitGraceMinutes: event.target.value,
+                  }))
                 }
                 error={!validGrace}
               />
@@ -467,7 +473,10 @@ export function FeeSettingsTab({
               aria-checked={draft.recalcOvertime}
               aria-label="คิดค่าจอดใหม่เมื่อออกเกินเวลา"
               onClick={() =>
-                setDraft({ ...draft, recalcOvertime: !draft.recalcOvertime })
+                setDraft((current) => ({
+                  ...current,
+                  recalcOvertime: !current.recalcOvertime,
+                }))
               }
               className={cn(
                 "relative mt-1 h-6 w-11 shrink-0 rounded-full transition-colors",

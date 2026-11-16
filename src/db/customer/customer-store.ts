@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * รวมรถ seed จาก customer.ts กับ session ที่เกิดใน browser
+ * PaySearchView และ PaySessionCheckoutView ใช้ hook นี้ค้นรถด้วย session ID;
+ * runtime session ที่เป็นการเข้าจอดครั้งเดียวกับ seed จะใช้ข้อมูลล่าสุดแทน seed
+ */
+
 import { useMemo } from "react";
 
 import { getCustomerSessions } from "./customer";

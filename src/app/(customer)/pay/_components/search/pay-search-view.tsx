@@ -198,12 +198,19 @@ export function PaySearchView() {
 
     if (matchingSession) {
       // เลือกรายการจ่ายล่าสุด เพื่อให้หน้า checkout แสดงเวลาออกจากเวลาชำระที่ถูกต้อง
-      const latestPayment = payments
-        .filter((payment) => payment.sessionId === matchingSession.id)
-        .sort(
-          (a, b) =>
-            b.paidAt.localeCompare(a.paidAt) || b.ref.localeCompare(a.ref),
-        )[0];
+      // ไล่ดูรายการจ่ายของรถคันนี้ แล้วเก็บรายการล่าสุดไว้
+      let latestPayment: Pick<Payment, "ref" | "paidAt"> | undefined;
+      for (const payment of payments) {
+        if (payment.sessionId !== matchingSession.id) continue;
+
+        const isLater =
+          !latestPayment ||
+          payment.paidAt.localeCompare(latestPayment.paidAt) > 0 ||
+          (payment.paidAt === latestPayment.paidAt &&
+            payment.ref.localeCompare(latestPayment.ref) > 0);
+
+        if (isLater) latestPayment = payment;
+      }
 
       // พบรถที่ตรงกันเพียงรายการเดียว; ถ้าจ่ายแล้วไปแสดงสถานะเดิมแทนข้อความไม่พบรถ
       startCheckout(matchingSession, latestPayment);
