@@ -9,6 +9,7 @@ import {
   Crown,
   Info,
   RotateCw,
+  RotateCcw,
   SquareParking,
   Trash2,
   Truck,
@@ -173,9 +174,11 @@ export function SlotEditorPanel({
             <h3 className={cn("text-body font-medium text-fg")}>การหมุน</h3>
             <span className={cn("text-label text-fg-2 tabular-nums")}>{slot.rotation}°</span>
           </div>
-          <div className={cn("flex items-center gap-2")}>
-            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 90) % 360 })}>หมุน 90°</Button>
-            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 45) % 360 })}>หมุน 45°</Button>
+          <div className={cn("grid grid-cols-2 gap-2")}>
+            <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => onUpdate({ rotation: (slot.rotation + 270) % 360 })}>หมุนซ้าย 90°</Button>
+            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 90) % 360 })}>หมุนขวา 90°</Button>
+            <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => onUpdate({ rotation: (slot.rotation + 315) % 360 })}>หมุนซ้าย 45°</Button>
+            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 45) % 360 })}>หมุนขวา 45°</Button>
           </div>
         </div>
 
@@ -196,7 +199,7 @@ export function SlotEditorPanel({
         <div className={cn("flex items-start gap-2 rounded-lg bg-primary-soft px-3 py-2.5")}>
           <Info size={16} aria-hidden className={cn("shrink-0 text-primary")} />
           <p className={cn("text-label text-fg-2")}>
-            {developer ? "Developer Mode: เปลี่ยนสถานะ Mock ได้จากแถบ Developer ด้านบน และบันทึกอัตโนมัติ" : "สถานะ ว่าง / ไม่ว่าง จะมาจากเซนเซอร์ IoT"}
+            {developer ? "Developer Mode: เปลี่ยนสถานะ Mock ได้จากแถบ Developer ด้านบน แล้วกดบันทึกเพื่อใช้การเปลี่ยนแปลง" : "สถานะที่แสดงเป็นข้อมูล Mock สำหรับทดสอบ อาจไม่มี Session รองรับ ระบบจริงจึงค่อยรับสถานะจากเซนเซอร์ IoT"}
             {!developer && slot.status === "unknown" && " · ช่องนี้ยังไม่ได้ผูกเซนเซอร์ จึงเป็น “ไม่ทราบสถานะ”"}
           </p>
         </div>

@@ -99,9 +99,9 @@ src/
 10. ทุกการเปลี่ยนแปลงสำคัญ, การเข้า / ออกจากระบบ และการ Export ต้องเรียก `audit()` กลาง · การแก้ผังที่ยังไม่บันทึกไม่ต้องลง log
 11. **กฎของ store** (`src/db/store.ts`)
     - key ขึ้นต้น `autoparking:v1:<โดเมน>` เพื่อ reset / migrate ได้
-      - ตอนนี้มี store 8 โดเมน: `audit` · `settings` · `prefs` · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `parking-lot-types` (ประเภทลานจอด) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
+      - ตอนนี้มี store 9 โดเมน: `audit` · `settings` · `prefs` · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `parking-lot-types` (ประเภทลานจอด) · `slot-capacities` (จำนวนช่องสูงสุดต่อประเภท) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
       - `floors` เป็นข้อมูลตัวเดียวของผังที่จอด: หน้าที่แสดงผังหรือสถานะช่อง (Dashboard · Heat Map · Settings · Financial Overview · Kiosk · `/pay`) ต้องอ่านผ่าน `useParkingLayout()` ห้ามเรียก `getFloors()` ตรง ๆ (`getFloors()` ใช้ได้เฉพาะตัวตรวจ seed ฝั่ง server เช่น `loadSessions` · `slotIdsOfB1` ใน `reports.ts`)
-      - จำนวนช่องที่กำหนดทั้งหมดต่อประเภทอยู่ใน `settings.totalSlotsByType` · จำนวนช่องที่ใช้ในผังยังคำนวณจาก `useParkingLayout()` แยกกัน
+      - จำนวนช่องที่กำหนดทั้งหมดต่อประเภทเก็บใน store `slot-capacities` · หน้าอื่นยังอ่าน/แก้ผ่าน API `Settings.totalSlotsByType` เดิมได้ โดย `settings.ts` รวมค่าจากสอง store ให้ · migrate ค่ารุ่นเก่าจาก `settings.totalSlotsByType` ผ่าน `store.ts` · จำนวนช่องที่ใช้ในผังยังคำนวณจาก `useParkingLayout()` แยกกัน
       - ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts` · `freeByType` · `paymentRows` · ตัวจัดอันดับ Heat Map) ต้องรับ `buildings` เป็น parameter แล้วให้ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server ห้าม import `parking-layout-store.ts` (เป็น client module)
       - ตัวตรวจ session ฝั่ง browser (`sessions-store.ts`) รับช่องที่อยู่ในผังที่แก้หรือใน seed เพื่อให้การลบช่องไม่ทำให้ sessions ถูก reset · ข้อมูลความร้อนของ Heat Map เป็น seed ของชั้น `b1` เท่านั้น
     - อ่านครั้งแรกถ้ายังไม่มี key ให้ใช้ seed แล้วเขียนกลับ
@@ -113,7 +113,7 @@ src/
     - sync ข้ามแท็บด้วย event `storage` ได้
     - seed ที่ใช้ตรงกับ Figma ต้องมี `sessionId` ตายตัว (เช่น `sess_...`) ส่วนรายการที่สร้างใหม่ใช้ id สุ่ม
     - มีฟังก์ชัน `resetStore()` สำหรับ dev (ล้าง key `autoparking:v1:*` แล้วโหลด seed ใหม่)
-    - restart server แล้ว browser เรียก `resetStore()` ให้เองในหน้าถัดไป: `BootSync` (ใน root `layout.tsx`) เรียก Server Action `getBootId()` แล้วส่งให้ `syncBootId()` ใน `store.ts` เทียบกับ key `autoparking:v1:boot` · ใช้ได้กับ `next start` process เดียว
+    - restart server: `BootSync` เรียก `getBootId()` แล้วส่งให้ `syncBootId()` ใน `store.ts` เทียบกับ key `autoparking:v1:boot` · เก็บ `floors`, `slot-types`, `parking-lot-types`, `slot-capacities` ต่อ (ริวอนุมัติ 16 พ.ย. 2026) · migrate จำนวนช่องรุ่นเก่าก่อน reset แม้ยังไม่ได้เปิด Settings · ข้อมูลสาขา/ค่าจอด, sessions, payments และ demo อื่นยัง reset ตามเดิม · ถ้า migration เขียนไม่ได้ จะเก็บ Settings เก่าชั่วคราวและไม่จำ boot id ใหม่ เพื่อไม่ลบสำเนาจำนวนช่องที่ยังย้ายไม่สำเร็จ · `resetStore()` แบบสั่งเองยังล้างทุกโดเมน · ใช้ได้กับ `next start` process เดียว
     - ห้ามเก็บข้อมูลจริงของคนใน localStorage (ตรงกับกฎข้อ 8)
 
 **ไฟล์ที่ห้ามแก้ถ้าไม่ได้สั่ง:** `layout.tsx` ระดับกลุ่ม, `src/components/`, `globals.css` (เจ้าของคือ PM) · บล็อก `nextjs-agent-rules` ด้านบนของไฟล์นี้ · `package.json` (ห้ามเพิ่ม dependency โดยไม่ถาม)

@@ -1,14 +1,12 @@
 import type { Floor, Slot } from "@/db/floors/floors";
 import type { SlotType } from "@/db/slot-types/slot-types";
-import { positionOnFloor, GRID_SIZE_METRES } from "./parking-grid";
+import { GRID_SIZE_METRES } from "./parking-grid";
 import { nextSlotId } from "./parking-editor-model";
+import { findCopyPlacement, newSlotCollision, rectangleBounds } from "@/db/floors/layout-collision";
 
 export type Box = { x: number; y: number; width: number; length: number };
 export function itemBounds(item: Box & { rotation?: number }): Box {
-  const radians = (item.rotation ?? 0) * Math.PI / 180;
-  const width = Math.abs(item.width * Math.cos(radians)) + Math.abs(item.length * Math.sin(radians));
-  const length = Math.abs(item.width * Math.sin(radians)) + Math.abs(item.length * Math.cos(radians));
-  return { x: item.x + (item.width - width) / 2, y: item.y + (item.length - length) / 2, width, length };
+  return rectangleBounds(item);
 }
 export function slotsInBox(floor: Floor, box: Box): string[] {
   return floor.slots.filter((slot) => {
@@ -23,7 +21,7 @@ export function itemsInBox(floor: Floor, box: Box): string[] {
   }).map((item) => item.id);
 }
 /** One shared delta keeps the arrangement intact, including at floor edges. */
-export function moveSelection(floor: Floor, ids: readonly string[], dx: number, dy: number, snap = true): Floor {
+export function previewSelectionMove(floor: Floor, ids: readonly string[], dx: number, dy: number, snap = true): Floor {
   const selected = [...floor.slots, ...floor.objects].filter((item) => ids.includes(item.id));
   if (!selected.length || !Number.isFinite(dx) || !Number.isFinite(dy)) return floor;
   let minX = -Infinity, minY = -Infinity, maxX = Infinity, maxY = Infinity;
@@ -44,6 +42,11 @@ export function moveSelection(floor: Floor, ids: readonly string[], dx: number, 
   const move = <T extends Box & { id: string }>(item: T): T => ids.includes(item.id) ? { ...item, x: Math.round((item.x + dx) * 1e6) / 1e6, y: Math.round((item.y + dy) * 1e6) / 1e6 } : item;
   return { ...floor, slots: floor.slots.map(move), objects: floor.objects.map(move) };
 }
+/** Reject the whole transaction, including selected objects, if any slot collides. */
+export function moveSelection(floor: Floor, ids: readonly string[], dx: number, dy: number, snap = true): Floor {
+  const next = previewSelectionMove(floor, ids, dx, dy, snap);
+  return newSlotCollision(floor, next) ? floor : next;
+}
 export function deleteSelection(floor: Floor, ids: readonly string[]): Floor {
   if (![...floor.slots, ...floor.objects].some((item) => ids.includes(item.id))) return floor;
   return { ...floor, slots: floor.slots.filter((slot) => !ids.includes(slot.id)), objects: floor.objects.filter((object) => !ids.includes(object.id)) };
@@ -54,11 +57,10 @@ export function pasteSelection(floor: Floor, slots: readonly Slot[], types: read
   for (const source of slots) {
     const type = types.find((item) => item.id === source.type);
     if (!type) return { floor, ids: [] };
-    const point = positionOnFloor(floor, { ...source, width: type.width, length: type.length }, source.x, source.y, snap);
-    if (!point) return { floor, ids: [] };
     const id = nextSlotId(next, source.id.replace(/-\d+$/, ""));
-    const copy: Slot = { ...source, ...point, id, width: type.width, length: type.length, status: "unknown", note: undefined };
+    const copy: Slot = { ...source, id, width: type.width, length: type.length, status: "unknown", note: undefined };
     next = { ...next, slots: [...next.slots, copy] }; ids.push(id);
   }
-  return { floor: moveSelection(next, ids, 1, 1, snap), ids };
+  const copies = findCopyPlacement(floor, next.slots.slice(floor.slots.length), snap);
+  return copies ? { floor: { ...floor, slots: [...floor.slots, ...copies] }, ids } : { floor, ids: [] };
 }

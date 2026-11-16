@@ -74,7 +74,7 @@ export function projectLayout(source: readonly Building[], types: readonly SlotT
 }
 
 export type CapacityViolation = { building: string; type: string; limit: number; used: number; requested: number };
-export function capacityViolation(before: readonly Building[], after: readonly Building[], totals: Readonly<Record<string, number>>): CapacityViolation | null {
+export function capacityViolation(before: readonly Building[], after: readonly Building[], totals: Readonly<Record<string, number>>, restoredDefaults: readonly Building[] = []): CapacityViolation | null {
   const counts = (building: Building | undefined) => {
     const result: Record<string, number> = {};
     building?.floors.forEach((floor) => floor.slots.forEach((slot) => { result[slot.type] = (result[slot.type] ?? 0) + 1; }));
@@ -82,9 +82,11 @@ export function capacityViolation(before: readonly Building[], after: readonly B
   };
   for (const building of after) {
     const previous = counts(before.find((item) => item.id === building.id));
+    const defaults = counts(restoredDefaults.find((item) => item.id === building.id));
     const next = counts(building);
     for (const [type, requested] of Object.entries(next)) {
-      const used = previous[type] ?? 0;
+      // A confirmed Restore may reinstate seed counts; further growth still obeys Settings.
+      const used = Math.max(previous[type] ?? 0, defaults[type] ?? 0);
       const limit = slotCapacity(totals, type);
       // Existing over-capacity layouts remain editable/deletable; never allow the excess to grow.
       if (requested > limit && requested > used) return { building: building.name, type, limit, used, requested };

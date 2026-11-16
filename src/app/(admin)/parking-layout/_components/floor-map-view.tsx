@@ -13,7 +13,8 @@ import { cn } from "@/utils/cn";
 
 import { SlotStatusBadge, SlotTypeIcon } from "./floor-overview";
 import { GRID_SIZE_METRES, PIXELS_PER_METRE, positionOnFloor } from "./parking-grid";
-import { moveSelection, itemsInBox, type Box } from "./parking-selection";
+import { previewSelectionMove, itemsInBox, type Box } from "./parking-selection";
+import { COLLISION_ERROR, newSlotCollision, sameGeometry } from "@/db/floors/layout-collision";
 
 /** Floor geometry follows the design's scale: one metre is sixteen pixels. */
 const UNIT = PIXELS_PER_METRE;
@@ -52,6 +53,7 @@ export type FloorMapViewProps = {
   snap?: boolean;
   edit?: boolean;
   onMove?: (id: string, x: number, y: number) => void;
+  onInvalidMove?: (reason: string) => void;
   onPlace?: (x: number, y: number) => void;
   pan?: boolean;
   className?: string;
@@ -59,6 +61,7 @@ export type FloorMapViewProps = {
 
 type Point = { x: number; y: number };
 type Drag = {
+  source: Floor;
   item: Slot | LayoutObject;
   start: Point;
   pointerId: number;
@@ -67,7 +70,18 @@ type Drag = {
   ids: readonly string[];
   dx: number;
   dy: number;
+  invalid: boolean;
 };
+
+function dragSourceChanged(drag: Drag, floor: Floor): boolean {
+  if (drag.source.id !== floor.id || drag.source.width !== floor.width || drag.source.length !== floor.length) return true;
+  const current = new Map([...floor.slots, ...floor.objects].map((item) => [item.id, item]));
+  return [...drag.source.slots, ...drag.source.objects].filter((item) => drag.ids.includes(item.id)).some((item) => {
+    const latest = current.get(item.id);
+    return !latest || !sameGeometry(item, latest);
+  });
+}
+const DRAG_CHANGED = "ผังถูกเปลี่ยนจากอีกแท็บระหว่างลาก ยกเลิกการลากแล้ว กรุณาเลือกตำแหน่งจากผังล่าสุด";
 
 function floorPoint(svg: SVGSVGElement, clientX: number, clientY: number): Point | null {
   const transform = svg.getScreenCTM();
@@ -128,7 +142,7 @@ function Transit({ object, stairs }: { object: LayoutObject; stairs: boolean }) 
 /** Theme-aware floor map shared by the view and editor of this page. */
 export function FloorMapView({
   floor, selectedId, selectedIds = selectedId ? [selectedId] : [], onSelect, onSelectMany, onMoveMany, marquee = false, types = [], statuses = [], zoom = 1,
-  grid = false, snap = true, edit = false, onMove, onPlace, pan = false, className,
+  grid = false, snap = true, edit = false, onMove, onInvalidMove, onPlace, pan = false, className,
 }: FloorMapViewProps) {
   const slotTypes = useSlotTypes();
   const gridId = useId().replace(/:/g, "");
@@ -139,6 +153,7 @@ export function FloorMapView({
   const [box, setBox] = useState<(Box & { additive: boolean }) | null>(null);
   const [groupPreview, setGroupPreview] = useState<Floor | null>(null);
   const [preview, setPreview] = useState<{ id: string; point: Point } | null>(null);
+  const [invalidIds, setInvalidIds] = useState<readonly string[]>([]);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const selected = floor.slots.find((slot) => slot.id === selectedId);
   const selectedType = slotTypes.find((type) => type.id === selected?.type);
@@ -173,7 +188,8 @@ export function FloorMapView({
     }
     const ids = selectedIds.includes(item.id) ? selectedIds : [item.id];
     if (!selectedIds.includes(item.id)) select(item.id);
-    drag.current = { item, start: point, pointerId: event.pointerId, next: { x: item.x, y: item.y }, moved: false, ids, dx: 0, dy: 0 };
+    drag.current = { source: floor, item, start: point, pointerId: event.pointerId, next: { x: item.x, y: item.y }, moved: false, ids, dx: 0, dy: 0, invalid: false };
+    setInvalidIds([]);
     svgRef.current.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent<SVGSVGElement>) => {
@@ -187,18 +203,23 @@ export function FloorMapView({
     }
     const current = drag.current;
     if (!current) return;
+    if (dragSourceChanged(current, floor)) { finishMove(event, true); onInvalidMove?.(DRAG_CHANGED); return; }
     const point = floorPoint(event.currentTarget, event.clientX, event.clientY);
     if (!point) return;
     if (current.ids.length > 1 && onMoveMany) {
-      const nextFloor = moveSelection(floor, current.ids, point.x - current.start.x, point.y - current.start.y, snap);
+      const nextFloor = previewSelectionMove(floor, current.ids, point.x - current.start.x, point.y - current.start.y, snap);
       const moved = [...nextFloor.slots, ...nextFloor.objects].find((item) => item.id === current.item.id)!;
       current.dx = moved.x - current.item.x; current.dy = moved.y - current.item.y;
       current.moved ||= Math.abs(current.dx) + Math.abs(current.dy) > 0.05;
+      current.invalid = newSlotCollision(floor, nextFloor) !== null;
+      setInvalidIds(current.invalid ? current.ids : []);
       setGroupPreview(nextFloor); return;
     }
     const next = positionOnFloor(floor, current.item, current.item.x + point.x - current.start.x, current.item.y + point.y - current.start.y, snap);
     if (!next) return;
     current.next = next;
+    current.invalid = newSlotCollision(floor, { slots: floor.slots.map((slot) => slot.id === current.item.id ? { ...slot, ...next } : slot) }) !== null;
+    setInvalidIds(current.invalid ? current.ids : []);
     current.moved ||= Math.abs(next.x - current.item.x) + Math.abs(next.y - current.item.y) > 0.05;
     if (current.moved) setPreview({ id: current.item.id, point: current.next });
   };
@@ -219,10 +240,13 @@ export function FloorMapView({
     drag.current = null;
     setPreview(null);
     setGroupPreview(null);
+    setInvalidIds([]);
     if (!current) return;
     if (event.currentTarget.hasPointerCapture(current.pointerId)) event.currentTarget.releasePointerCapture(current.pointerId);
     if (!cancelled && current.moved) {
       skipClick.current = true;
+      if (dragSourceChanged(current, floor)) { onInvalidMove?.(DRAG_CHANGED); return; }
+      if (current.invalid) { onInvalidMove?.(COLLISION_ERROR); return; }
       if (current.ids.length > 1 && onMoveMany) onMoveMany(current.ids, current.dx, current.dy);
       else onMove?.(current.item.id, current.next.x, current.next.y);
     }
@@ -232,7 +256,7 @@ export function FloorMapView({
       if (event.key !== "Escape") return;
       const pointer = boxDrag.current?.pointerId ?? drag.current?.pointerId;
       if (pointer !== undefined && svgRef.current?.hasPointerCapture(pointer)) svgRef.current.releasePointerCapture(pointer);
-      boxDrag.current = null; drag.current = null; setBox(null); setPreview(null); setGroupPreview(null);
+      boxDrag.current = null; drag.current = null; setBox(null); setPreview(null); setGroupPreview(null); setInvalidIds([]);
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
@@ -315,9 +339,10 @@ export function FloorMapView({
                 {slot.id.length > Math.max(3, Math.floor((w - 6) / 6)) ? `${slot.id.slice(0, Math.max(2, Math.floor((w - 6) / 6) - 1))}…` : slot.id}
               </text>
               <Icon x={x + w / 2 - 9} y={y + h / 2 + 1} size={18} aria-hidden className={status.icon} />
-              {highlighted.includes(slot.id) && (
+              {(highlighted.includes(slot.id) || invalidIds.includes(slot.id)) && (
                 <rect x={x - 3} y={y - 3} width={w + 6} height={h + 6} rx={6} strokeWidth={2}
-                  pointerEvents="none" className="fill-none stroke-primary" />
+                  strokeDasharray={invalidIds.includes(slot.id) ? "4 3" : undefined}
+                  pointerEvents="none" className={cn("fill-none", invalidIds.includes(slot.id) ? "stroke-danger" : "stroke-primary")} />
               )}
             </g>
           );
@@ -355,12 +380,13 @@ export function FloorMapView({
               pointerEvents="all" className="fill-none stroke-transparent group-hover:stroke-primary group-focus-visible:stroke-primary" />
             {highlighted.includes(object.id) && (
               <rect x={px(object.x) - 3} y={px(object.y) - 3} width={px(object.width) + 6} height={px(object.length) + 6}
-                rx={6} strokeWidth={2} pointerEvents="none" className="fill-none stroke-primary" />
+                rx={6} strokeWidth={2} strokeDasharray={invalidIds.includes(object.id) ? "4 3" : undefined} pointerEvents="none" className={cn("fill-none", invalidIds.includes(object.id) ? "stroke-danger" : "stroke-primary")} />
             )}
           </g>
         ))}
         {box && <rect x={px(box.x)} y={px(box.y)} width={px(box.width)} height={px(box.length)} strokeWidth={1.5} pointerEvents="none" className="fill-primary-soft stroke-primary opacity-50" />}
       </svg>
+      {invalidIds.length > 0 && <p role="status" className={cn("pointer-events-none absolute inset-x-0 bottom-0 rounded-lg border border-danger bg-surface px-3 py-2 text-label text-danger")}>{COLLISION_ERROR} · ปล่อยเมาส์เพื่อกลับตำแหน่งเดิม</p>}
 
       {selected && !edit && dismissed !== selected.id && (
         <div role="dialog" aria-label={`รายละเอียดช่องจอด ${selected.id}`}
@@ -390,6 +416,7 @@ export function FloorMapView({
               <dd><SlotStatusBadge status={selected.status} /></dd>
             </div>
           </dl>
+          <p className={cn("text-caption text-fg-3")}>สถานะจำลองสำหรับทดสอบ ไม่ใช่ข้อมูล Sensor หรือ Session จริง</p>
         </div>
       )}
     </div>

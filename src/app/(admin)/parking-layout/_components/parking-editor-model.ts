@@ -1,8 +1,9 @@
 import { SLOT_STATUSES, type Building, type Floor, type Slot } from "@/db/floors/floors";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
-import { GRID_SIZE_METRES, positionOnFloor } from "./parking-grid";
+import { positionOnFloor } from "./parking-grid";
 import { MAX_SLOT_ID_LENGTH } from "@/db/floors/layout-settings";
+import { findCopyPlacement, newSlotCollision } from "@/db/floors/layout-collision";
 
 /** A fresh draft, including nested slots and objects; never mutate frozen seed. */
 export function cloneBuildings(buildings: readonly Building[]): Building[] {
@@ -92,6 +93,7 @@ export function updateSlot(floor: Floor, id: string, patch: Partial<Slot>, snap 
     const position = positionOnFloor(floor, next, next.x, next.y, snap);
     if (!position) return floor;
     Object.assign(next, position);
+    if (newSlotCollision(floor, { slots: floor.slots.map((slot) => slot.id === id ? next : slot) })) return floor;
   }
   if (Object.keys(next).every((key) => next[key as keyof Slot] === original[key as keyof Slot])) return floor;
   return { ...floor, slots: floor.slots.map((slot) => slot.id === id ? next : slot) };
@@ -117,7 +119,8 @@ export function addSlot(floor: Floor, type: SlotType, x: number, y: number, pref
     // A newly drawn slot has no sensor reading yet.
     status: "unknown",
   };
-  return { ...floor, slots: [...floor.slots, slot] };
+  const next = { ...floor, slots: [...floor.slots, slot] };
+  return newSlotCollision(floor, next) ? floor : next;
 }
 
 export function deleteSlot(floor: Floor, id: string): Floor {
@@ -128,8 +131,7 @@ export function deleteSlot(floor: Floor, id: string): Floor {
 export function duplicateSlot(floor: Floor, id: string, snap = true): Floor {
   const slot = floor.slots.find((item) => item.id === id);
   if (!slot) return floor;
-  const offset = GRID_SIZE_METRES * 2;
-  const position = positionOnFloor(floor, slot, slot.x + offset, slot.y + offset, snap);
+  const position = positionOnFloor(floor, slot, slot.x, slot.y, snap);
   if (!position) return floor;
   const duplicate: Slot = {
     ...slot,
@@ -138,5 +140,6 @@ export function duplicateSlot(floor: Floor, id: string, snap = true): Floor {
     status: "unknown",
     note: undefined,
   };
-  return { ...floor, slots: [...floor.slots, duplicate] };
+  const copies = findCopyPlacement(floor, [duplicate], snap);
+  return copies ? { ...floor, slots: [...floor.slots, ...copies] } : floor;
 }

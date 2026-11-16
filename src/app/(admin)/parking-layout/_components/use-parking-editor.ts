@@ -3,25 +3,24 @@
 import { useMemo, useRef, useState } from "react";
 
 import type { Building } from "@/db/floors/floors";
-import { getParkingLayout, resolveParkingLayout, restoreDefaultParkingLayout, saveParkingLayout, useParkingLayout } from "@/db/floors/parking-layout-store";
-import { getStoredSlotTypes, useSlotTypes } from "@/db/slot-types/slot-types-store";
-import { getParkingLotTypes, useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
-import { projectLayout, slotTypeBuildingViolation, SLOT_TYPE_BUILDING_ERROR } from "@/db/floors/layout-settings";
+import { defaultParkingLayoutDraft, getLatestParkingLayout, parkingLayoutChangeError, persistParkingLayout, resolveParkingLayout, useParkingLayout } from "@/db/floors/parking-layout-store";
+import { useSlotTypes } from "@/db/slot-types/slot-types-store";
+import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
+import { projectLayout } from "@/db/floors/layout-settings";
+import { conflictMessage, layoutsEqual, mergeParkingLayouts } from "@/db/floors/layout-merge";
 
 import { cloneBuildings } from "./parking-editor-model";
 
 type Layout = readonly Building[];
-type History = { frames: readonly Layout[]; cursor: number; baseline: string; developer: boolean };
+type History = { frames: readonly Layout[]; cursor: number; baseline: Layout | null; developer: boolean; restoredDefaults: Layout | null };
 type Options = {
   onPersist: (before: Layout, after: Layout, detail: string) => void;
   onError: (message: string) => void;
-  validate?: (before: Layout, after: Layout) => boolean;
+  validate?: (before: Layout, after: Layout, restoredDefaults?: Layout) => boolean;
 };
-const emptyHistory = (): History => ({ frames: [], cursor: -1, baseline: "", developer: false });
-const equal = (a: Layout, b: Layout) => a === b || JSON.stringify(a) === JSON.stringify(b);
-const SAVE_ERROR = "ไม่สามารถบันทึกผังลง Browser Storage ได้ กรุณาตรวจสอบพื้นที่หรือสิทธิ์การจัดเก็บข้อมูล";
+const emptyHistory = (): History => ({ frames: [], cursor: -1, baseline: null, developer: false, restoredDefaults: null });
 
-/** Normal mode owns a draft; developer mode renders the durable store and persists each transaction. */
+/** Edit and Developer Mode share a draft; only explicit Save publishes it to the durable store. */
 export function useParkingEditor({ onPersist, onError, validate }: Options) {
   const saved = useParkingLayout();
   const types = useSlotTypes();
@@ -32,35 +31,34 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
   const replace = (next: History) => { latest.current = next; setHistory(next); };
   const current = (): Layout => {
     const state = latest.current;
-    return state.developer ? getParkingLayout() : resolveParkingLayout(state.frames[state.cursor] ?? getParkingLayout());
+    return resolveParkingLayout(state.frames[state.cursor] ?? getLatestParkingLayout());
   };
-  const draft = history.developer ? saved : history.frames[history.cursor] ?? saved;
+  const draft = history.frames[history.cursor] ?? saved;
   const buildings = useMemo(() => projectLayout(draft, types, lots), [draft, types, lots]);
-  const changed = !history.developer && history.cursor >= 0 && JSON.stringify(draft) !== history.baseline;
-  const validBuildingTypes = (layout: Layout) => {
-    if (!slotTypeBuildingViolation(layout, getStoredSlotTypes(), getParkingLotTypes())) return true;
-    onError(SLOT_TYPE_BUILDING_ERROR);
-    return false;
+  const changed = history.cursor >= 0 && !layoutsEqual(draft, history.baseline);
+  const validChange = (before: Layout, after: Layout, restoredDefaults?: Layout) => {
+    if (validate && !validate(before, after, restoredDefaults)) return false;
+    const error = parkingLayoutChangeError(before, after, restoredDefaults);
+    if (!error) return true;
+    onError(error); return false;
   };
 
   const begin = () => {
     if (latest.current.developer) return;
-    const data = getParkingLayout();
-    replace({ frames: [cloneBuildings(data)], cursor: 0, baseline: JSON.stringify(data), developer: false });
+    const data = cloneBuildings(getLatestParkingLayout());
+    replace({ frames: [data], cursor: 0, baseline: data, developer: false, restoredDefaults: null });
   };
-  const apply = (transform: (source: Layout) => Layout, detail = "แก้ไขผังที่จอด"): boolean => {
+  const apply = (transform: (source: Layout) => Layout, _detail = "แก้ไขผังที่จอด"): boolean => {
+    void _detail; // Draft actions are audited together only after explicit Save succeeds.
     const before = current();
     const after = transform(before);
-    if (equal(before, after)) return false;
-    if (!validBuildingTypes(after)) return false;
-    if (validate && !validate(before, after)) return false;
+    if (layoutsEqual(before, after)) return false;
+    if (!validChange(before, after)) return false;
     const state = latest.current;
-    if (state.developer && !saveParkingLayout(after)) { onError(SAVE_ERROR); return false; }
-    // A storage event from another tab invalidates the old undo branch rather than overwriting it.
-    const aligned = state.cursor >= 0 && equal(resolveParkingLayout(state.frames[state.cursor]), before);
+    // Undo/Redo touch only the draft. Save merges its original baseline with the latest store.
+    const aligned = state.cursor >= 0 && layoutsEqual(resolveParkingLayout(state.frames[state.cursor]), before);
     const frames = aligned ? state.frames.slice(0, state.cursor + 1) : [cloneBuildings(before)];
-    replace({ ...state, frames: [...frames, after], cursor: frames.length, baseline: state.baseline || JSON.stringify(before) });
-    if (state.developer) onPersist(before, after, detail);
+    replace({ ...state, frames: [...frames, after], cursor: frames.length, baseline: state.baseline ?? cloneBuildings(before) });
     return true;
   };
   const travel = (direction: -1 | 1): boolean => {
@@ -68,44 +66,43 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
     const cursor = state.cursor + direction;
     if (cursor < 0 || cursor >= state.frames.length) return false;
     const before = current();
-    if (state.developer && !equal(before, resolveParkingLayout(state.frames[state.cursor]))) {
-      replace({ ...state, frames: [cloneBuildings(before)], cursor: 0 });
-      onError("ผังถูกเปลี่ยนจากแท็บอื่น ประวัติย้อนกลับถูกล้างแล้ว กรุณาลองใหม่");
-      return false;
-    }
     const after = resolveParkingLayout(state.frames[cursor]);
-    if (!validBuildingTypes(after)) return false;
-    if (validate && !validate(before, after)) return false;
-    if (state.developer && !saveParkingLayout(after)) { onError(SAVE_ERROR); return false; }
+    if (!validChange(before, after)) return false;
     replace({ ...state, cursor });
-    if (state.developer) onPersist(before, after, direction === -1 ? "Developer: ย้อนกลับ" : "Developer: ทำซ้ำ");
     return true;
   };
   const save = (): boolean => {
-    const before = getParkingLayout();
-    const after = current();
-    if (!validBuildingTypes(after)) return false;
-    if (validate && !validate(before, after)) return false;
-    if (!saveParkingLayout(after)) { onError(SAVE_ERROR); return false; }
-    replace({ ...latest.current, frames: [cloneBuildings(after)], cursor: 0, baseline: JSON.stringify(after) });
-    onPersist(before, after, "บันทึกผังที่จอด");
+    const state = latest.current;
+    const before = getLatestParkingLayout();
+    const base = resolveParkingLayout(state.baseline ?? before);
+    const merged = mergeParkingLayouts(base, current(), before);
+    if (!merged.layout) { onError(conflictMessage(merged.conflicts, base)); return false; }
+    const after = resolveParkingLayout(merged.layout);
+    const defaults = state.restoredDefaults ? resolveParkingLayout(state.restoredDefaults) : undefined;
+    if (!validChange(before, after, defaults)) return false;
+    const result = persistParkingLayout(after, before, defaults);
+    if (!result.ok) { onError(result.error); return false; }
+    const data = cloneBuildings(result.layout);
+    replace({ ...state, frames: [data], cursor: 0, baseline: data, restoredDefaults: null });
+    if (!layoutsEqual(before, result.layout)) onPersist(before, result.layout, state.developer ? "Developer: บันทึกผังที่จอด" : "บันทึกผังที่จอด");
     return true;
   };
   const enableDeveloper = () => {
-    const data = getParkingLayout();
-    replace({ frames: [cloneBuildings(data)], cursor: 0, baseline: JSON.stringify(data), developer: true });
+    const state = latest.current;
+    if (state.cursor >= 0) { replace({ ...state, developer: true }); return; }
+    const data = cloneBuildings(getLatestParkingLayout());
+    replace({ frames: [data], cursor: 0, baseline: data, developer: true, restoredDefaults: null });
   };
   const exitDeveloper = () => {
-    const data = getParkingLayout();
-    replace({ frames: [cloneBuildings(data)], cursor: 0, baseline: JSON.stringify(data), developer: false });
+    const data = cloneBuildings(getLatestParkingLayout());
+    replace({ frames: [data], cursor: 0, baseline: data, developer: false, restoredDefaults: null });
   };
   const restore = (): boolean => {
     if (!latest.current.developer) return false;
-    const before = getParkingLayout();
-    if (!restoreDefaultParkingLayout()) { onError(SAVE_ERROR); return false; }
-    const after = getParkingLayout();
-    replace({ frames: [cloneBuildings(after)], cursor: 0, baseline: JSON.stringify(after), developer: true });
-    onPersist(before, after, "Developer: Restore Default Parking Layout");
+    const restored = defaultParkingLayoutDraft();
+    if (!restored.ok) { onError(restored.error); return false; }
+    const after = cloneBuildings(restored.layout);
+    replace({ frames: [after], cursor: 0, baseline: latest.current.baseline ?? cloneBuildings(getLatestParkingLayout()), developer: true, restoredDefaults: after });
     return true;
   };
 
@@ -115,6 +112,9 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
     begin, apply, save, enableDeveloper, exitDeveloper, restore, current,
     undo: () => travel(-1), redo: () => travel(1),
     discard: () => replace(emptyHistory()),
-    resetDraft: begin,
+    resetDraft: () => {
+      const data = cloneBuildings(getLatestParkingLayout());
+      replace({ frames: [data], cursor: 0, baseline: data, developer: latest.current.developer, restoredDefaults: null });
+    },
   };
 }

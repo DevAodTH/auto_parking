@@ -49,7 +49,8 @@ function selectionParam(value: string | string[] | undefined): string[] {
 function ToolButton({ icon: Icon, label, active, disabled, onClick, children }: {
   icon?: LucideIcon; label: string; active?: boolean; disabled?: boolean; onClick: () => void; children?: ReactNode;
 }) {
-  return <Button variant="ghost" size="sm" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn("size-8 shrink-0 px-0", active && "bg-primary-soft text-primary hover:bg-primary-soft")}>{Icon && <Icon size={16} aria-hidden />}{children}</Button>;
+  const shortcut = ({ คัดลอก: "Ctrl/Cmd+C", วางสำเนา: "Ctrl/Cmd+V", ลบวัตถุที่เลือก: "Delete / Backspace", ย้อนกลับ: "Ctrl/Cmd+Z", ทำซ้ำ: "Ctrl/Cmd+Shift+Z / Ctrl/Cmd+Y" } as Record<string, string>)[label];
+  return <Button variant="ghost" size="sm" aria-label={label} title={shortcut ? `${label} · ${shortcut}` : label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn("size-8 shrink-0 px-0", active && "bg-primary-soft text-primary hover:bg-primary-soft")}>{Icon && <Icon size={16} aria-hidden />}{children}</Button>;
 }
 
 /** A page-local editor: drafts stay separate from the persisted snapshot until Save. */
@@ -67,9 +68,9 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
   const [floorOpen, setFloorOpen] = useState(false);
   const [deleteFloorTarget, setDeleteFloorTarget] = useState<{ buildingId: string; floorId: string; name: string; slots: number; objects: number } | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [discardTarget, setDiscardTarget] = useState<"view" | "developer">("view");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
-  const [developerOpen, setDeveloperOpen] = useState(false);
   const [limitError, setLimitError] = useState<CapacityViolation | null>(null);
   const [toast, setToast] = useState({ open: false, title: "", error: false });
   const notify = (title: string, error = false) => setToast({ open: true, title, error });
@@ -77,8 +78,8 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
     const total = (data: readonly Building[]) => data.reduce((sum, item) => sum + item.floors.reduce((count, level) => count + level.slots.length, 0), 0);
     audit({ action: "แก้ไข", page: "Parking Layout", actor: actor.username, role: actor.role === "superadmin" ? "Superadmin" : "Admin", target: "ผังที่จอด", detail, result: "บันทึกสำเร็จ", ip: "127.0.0.1", device: describeUserAgent(navigator.userAgent).label, changes: [{ field: "จำนวนช่องจอดทั้งหมด", before: String(total(before)), after: String(total(after)) }] });
   };
-  const editor = useParkingEditor({ onPersist: recordChange, onError: (message) => notify(message, true), validate: (before, after) => {
-    const violation = capacityViolation(before, after, getStoredSettings().totalSlotsByType);
+  const editor = useParkingEditor({ onPersist: recordChange, onError: (message) => notify(message, true), validate: (before, after, restoredDefaults) => {
+    const violation = capacityViolation(before, after, getStoredSettings().totalSlotsByType, restoredDefaults);
     if (violation) { setLimitError(violation); return false; }
     return true;
   } });
@@ -152,19 +153,21 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
     if (editor.save()) notify("บันทึกผังที่จอดสำเร็จ");
   };
   const enterDeveloper = () => {
-    editor.enableDeveloper(); clearTemporaryState(); setDeveloperOpen(false);
+    editor.enableDeveloper(); clearTemporaryState();
     change({ mode: "edit", slot: undefined });
   };
-  const secret = useHiddenDeveloperMode(developer, () => {
-    if (changed) setDeveloperOpen(true);
-    else enterDeveloper();
-  });
+  const secret = useHiddenDeveloperMode(developer, enterDeveloper);
+  const exitDeveloper = () => { editor.exitDeveloper(); clearTemporaryState(); secret.reset(); change({ slot: undefined }); };
+  const requestExitDeveloper = () => {
+    if (changed) { setDiscardTarget("developer"); setDiscardOpen(true); }
+    else exitDeveloper();
+  };
   const restore = () => {
     if (!editor.restore()) return;
     clearTemporaryState(); setRestoreOpen(false); setZoom(1); setGrid(true); setSnap(true); setPlaceType("car");
     const defaults = editor.current()[0];
     change({ mode: "edit", building: defaults.id, floor: defaults.floors[0].name, slot: undefined, type: undefined, status: undefined, q: undefined, tab: "slots" });
-    notify("คืนค่าผังที่จอดเริ่มต้นและบันทึกแล้ว");
+    notify("คืนค่าผังเริ่มต้นในฉบับร่างแล้ว กดบันทึกเพื่อใช้การเปลี่ยนแปลง");
   };
   const mutateSlot = (patch: Partial<Slot>) => {
     if (!selected) return;
@@ -174,14 +177,18 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
       patch = { ...patch, width: type.width, length: type.length };
       if (!positionOnFloor(floor, { ...selected, width: type.width, length: type.length }, selected.x, selected.y, snap)) { notify("ขนาดช่องจอดประเภทนี้ไม่พอดีกับพื้นที่ชั้น กรุณาตรวจสอบ System Settings", true); return; }
     }
-    if (commit((current) => updateSlot(current, selected.id, patch, snap), `แก้ไขช่อง ${selected.id}`) && patch.id) select(patch.id.trim().toUpperCase());
+    if (commit((current) => {
+      const next = updateSlot(current, selected.id, patch, snap);
+      if (next === current && ["x", "y", "width", "length", "rotation"].some((key) => key in patch && patch[key as keyof Slot] !== current.slots.find((slot) => slot.id === selected.id)?.[key as keyof Slot])) notify("แก้ไขตำแหน่งไม่ได้: ช่องจอดซ้อนกันหรือขนาดไม่พอดีกับพื้นที่", true);
+      return next;
+    }, `แก้ไขช่อง ${selected.id}`) && patch.id) select(patch.id.trim().toUpperCase());
   };
   const copy = () => { if (selectedSlots.length && selectedSlots.length === selectedIds.length) { clipboard.current = selectedSlots.map((slot) => ({ ...slot })); setCanPaste(true); } };
   const pasteSlots = (sources: readonly Slot[], detail: string) => {
     if (!sources.length) return;
     if (sources.some((slot) => !buildingTypes.some((type) => type.id === slot.type))) { notify(SLOT_TYPE_BUILDING_ERROR, true); return; }
     let created: string[] = [];
-    if (commit((current) => { const result = pasteSelection(current, sources, buildingTypes, snap); created = result.ids; if (!created.length) notify("ขนาดช่องจอดเกินพื้นที่ชั้นนี้", true); return result.floor; }, detail)) selectMany(created);
+    if (commit((current) => { const result = pasteSelection(current, sources, buildingTypes, snap); created = result.ids; if (!created.length) notify("ไม่พบพื้นที่ว่างสำหรับวางสำเนาทั้งชุด กรุณาลดจำนวนช่องหรือเพิ่มพื้นที่ชั้น", true); return result.floor; }, detail)) selectMany(created);
   };
   const duplicate = () => {
     if (selectedSlots.length === selectedIds.length) pasteSlots(selectedSlots, `ทำสำเนาช่องจอด ${selectedSlots.length} ช่อง`);
@@ -208,7 +215,7 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
       let id = "";
       if (commit((current) => {
         const next = addSlot(current, type, x, y, current.slots.length ? "E" : "A", snap);
-        if (next === current) { notify("ขนาดช่องจอดเกินพื้นที่ชั้นนี้", true); return current; }
+        if (next === current) { notify("วางช่องจอดไม่ได้: ช่องจอดซ้อนกันหรือขนาดไม่พอดีกับพื้นที่", true); return current; }
         id = next.slots[next.slots.length - 1].id; return next;
       }, "เพิ่มช่องจอด")) select(id);
     } else {
@@ -238,13 +245,13 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
       return { ...current, objects: current.objects.map((item) => item.id === id ? { ...item, ...position } : item) };
     }, `ย้าย ${id}`);
   };
-  const rotate = () => {
-    if (selected) mutateSlot({ rotation: (selected.rotation + 90) % 360 });
+  const rotate = (degrees: number) => {
+    if (selected) mutateSlot({ rotation: (selected.rotation + degrees + 360) % 360 });
     else if (selectedObject) {
       commit((current) => {
         const object = current.objects.find((item) => item.id === selectedObject.id);
         if (!object) return current;
-        const rotated = { ...object, rotation: ((object.rotation ?? 0) + 90) % 360 };
+        const rotated = { ...object, rotation: ((object.rotation ?? 0) + degrees + 360) % 360 };
         const position = positionOnFloor(current, rotated, rotated.x, rotated.y, snap);
         return position ? { ...current, objects: current.objects.map((item) => item.id === rotated.id ? { ...rotated, ...position } : item) } : current;
       }, `หมุน ${selectedObject.id}`);
@@ -253,7 +260,7 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
   useEditorShortcuts(mode === "edit", {
     copy, paste, remove: requestDelete, duplicate,
     undo: () => editor.undo(), redo: () => editor.redo(),
-    save: () => { if (!developer && changed) save(); },
+    save: () => { if (changed) save(); },
     selectAll: () => selectMany(floor.slots.map((slot) => slot.id)),
     clear: () => { selectMany([]); setTool("select"); },
   });
@@ -270,9 +277,9 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
           {mode === "edit" && <ToolButton icon={Trash2} label={building.floors.length <= 1 ? "ลบชั้น (อาคารต้องเหลืออย่างน้อย 1 ชั้น)" : "ลบชั้นนี้"} disabled={building.floors.length <= 1} onClick={() => setDeleteFloorTarget({ buildingId: building.id, floorId: floor.id, name: `${building.name} · ${floor.name}`, slots: floor.slots.length, objects: floor.objects.length })} />}
           <div className={cn("flex-1")} />
           <ParkingFilters key={building.id} floor={floor} slotTypes={buildingTypes} types={types} statuses={statuses} onApply={(nextTypes, nextStatuses) => change({ type: nextTypes.join(","), status: nextStatuses.join(",") })} />
-          <div data-parking-mode-control><SegmentedControl aria-label="โหมดผังที่จอด" options={[{ value: "view", label: "ดูผัง", icon: Eye }, { value: "edit", label: "แก้ไขผัง", icon: Pencil }]} value={mode} onChange={(next) => { if (next === "edit") beginEdit(); else if (changed) setDiscardOpen(true); else leaveEdit(); }} /></div>
+          <div data-parking-mode-control><SegmentedControl aria-label="โหมดผังที่จอด" options={[{ value: "view", label: "ดูผัง", icon: Eye }, { value: "edit", label: "แก้ไขผัง", icon: Pencil }]} value={mode} onChange={(next) => { if (next === "edit") beginEdit(); else if (changed) { setDiscardTarget("view"); setDiscardOpen(true); } else leaveEdit(); }} /></div>
         </header>
-        {developer && <DeveloperToolbar slot={selected} onStatus={(status) => mutateSlot({ status })} onRestore={() => setRestoreOpen(true)} onExit={() => { editor.exitDeveloper(); clearTemporaryState(); secret.reset(); change({ slot: undefined }); }} />}
+        {developer && <DeveloperToolbar slot={selected} changed={changed} onSave={save} onStatus={(status) => mutateSlot({ status })} onRestore={() => setRestoreOpen(true)} onExit={requestExitDeveloper} />}
         {mode === "edit" && <>
           <div className={cn("flex flex-wrap items-center gap-0.5 border-b border-line bg-surface px-3 py-2")} role="toolbar" aria-label="เครื่องมือแก้ไขผัง">
             <ToolButton icon={SquareParking} label="วางช่องจอด" active={tool === "slot"} disabled={!buildingTypes.length} onClick={() => setTool("slot")} />
@@ -288,7 +295,8 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
             <ToolButton icon={MousePointer2} label="เลือกวัตถุ" active={tool === "select"} onClick={() => setTool("select")} />
             <ToolButton icon={Scan} label="ลากครอบเลือก" active={tool === "marquee"} onClick={() => setTool("marquee")} />
             <ToolButton icon={Hand} label="เลื่อนผัง" active={tool === "pan"} onClick={() => setTool("pan")} />
-            <ToolButton icon={RotateCw} label="หมุน 90 องศา" disabled={!selected && !selectedObject} onClick={rotate} />
+            <ToolButton icon={RotateCcw} label="หมุนซ้าย 90 องศา" disabled={!selected && !selectedObject} onClick={() => rotate(-90)} />
+            <ToolButton icon={RotateCw} label="หมุน 90 องศา" disabled={!selected && !selectedObject} onClick={() => rotate(90)} />
             <ToolButton icon={AlignStartVertical} label="จัดแนวเข้ากริด" disabled={!selected} onClick={() => { if (selected) commit((current) => { const slot = current.slots.find((item) => item.id === selected.id); return slot ? moveSlot(current, slot.id, slot.x, slot.y, true) : current; }); }} />
             <ToolButton icon={Copy} label="คัดลอก" disabled={!selectedSlots.length || selectedSlots.length !== selectedIds.length} onClick={copy} />
             <ToolButton icon={Clipboard} label="วางสำเนา" disabled={!canPaste} onClick={paste} />
@@ -307,9 +315,9 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
           <div ref={viewport} className={cn("flex min-h-0 flex-1 overflow-auto p-6", tool === "pan" && "cursor-grab touch-none")} onPointerDown={startPan} onPointerMove={(event) => { if (!pan.current || !viewport.current) return; viewport.current.scrollLeft = pan.current.left + pan.current.x - event.clientX; viewport.current.scrollTop = pan.current.top + pan.current.y - event.clientY; }} onPointerUp={() => { pan.current = null; }} onPointerCancel={() => { pan.current = null; }}>
             <div className={cn("m-auto flex w-full min-w-0 flex-col gap-3", zoom !== 1 && "w-max shrink-0")}>
               <p className={cn("text-label font-semibold text-fg-2 tabular-nums")}>ชั้น {floor.name} · {floor.width} × {floor.length} ม. · {floor.slots.length} ช่องจอด</p>
-              {mode === "edit" && <p className={cn("text-caption text-fg-2 tabular-nums")}>1 ช่องตาราง = {GRID_SIZE_METRES} × {GRID_SIZE_METRES} ม. · {snap ? "ยึดเข้ากริด" : "วางอิสระ"} · ลากครอบเพื่อเลือกหลายช่อง หรือ Shift + คลิก · Ctrl/Cmd+C คัดลอก · Ctrl/Cmd+V วาง · Delete ลบ</p>}
-              <div className={cn("relative")}>
-                <FloorMapView floor={floor} selectedId={selectedIds[0] ?? null} selectedIds={selectedIds} onSelect={select} onSelectMany={selectMany} marquee={tool === "marquee"} onMoveMany={tool === "select" ? (ids, dx, dy) => { commit((current) => moveSelection(current, ids, dx, dy, snap), `ย้าย ${ids.length} รายการ`); } : undefined} types={types} statuses={statuses} zoom={zoom} grid={mode === "edit" && grid} snap={snap} edit={mode === "edit"} pan={tool === "pan"} onMove={tool === "select" ? moveItem : undefined} onPlace={placementTool ? place : undefined} />
+              {mode === "edit" && <p className={cn("text-caption text-fg-2 tabular-nums")}>1 ช่องตาราง = {GRID_SIZE_METRES} × {GRID_SIZE_METRES} ม. · {snap ? "ยึดเข้ากริด" : "วางอิสระ"} · ลากครอบเพื่อเลือกหลายช่อง หรือ Shift + คลิก </p>}
+              {mode === "edit" && <p className={cn("text-caption text-fg-2")}>คีย์ลัด (คลิกผังก่อน): Ctrl/Cmd+C คัดลอก · V วาง · D ทำสำเนา · A เลือกทุกช่องจอด · S บันทึก · Z ย้อนกลับ · Shift+Z / Y ทำซ้ำ · Delete/Backspace ลบ · Esc ยกเลิกการเลือก (ใช้ได้ทั้งแป้นไทยและอังกฤษ)</p>}<div className={cn("relative")}>
+                <FloorMapView onInvalidMove={(reason) => notify(reason, true)} floor={floor} selectedId={selectedIds[0] ?? null} selectedIds={selectedIds} onSelect={select} onSelectMany={selectMany} marquee={tool === "marquee"} onMoveMany={tool === "select" ? (ids, dx, dy) => { commit((current) => moveSelection(current, ids, dx, dy, snap), `ย้าย ${ids.length} รายการ`); } : undefined} types={types} statuses={statuses} zoom={zoom} grid={mode === "edit" && grid} snap={snap} edit={mode === "edit"} pan={tool === "pan"} onMove={tool === "select" ? moveItem : undefined} onPlace={placementTool ? place : undefined} />
                 {floor.slots.length === 0 && floor.objects.length === 0 && !placementTool && <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-5")}><div className={cn("pointer-events-auto flex max-w-105 flex-col items-center gap-3 rounded-modal border border-line bg-surface p-7 text-center shadow-sm")}>
                   <div className={cn("grid size-14 place-items-center rounded-full", mode === "edit" ? "bg-primary-soft text-primary" : "bg-page text-fg-3")}><SquareParking size={28} aria-hidden /></div>
                   <h2 className={cn("text-lead font-semibold text-fg")}>ชั้น {floor.name} {mode === "edit" ? "ยังไม่มีช่องจอด" : "ยังไม่มีผังที่จอด"}</h2>
@@ -345,12 +353,11 @@ export function ParkingLayoutView({ initialParams, actor }: { initialParams: Par
         if (editor.apply((source) => source.map((item) => item.id === building.id ? { ...item, floors: [...item.floors, next] } : item), developer ? "Developer: เพิ่มชั้น" : "เพิ่มชั้น")) change({ floor: next.name, slot: undefined });
         setFloorOpen(false);
       }} />
-      <ConfirmDialog isOpen={discardOpen} onOpenChange={setDiscardOpen} icon={Info} iconTone="warning" title="มีการแก้ไขที่ยังไม่บันทึก" description="ต้องการออกโดยไม่บันทึกการแก้ไขหรือไม่?" confirmLabel="ออกโดยไม่บันทึก" onConfirm={leaveEdit} />
+      <ConfirmDialog isOpen={discardOpen} onOpenChange={setDiscardOpen} icon={Info} iconTone="warning" title="มีการแก้ไขที่ยังไม่บันทึก" description={discardTarget === "developer" ? "ต้องการออกจาก Developer Mode โดยไม่บันทึกการแก้ไขหรือไม่?" : "ต้องการออกโดยไม่บันทึกการแก้ไขหรือไม่?"} confirmLabel="ออกโดยไม่บันทึก" onConfirm={discardTarget === "developer" ? exitDeveloper : leaveEdit} />
       <ConfirmDialog isOpen={deleteOpen} onOpenChange={setDeleteOpen} icon={Trash2} iconTone="danger" title={selectedIds.length > 1 ? `ลบที่เลือก ${selectedIds.length} รายการ?` : selectedObject ? "ลบวัตถุ?" : "ลบช่องจอด?"} description={`ต้องการลบ ${selectedIds.join(", ")} จาก ${building.name} ชั้น ${floor.name} หรือไม่? สามารถกดย้อนกลับเพื่อคืนรายการได้`} confirmVariant="danger-solid" confirmLabel="ลบที่เลือก" onConfirm={() => { if (commit((current) => deleteSelection(current, selectedIds), `ลบ ${selectedIds.length} รายการ`)) selectMany([]); setDeleteOpen(false); }} />
       <ConfirmDialog isOpen={deleteFloorTarget !== null} onOpenChange={(open) => { if (!open) setDeleteFloorTarget(null); }} icon={Trash2} iconTone="danger" title="ลบชั้นนี้?" description={deleteFloorTarget ? `ต้องการลบ ${deleteFloorTarget.name} พร้อมช่องจอด ${deleteFloorTarget.slots} ช่อง และวัตถุ ${deleteFloorTarget.objects} รายการหรือไม่? สามารถใช้ Undo คืนทั้งชั้นได้` : ""} confirmLabel="ลบชั้น" confirmVariant="danger-solid" onConfirm={deleteFloor} />
       <CapacityDialog violation={limitError} typeName={slotTypes.find((type) => type.id === limitError?.type)?.name ?? "ประเภทนี้"} onClose={() => setLimitError(null)} />
-      <ConfirmDialog isOpen={developerOpen} onOpenChange={setDeveloperOpen} icon={Info} iconTone="warning" title="มีการแก้ไขที่ยังไม่บันทึก" description="บันทึก Draft ปัจจุบันก่อนเปิด Developer Mode หรือกดยกเลิกเพื่อแก้ไขต่อ" confirmLabel="บันทึกและเปิด Developer Mode" onConfirm={() => { if (editor.save()) enterDeveloper(); }} />
-      <ConfirmDialog isOpen={restoreOpen} onOpenChange={setRestoreOpen} icon={RotateCcw} iconTone="danger" title="Restore Default Parking Layout?" description="This will remove all custom changes and restore the original parking layout. This action cannot be undone." cancelLabel="Cancel" confirmLabel="Restore Default" confirmVariant="danger-solid" onConfirm={restore} />
+      <ConfirmDialog isOpen={restoreOpen} onOpenChange={setRestoreOpen} icon={RotateCcw} iconTone="danger" title="Restore Default Parking Layout?" description="แทนที่ฉบับร่างปัจจุบันด้วยผังเริ่มต้น แล้วกดบันทึกเพื่อใช้จริง หรือออกโดยไม่บันทึกเพื่อคงผังที่บันทึกไว้" cancelLabel="Cancel" confirmLabel="Restore Default" confirmVariant="danger-solid" onConfirm={restore} />
       <Toast open={toast.open} title={toast.title} icon={toast.error ? TriangleAlert : undefined} iconClassName={toast.error ? "text-danger" : "text-success"} onClose={() => setToast((previous) => ({ ...previous, open: false }))} />
     </div>
   );

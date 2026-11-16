@@ -16,31 +16,20 @@ import { ParkingSelect } from "./parking-select";
 import { GRID_SIZE_METRES, gridCells } from "./parking-grid";
 import { MAX_SLOT_ID_LENGTH, type CapacityViolation } from "@/db/floors/layout-settings";
 import { nextSlotId } from "./parking-editor-model";
+import { rectanglesOverlap, type Rectangle } from "@/db/floors/layout-collision";
 
-type Rectangle = { x: number; y: number; width: number; length: number };
 type Direction = "horizontal" | "vertical";
-
-function overlaps(a: Rectangle, b: Rectangle): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.length && a.y + a.length > b.y;
-}
-
-function slotBounds(slot: Slot): Rectangle {
-  const radians = slot.rotation * Math.PI / 180;
-  const width = Math.abs(slot.width * Math.cos(radians)) + Math.abs(slot.length * Math.sin(radians));
-  const length = Math.abs(slot.width * Math.sin(radians)) + Math.abs(slot.length * Math.cos(radians));
-  return { x: slot.x + (slot.width - width) / 2, y: slot.y + (slot.length - length) / 2, width, length };
-}
 
 /** Arrow artwork is a background; solid objects and existing slots block placement. */
 function findRowPosition(floor: Floor, width: number, length: number): { x: number; y: number } | null {
   if (width > floor.width || length > floor.length) return null;
   const obstacles: Rectangle[] = [
-    ...floor.slots.map(slotBounds),
+    ...floor.slots,
     ...floor.objects.filter((object) => object.kind !== "arrow"),
   ];
   const available = (x: number, y: number) =>
     x >= 0 && y >= 0 && x + width <= floor.width && y + length <= floor.length &&
-    obstacles.every((obstacle) => !overlaps({ x, y, width, length }, obstacle));
+    obstacles.every((obstacle) => !rectanglesOverlap({ x, y, width, length }, obstacle));
   const preferred = floor.slots.length === 0 ? { x: 1, y: 1 } : { x: 4, y: 10 };
   if (available(preferred.x, preferred.y)) return preferred;
   const rows = Math.floor((floor.length - length) / GRID_SIZE_METRES);

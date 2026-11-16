@@ -4,9 +4,10 @@ import { useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
 import { deleteSlotTypeCapacity } from "@/db/settings/settings";
-import { getParkingLayout } from "@/db/floors/parking-layout-store";
+import { getLatestParkingLayout } from "@/db/floors/parking-layout-store";
 import { positionOnFloor } from "@/db/floors/layout-geometry";
-import { slotTypeBuildingViolation, SLOT_TYPE_BUILDING_ERROR } from "@/db/floors/layout-settings";
+import { projectLayout, slotTypeBuildingViolation, SLOT_TYPE_BUILDING_ERROR } from "@/db/floors/layout-settings";
+import { layoutGeometryError } from "@/db/floors/layout-collision";
 import { getParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { isSlotTypeList, SLOT_TYPES, type SlotType } from "./slot-types";
 
@@ -19,7 +20,7 @@ const store = createStore<readonly SlotType[]>({
 // อ่านรายการปัจจุบันโดยตรง ใช้เมื่อต้องตรวจหรือจัดการข้อมูลจาก store อื่น
 export function getStoredSlotTypes(): readonly SlotType[] {
   // อ่านค่าล่าสุดโดยไม่ subscribe ใช้ใน operation ที่ต้องอ่านเพียงครั้งเดียว
-  return store.get();
+  return store.getFresh();
 }
 
 // Hook สำหรับหน้า Settings และ Parking Layout ที่ต้องติดตามรายการประเภท
@@ -62,7 +63,7 @@ export function updateSlotType(
 
   // ผสานค่าที่แก้กับรายการเดิม โดยคง ID เดิมไว้
   const updated = Object.freeze({ ...types[index], ...changes });
-  for (const building of getParkingLayout()) for (const floor of building.floors) for (const slot of floor.slots) {
+  for (const building of getLatestParkingLayout()) for (const floor of building.floors) for (const slot of floor.slots) {
     if (slot.type === id && !positionOnFloor(floor, { ...slot, width: updated.width, length: updated.length }, slot.x, slot.y, false)) {
       throw new Error(`ขนาดช่องจอดไม่พอดีกับพื้นที่ ${building.name} ชั้น ${floor.name}`);
     }
@@ -70,9 +71,13 @@ export function updateSlotType(
   const next = types.map((slotType, currentIndex) =>
     currentIndex === index ? updated : slotType,
   );
+  // Settings owns dimensions: check the projected result before changing every slot of this type.
+  const previousLayout = getLatestParkingLayout();
+  const geometryError = layoutGeometryError(previousLayout, projectLayout(previousLayout, next, getParkingLotTypes()));
+  if (geometryError) throw new Error(geometryError);
   // Changing ownership must not leave slots in the previous building using a foreign type.
   if (updated.parkingLotTypeId !== types[index].parkingLotTypeId &&
-      slotTypeBuildingViolation(getParkingLayout(), next, getParkingLotTypes())) {
+      slotTypeBuildingViolation(getLatestParkingLayout(), next, getParkingLotTypes())) {
     throw new Error(SLOT_TYPE_BUILDING_ERROR);
   }
   // ตรวจ schema ของข้อมูลใหม่ทั้งหมดก่อนเขียนลง store
