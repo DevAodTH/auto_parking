@@ -49,7 +49,7 @@ import { cn } from "@/utils/cn";
 import {
   logSettingsAction,
   type SettingsAuditChange as AuditChange,
-} from "./setting-functions";
+} from "../setting-functions";
 
 // ระบุว่า dialog ประเภทช่องจอดกำลังเพิ่มรายการใหม่หรือแก้รายการเดิม
 type SlotTypeDialogState =
