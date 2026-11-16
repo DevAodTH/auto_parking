@@ -32,10 +32,9 @@ export function PaySessionCheckoutView(props: Props) {
     getClientHydration,
     getServerHydration,
   );
-  const { vehicleId, ...checkoutProps } = props;
   const sessions = useCustomerSessions();
   const session = sessions.find(
-    (item) => item.id === vehicleId && isParked(item),
+    (item) => item.id === props.vehicleId && isParked(item),
   );
 
   if (!session) {
@@ -56,6 +55,16 @@ export function PaySessionCheckoutView(props: Props) {
     );
   }
 
-  // vehicleId ใช้ค้นรถในหน้านี้เท่านั้น จึงไม่ส่งต่อเป็น prop ของ checkout
-  return <PayCheckoutView {...checkoutProps} session={session} />;
+  // ส่งเฉพาะข้อมูลขั้นตอนชำระที่ checkout ใช้ ไม่ส่ง vehicleId ต่อไป
+  return (
+    <PayCheckoutView
+      session={session}
+      step={props.step}
+      method={props.method}
+      bank={props.bank}
+      state={props.state}
+      reference={props.reference}
+      paidAt={props.paidAt}
+    />
+  );
 }
