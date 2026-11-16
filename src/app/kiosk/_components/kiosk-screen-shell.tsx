@@ -23,6 +23,25 @@ function formatDate(date: Date): string {
   return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+export function KioskRoadMarking() {
+  return (
+    <svg
+      viewBox="0 0 800 480"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+    >
+      <path
+        d="M400 260v22m0 22v22m0 22v22m0 22v22"
+        className="stroke-warning"
+        strokeWidth={7}
+        strokeDasharray="12 10"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
 function CameraArea({
   mode,
   step,
@@ -42,7 +61,7 @@ function CameraArea({
         <>
           <div className="absolute inset-x-0 bottom-0 h-2/5 bg-map-wall" />
           <div className="absolute inset-x-0 bottom-0 h-1/4 bg-map-pillar" />
-          <div className="absolute bottom-1/4 left-1/2 h-1/4 w-1 border-x-2 border-dashed border-map-marking" />
+          <KioskRoadMarking />
           <CarFront
             size={64}
             className="absolute bottom-1/4 left-1/2 -translate-x-1/2 text-surface"

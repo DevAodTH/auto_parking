@@ -21,6 +21,8 @@ import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 
+import { KioskRoadMarking } from "../kiosk-screen-shell";
+
 const MONTHS = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
   "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
@@ -71,7 +73,7 @@ function CameraFeed({ now }: { now: Date }) {
       <div className="absolute inset-0 bg-fg" />
       <div className="absolute inset-x-0 bottom-0 h-2/5 bg-map-wall" />
       <div className="absolute inset-x-0 bottom-0 h-1/4 bg-map-pillar" />
-      <div className="absolute bottom-1/4 left-1/2 h-1/4 w-1 border-x-2 border-dashed border-map-marking" />
+      <KioskRoadMarking />
       <div className="absolute bottom-1/2 left-16 h-16 w-8 rounded-t-sm bg-surface" />
       <div className="absolute bottom-1/2 left-16 h-10 w-8 rounded-lg bg-warning" />
       <div className="absolute bottom-1/2 left-24 flex h-2 w-1/2 overflow-hidden rounded-full bg-danger">
