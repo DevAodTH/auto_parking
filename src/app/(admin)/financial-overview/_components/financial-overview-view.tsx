@@ -35,6 +35,8 @@ import { SegmentedControl } from "@/components/tailgrids/core/segmented-control"
 import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportFinancialInfo } from "@/db/audit/audit-actions";
+import { getCustomerSessions } from "@/db/customer/customer";
+import { usePayments } from "@/db/payments/payments-store";
 import {
   FINANCIAL_SLOT_TYPES,
   getFinancial,
@@ -42,6 +44,7 @@ import {
   type FinancialSlotType,
 } from "@/db/reports/reports";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { useSessions } from "@/db/sessions/sessions-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt } from "@/utils/format";
@@ -80,13 +83,21 @@ const ICON_BUTTON = "size-8 px-0";
 export function FinancialOverviewView({ initialView, initialKey }: { initialView: View; initialKey?: string }) {
   const slotTypes = useSlotTypes();
   const buildings = useParkingLayout();
+  const paymentsData = usePayments();
+  const storedSessions = useSessions();
   const [state, setState] = useState<{ view: View; period: FinancialPeriod }>(() => ({
     view: initialView,
     period: resolvePeriod(initialView, initialKey),
   }));
   const { view, period } = state;
   const data = getFinancial(period);
-  const payments = paymentRows(period, slotTypes, buildings);
+  const payments = paymentRows(
+    period,
+    slotTypes,
+    buildings,
+    paymentsData,
+    [...getCustomerSessions(), ...storedSessions],
+  );
 
   const [exportToast, setExportToast] = useState({ open: false, done: false, description: "" });
   const [exporting, setExporting] = useState(false);

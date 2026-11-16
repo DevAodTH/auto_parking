@@ -1,8 +1,8 @@
 import { getBanks } from "@/db/banks/banks";
+import type { Payment } from "@/db/payments/payments";
 import { slotOf, type Building } from "@/db/floors/floors";
-import { getPayments } from "@/db/payments/payments";
 import type { FinancialPeriod } from "@/db/reports/reports";
-import { getSessions } from "@/db/sessions/sessions";
+import type { Session } from "@/db/sessions/session-schema";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
 import { periodKey } from "./period";
@@ -39,16 +39,18 @@ export function paymentRows(
   period: FinancialPeriod,
   slotTypeList: readonly SlotType[],
   buildings: readonly Building[],
+  payments: readonly Payment[],
+  sessionList: readonly Session[],
 ): PaymentRow[] {
   const key = periodKey(period);
-  const sessions = new Map(getSessions().map((s) => [s.id, s]));
+  const sessions = new Map(sessionList.map((s) => [s.id, s]));
   const banks = new Map(getBanks().map((b) => [b.id, b.name]));
   const typeNames = new Map(slotTypeList.map((t) => [t.id, t.name]));
   const slotType = (floorId: string, slotId: string | null) => {
     const slot = slotId ? slotOf(buildings, floorId, slotId) : undefined;
     return slot ? (typeNames.get(slot.type) ?? null) : null;
   };
-  return getPayments()
+  return payments
     .filter((p) => p.paidAt.startsWith(key))
     .flatMap((p) => {
       const s = sessions.get(p.sessionId);
