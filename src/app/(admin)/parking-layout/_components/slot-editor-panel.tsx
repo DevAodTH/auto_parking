@@ -9,6 +9,7 @@ import {
   Crown,
   Info,
   RotateCw,
+  RotateCcw,
   SquareParking,
   Trash2,
   Truck,
@@ -23,12 +24,13 @@ import { Card } from "@/components/tailgrids/core/card";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { Input } from "@/components/tailgrids/core/input";
 import type { Floor, Slot, SlotStatus } from "@/db/floors/floors";
-import { useSlotTypes } from "@/db/slot-types/slot-types-store";
+import type { SlotType } from "@/db/slot-types/slot-types";
 import { cn } from "@/utils/cn";
 
 import { SlotStatusBadge } from "./floor-overview";
 import { ParkingSelect } from "./parking-select";
 import { GRID_SIZE_METRES, gridCells } from "./parking-grid";
+import { MAX_SLOT_ID_LENGTH } from "@/db/floors/layout-settings";
 
 const TYPE_ICONS: Record<string, LucideIcon> = {
   car: Car,
@@ -43,26 +45,25 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
 export function SlotEditorPanel({
   floor,
   slot,
+  slotTypes,
   onUpdate,
   onClose,
   onDelete,
   onDuplicate,
+  developer = false,
 }: {
   floor: Floor;
   slot: Slot;
+  slotTypes: readonly SlotType[];
   onUpdate: (patch: Partial<Slot>) => void;
   onClose: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  developer?: boolean;
 }) {
-  const slotTypes = useSlotTypes();
   const slotType = slotTypes.find((type) => type.id === slot.type);
   const [name, setName] = useState(slot.id);
   const [nameError, setNameError] = useState("");
-  const [width, setWidth] = useState(String(slot.width));
-  const [length, setLength] = useState(String(slot.length));
-  const [widthError, setWidthError] = useState("");
-  const [lengthError, setLengthError] = useState("");
   const sensorStatus = useRef<SlotStatus>(slot.status === "disabled" ? "unknown" : slot.status);
 
   const saveName = () => {
@@ -71,6 +72,7 @@ export function SlotEditorPanel({
       setNameError("กรุณาระบุเลขช่องจอด");
       return;
     }
+    if (next.length > MAX_SLOT_ID_LENGTH) { setNameError(`เลขช่องจอดยาวได้ไม่เกิน ${MAX_SLOT_ID_LENGTH} ตัวอักษร`); return; }
     if (floor.slots.some((item) => item.id !== slot.id && item.id.toLowerCase() === next.toLowerCase())) {
       setNameError(`เลขช่อง ${next} มีอยู่แล้วในชั้น ${floor.name}`);
       return;
@@ -78,25 +80,6 @@ export function SlotEditorPanel({
     setNameError("");
     setName(next);
     if (next !== slot.id) onUpdate({ id: next });
-  };
-
-  const saveSize = (axis: "width" | "length") => {
-    const draft = axis === "width" ? width : length;
-    const value = Number(draft);
-    const maximum = axis === "width" ? floor.width - slot.x : floor.length - slot.y;
-    const setError = axis === "width" ? setWidthError : setLengthError;
-    if (draft.trim() === "" || !Number.isFinite(value) || value <= 0) {
-      setError("กรุณาระบุขนาดมากกว่า 0 เมตร");
-      return;
-    }
-    if (value > maximum) {
-      setError(`ขนาดต้องไม่เกินพื้นที่ชั้น ${maximum} เมตร`);
-      return;
-    }
-    setError("");
-    if (axis === "width") setWidth(String(value));
-    else setLength(String(value));
-    if (value !== slot[axis]) onUpdate({ [axis]: value });
   };
 
   const changeDisabled = (disabled: boolean) => {
@@ -137,6 +120,7 @@ export function SlotEditorPanel({
           <Input
             id="parking-slot-number"
             required
+            maxLength={MAX_SLOT_ID_LENGTH}
             value={name}
             error={Boolean(nameError)}
             aria-describedby={nameError ? "parking-slot-number-error parking-slot-number-hint" : "parking-slot-number-hint"}
@@ -151,7 +135,7 @@ export function SlotEditorPanel({
           />
           {nameError && <p id="parking-slot-number-error" role="alert" className={cn("text-label text-danger")}>{nameError}</p>}
           <p id="parking-slot-number-hint" className={cn("text-caption text-fg-3")}>
-            ตั้งเอง · ระบบจะเตือนถ้าเลขซ้ำกับช่องอื่นในชั้น {floor.name}
+            ไม่เกิน {MAX_SLOT_ID_LENGTH} ตัวอักษร · ห้ามซ้ำกับช่องอื่นในชั้น {floor.name}
           </p>
         </div>
 
@@ -174,56 +158,11 @@ export function SlotEditorPanel({
             <h3 className={cn("text-body font-medium text-fg")}>ขนาด (เมตร)</h3>
             {slotType && <span className={cn("text-caption text-fg-3")}>ค่าตั้งต้นของ {slotType.name}</span>}
           </div>
-          <div className={cn("grid grid-cols-2 gap-3")}>
-            <div className={cn("flex min-w-0 flex-col gap-1.5")}>
-              <label htmlFor="parking-slot-width" className={cn("text-caption text-fg-2")}>กว้าง</label>
-              <Input
-                id="parking-slot-width"
-                type="number"
-                min={0.1}
-                max={floor.width - slot.x}
-                step={0.1}
-                inputMode="decimal"
-                value={width}
-                error={Boolean(widthError)}
-                aria-describedby={widthError ? "parking-slot-width-error parking-slot-grid-size" : "parking-slot-grid-size"}
-                onChange={(event) => {
-                  setWidth(event.target.value);
-                  setWidthError("");
-                }}
-                onBlur={() => saveSize("width")}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-                className={cn("tabular-nums")}
-              />
-              {widthError && <p id="parking-slot-width-error" role="alert" className={cn("text-label text-danger")}>{widthError}</p>}
-            </div>
-            <div className={cn("flex min-w-0 flex-col gap-1.5")}>
-              <label htmlFor="parking-slot-length" className={cn("text-caption text-fg-2")}>ยาว</label>
-              <Input
-                id="parking-slot-length"
-                type="number"
-                min={0.1}
-                max={floor.length - slot.y}
-                step={0.1}
-                inputMode="decimal"
-                value={length}
-                error={Boolean(lengthError)}
-                aria-describedby={lengthError ? "parking-slot-length-error parking-slot-grid-size" : "parking-slot-grid-size"}
-                onChange={(event) => {
-                  setLength(event.target.value);
-                  setLengthError("");
-                }}
-                onBlur={() => saveSize("length")}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-                className={cn("tabular-nums")}
-              />
-              {lengthError && <p id="parking-slot-length-error" role="alert" className={cn("text-label text-danger")}>{lengthError}</p>}
-            </div>
-          </div>
+          <dl className={cn("grid grid-cols-2 gap-3 rounded-lg bg-subtle p-3 text-body tabular-nums")}>
+            <div><dt className={cn("text-caption text-fg-2")}>กว้าง</dt><dd>{slotType?.width ?? slot.width} ม.</dd></div>
+            <div><dt className={cn("text-caption text-fg-2")}>ยาว</dt><dd>{slotType?.length ?? slot.length} ม.</dd></div>
+          </dl>
+          <p className={cn("text-caption text-fg-3")}>กำหนดขนาดที่ System Settings → ประเภทช่องจอด ขนาดจะใช้กับทุกช่องของประเภทนี้</p>
           <div id="parking-slot-grid-size" className={cn("flex flex-col gap-0.5 text-caption text-fg-3 tabular-nums")}>
             <p>ช่องจอดนี้: {gridCells(slot.width)} × {gridCells(slot.length)} ช่องตาราง</p>
             <p>1 ช่องตาราง = {GRID_SIZE_METRES} × {GRID_SIZE_METRES} ม.</p>
@@ -235,9 +174,11 @@ export function SlotEditorPanel({
             <h3 className={cn("text-body font-medium text-fg")}>การหมุน</h3>
             <span className={cn("text-label text-fg-2 tabular-nums")}>{slot.rotation}°</span>
           </div>
-          <div className={cn("flex items-center gap-2")}>
-            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 90) % 360 })}>หมุน 90°</Button>
-            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 45) % 360 })}>หมุน 45°</Button>
+          <div className={cn("grid grid-cols-2 gap-2")}>
+            <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => onUpdate({ rotation: (slot.rotation + 270) % 360 })}>หมุนซ้าย 90°</Button>
+            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 90) % 360 })}>หมุนขวา 90°</Button>
+            <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => onUpdate({ rotation: (slot.rotation + 315) % 360 })}>หมุนซ้าย 45°</Button>
+            <Button variant="secondary" size="sm" icon={RotateCw} onClick={() => onUpdate({ rotation: (slot.rotation + 45) % 360 })}>หมุนขวา 45°</Button>
           </div>
         </div>
 
@@ -258,8 +199,8 @@ export function SlotEditorPanel({
         <div className={cn("flex items-start gap-2 rounded-lg bg-primary-soft px-3 py-2.5")}>
           <Info size={16} aria-hidden className={cn("shrink-0 text-primary")} />
           <p className={cn("text-label text-fg-2")}>
-            สถานะ ว่าง / ไม่ว่าง จะมาจากเซนเซอร์ IoT
-            {slot.status === "unknown" && " · ช่องนี้ยังไม่ได้ผูกเซนเซอร์ จึงเป็น “ไม่ทราบสถานะ”"}
+            {developer ? "Developer Mode: เปลี่ยนสถานะ Mock ได้จากแถบ Developer ด้านบน แล้วกดบันทึกเพื่อใช้การเปลี่ยนแปลง" : "สถานะที่แสดงเป็นข้อมูล Mock สำหรับทดสอบ อาจไม่มี Session รองรับ ระบบจริงจึงค่อยรับสถานะจากเซนเซอร์ IoT"}
+            {!developer && slot.status === "unknown" && " · ช่องนี้ยังไม่ได้ผูกเซนเซอร์ จึงเป็น “ไม่ทราบสถานะ”"}
           </p>
         </div>
       </div>

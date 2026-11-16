@@ -7,18 +7,18 @@ import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria
 import { Button } from "@/components/tailgrids/core/button";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { SLOT_STATUSES, type Floor, type SlotStatus } from "@/db/floors/floors";
-import { useSlotTypes } from "@/db/slot-types/slot-types-store";
+import type { SlotType } from "@/db/slot-types/slot-types";
 import { cn } from "@/utils/cn";
 
 import { SlotStatusBadge, SlotTypeIcon } from "./floor-overview";
 
-export function ParkingFilters({ floor, types, statuses, onApply }: {
+export function ParkingFilters({ floor, slotTypes, types, statuses, onApply }: {
   floor: Floor;
+  slotTypes: readonly SlotType[];
   types: readonly string[];
   statuses: readonly SlotStatus[];
   onApply: (types: string[], statuses: SlotStatus[]) => void;
 }) {
-  const slotTypes = useSlotTypes();
   const [draftTypes, setDraftTypes] = useState([...types]);
   const [draftStatuses, setDraftStatuses] = useState([...statuses]);
   const count = floor.slots.filter((slot) => (!draftTypes.length || draftTypes.includes(slot.type)) && (!draftStatuses.length || draftStatuses.includes(slot.status))).length;
@@ -34,7 +34,7 @@ export function ParkingFilters({ floor, types, statuses, onApply }: {
           {({ close }) => <>
             <div className={cn("flex items-center justify-between")}><h2 className={cn("text-control font-semibold text-fg")}>ตัวกรอง</h2><Button variant="ghost" size="sm" className={cn("h-auto px-0 text-label font-semibold text-primary")} onClick={() => { setDraftTypes([]); setDraftStatuses([]); }}>ล้างทั้งหมด</Button></div>
             <p className={cn("text-label font-medium text-fg-2")}>ประเภทที่จอดรถ</p>
-            {slotTypes.filter((type) => floor.slots.some((slot) => slot.type === type.id) || ["car", "ev", "accessible", "vip"].includes(type.id)).map((type) => <Checkbox key={type.id} isSelected={draftTypes.includes(type.id)} onChange={() => toggleType(type.id)}>
+            {slotTypes.map((type) => <Checkbox key={type.id} isSelected={draftTypes.includes(type.id)} onChange={() => toggleType(type.id)}>
               <span className={cn("inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2 py-0.75 text-label font-medium")}><SlotTypeIcon type={type.id} size={14} />{type.name}</span>
             </Checkbox>)}
             <div className={cn("h-px bg-line")} /><p className={cn("text-label font-medium text-fg-2")}>สถานะ</p>
