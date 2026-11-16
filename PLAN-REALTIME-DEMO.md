@@ -4,6 +4,14 @@
 > ทุกข้อที่ระบุ "ตรวจจากโค้ด" มีไฟล์และบรรทัดกำกับ · ข้อที่ยังไม่ได้ตรวจ (เช่น เทียบกับ Figma) เขียนไว้ชัดว่ายังไม่ตรวจ
 > อ่านคู่กับ [README.md](./README.md) (ข้อ 4, 6, 8) และ [AGENTS.md](./AGENTS.md) (กฎของ store, สิทธิ์, Git)
 
+> **สถานะล่าสุด (16 พ.ย. 2026 · หลังรวม branch `feat/parking-layout-developer-tools` เข้า `dev` ตามที่ PM อนุญาตทั้ง branch):**
+>
+> - **Kiosk:** ทางเข้า / ทางออกใช้ flow 3 ขั้น `waiting → edit → saved` (`?step=edit|saved`) ที่สร้าง / ปิด session และบันทึก payment แบบ mock · **ไม่มี `?demo=1` และไม่มีปุ่มจำลองแบบเดิมแล้ว** (D8 ถูกแทนที่) · จังหวัดเลือกจาก `THAI_PROVINCES` 77 จังหวัด (D5 ส่วนจังหวัด) · ทางเข้ายังไม่มีช่องเลือกประเภทรถ (D4 ยังไม่ตรง: `vehicleType` / `floor` / `slot` เป็น `null`)
+> - **ยังไม่ได้ทำ:** `occupySlot` / `releaseSlot` (D2) · เวลาของ seed เลื่อนตามนาฬิกาจริง (D3) · `BootSync` polling 5 วินาที + `visibilitychange` (D6 · ตอนนี้ตรวจครั้งเดียวตอน mount) · Admin ส่วนใหญ่ยังอ่าน seed (Dashboard ความเคลื่อนไหวล่าสุด · Financial Overview · Activity Log ใช้ `getSessions()` / `getPayments()` ตรง ๆ) และตัวเลขสรุปยังเป็น fixture (Phase 3–4)
+> - **เปลี่ยนแล้วที่กระทบแผน:** store เป็น 9 โดเมน (เพิ่ม `parking-lot-types` และ `slot-capacities`) · restart server เก็บ `floors` `slot-types` `parking-lot-types` `slot-capacities` ต่อ ส่วนอื่น reset (`syncBootId`) · route `/pay/[sessionId]` ถูกแทนด้วย `/pay/checkout?vehicle=…&step=…` · Settings เหลือ 3 แท็บ 3 สิทธิ์ (ประเภทลานจอดอยู่ในแท็บประเภทช่องจอด) · seed `sessions.json` (ทุกคันออกแล้ว) และ `payments.json` (67 รายการ ref `PAY-…`) ถูกเปลี่ยน ไม่ตรง Figma Financial 13 อีก · เอาวัตถุ `lane` ออกจากผัง · เพิ่มโหมด Developer และ collision SAT ใน Parking Layout ([PARKING-RELIABILITY.md](./PARKING-RELIABILITY.md))
+>
+> รายละเอียดด้านล่างที่อธิบายปุ่มตัวอย่างและฟอร์มเดิมเป็นประวัติของแผน ไม่ใช่สเปกปัจจุบัน · ข้อที่ถูกแทนที่มีหมายเหตุ **สถานะ 16 พ.ย.** กำกับ
+
 ---
 
 ## 0. สรุปสั้น
@@ -63,9 +71,9 @@
 |---|---|---|
 | Store ใน localStorage | `src/db/store.ts` (`createStore`) | key `autoparking:v1:<โดเมน>` · อ่านครั้งแรกจาก seed · ตรวจรูปแบบก่อนใช้ · fallback in-memory · `subscribe` / `useSyncExternalStore` |
 | ซิงก์ข้ามแท็บ | `store.ts` → `onStorage` (`window.addEventListener("storage")`) | แท็บอื่นอ่านค่าใหม่ทันทีที่แท็บหนึ่งเขียน · **ใช้ได้แล้วกับทุก store** |
-| Store 7 โดเมน | `audit` · `settings` · `prefs` · `sessions` · `payments` · `slot-types` · `floors` | โดเมนอื่นเป็น seed ล้วน (README ข้อ 8) · **PR #68 (รอ merge) เพิ่มอีก 1 โดเมน `parking-lot-types` เป็น 8 โดเมน** (ข้อ 3.2) |
+| Store 9 โดเมน | `audit` · `settings` · `prefs` · `sessions` · `payments` · `slot-types` · `parking-lot-types` · `slot-capacities` · `floors` | โดเมนอื่นเป็น seed ล้วน (README ข้อ 8) · **สถานะ 16 พ.ย.:** เดิมเขียนว่า 7 โดเมน · เพิ่ม `parking-lot-types` (PR #68) และ `slot-capacities` (branch developer-tools) |
 | Reset เมื่อ restart | `BootSync` (`src/app/_components/boot-sync.tsx`) → `getBootId()` → `syncBootId()` | **ทำงานครั้งเดียวตอนโหลดหน้า** (`useEffect` ครั้งเดียว) แท็บที่เปิดค้างไม่เห็นการ restart จนกว่าจะโหลดใหม่ |
-| โหมดจำลอง Kiosk | `/kiosk/entry?demo=1` · `/kiosk/exit?demo=1` (`kiosk-gate-view.tsx`) | ปุ่ม "จำลองอ่านป้ายทะเบียน" · "จำลองรับชำระเงิน" · "จำลองรถออกจากลานจอด" · "เปิดหน้าชำระเงิน" · ไม่มีฟอร์มกรอก |
+| โหมดจำลอง Kiosk | `/kiosk/entry?demo=1` · `/kiosk/exit?demo=1` (`kiosk-gate-view.tsx`) | ปุ่ม "จำลองอ่านป้ายทะเบียน" · "จำลองรับชำระเงิน" · "จำลองรถออกจากลานจอด" · "เปิดหน้าชำระเงิน" · ไม่มีฟอร์มกรอก | **สถานะ 16 พ.ย.: แทนที่แล้วด้วย flow 3 ขั้นโดยไม่มี `?demo=1` (ดูหัวเอกสาร)**
 | session / payment สด | `sessions-store.ts` (`createSession` · `updateSession`) · `payments-store.ts` (`recordMockPayment`) | Kiosk สร้าง session · `/pay` จ่ายแล้วบันทึก payment + ตั้ง `fee` + Audit |
 | ผังที่แก้ได้ | `parking-layout-store.ts` (`useParkingLayout` · `saveParkingLayout`) | Dashboard · Heat Map · Settings · Financial · Kiosk · `/pay` อ่านผังนี้แล้ว (PR #60) |
 | Audit | `audit()` ใน `src/db/audit/audit.ts` | เรียกจาก login/logout · Users · Settings · Parking Layout · Kiosk · Customer · Export |
@@ -90,7 +98,7 @@
 | Heat Map | แผนที่ / อันดับ (ตามผัง) | store `floors` (รูปทรง) + fixture `reports/heat-map.json` (จำนวนครั้ง) | ⚠️ | `heat-map-view.tsx` · `reports.ts` |
 | Heat Map | หัวกราฟ "… ครั้งที่จอด" · จำนวนครั้ง / ชั่วโมง / อัตราการใช้ | fixture | ❌ | `data.header` ใน `heat-map.json` |
 | Customer Web `/pay` | ค้นหาทะเบียน | `useCustomerSessions()` = seed Customer + store `sessions` | ✅ | `customer-store.ts` |
-| Customer Web `/pay/[sessionId]` | ตรวจ session ฝั่ง server | seed + รูปแบบ id (`sess_<uuid v4>`) | ⚠️ (session สดผ่านด้วยรูปแบบ id) | `pay/[sessionId]/page.tsx:30` |
+| Customer Web `/pay/checkout` (เดิม `/pay/[sessionId]`) | ตรวจ session ฝั่ง server | seed + รูปแบบ id (`sess_<uuid v4>`) ผ่าน query `vehicle` | ⚠️ (session สดผ่านด้วยรูปแบบ id) | `pay/checkout/page.tsx` · **สถานะ 16 พ.ย.:** route `[sessionId]` ถูกลบแล้ว |
 | Kiosk | ช่องว่างแยกประเภท · ค่าจอด | store `floors` · `settings` · `payments` | ✅ | `kiosk-gate-view.tsx` |
 | Audit Logs | รายการ | store `audit` | ✅ | `audit-logs-view.tsx` |
 | Settings | ค่า · ประเภทช่อง · ตัวนับช่องที่ใช้อยู่ | store `settings` · `slot-types` · `floors` | ✅ | `*-settings-tab.tsx` |
@@ -177,18 +185,18 @@
 
 ### 3.2 คำตัดสินของ PM ต่อ PR #68 "Update Setting Page" (14 พ.ย. 2026)
 
-PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · ยังไม่ merge · รอคำสั่ง merge จาก PM) เปลี่ยนโมเดลราคาจาก "ตามประเภทช่องจอด" เป็น "ตามประเภทลานจอด" ผลตรวจ (tsc · lint · test · build ผ่าน · ดูหน้าจริงที่ 1440px ไม่มี error) พบ 6 เรื่อง **PM อนุญาตทั้ง 6 ข้อ** (ตีความ: ยอมรับพฤติกรรมของ PR ตามที่เป็น ไม่ต้องแก้ก่อน merge · แต่ข้อ 1–4 ต้องมีงานต่อ ดูตารางด้านล่าง · ถ้า PM หมายถึงอย่างอื่น ให้แก้ตารางนี้ก่อนเริ่มงาน)
+PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · merge แล้วเมื่อ 14 พ.ย. 2026) เปลี่ยนโมเดลราคาจาก "ตามประเภทช่องจอด" เป็น "ตามประเภทลานจอด" ผลตรวจ (tsc · lint · test · build ผ่าน · ดูหน้าจริงที่ 1440px ไม่มี error) พบ 6 เรื่อง **PM อนุญาตทั้ง 6 ข้อ** (ตีความ: ยอมรับพฤติกรรมของ PR ตามที่เป็น ไม่ต้องแก้ก่อน merge · แต่ข้อ 1–4 ต้องมีงานต่อ ดูตารางด้านล่าง · ถ้า PM หมายถึงอย่างอื่น ให้แก้ตารางนี้ก่อนเริ่มงาน)
 
 | # | เรื่อง | พฤติกรรมของ PR #68 | งานต่อ (เจ้าของ) |
 |---|---|---|---|
 | 1 | ราคาตามประเภทลานจอดยังไม่มีผลกับระบบ | `/pay` ยังเรียก `getPricePerHourForSlotType()` ซึ่งตอนนี้เป็น stub คืน `settings.pricePerHour` เสมอ · ไม่มีข้อมูลโยงช่อง / ชั้น / session ไปยังประเภทลานจอด · ราคาแยกตามประเภทช่องที่เคยใช้กับ `/pay` (PR #58) ถูกถอด · README ของผู้เขียนระบุว่า Customer Web / Kiosk ยังไม่ใช้ | B-39 · P6-7 |
 | 2 | ลบประเภทช่องที่ยังมีช่องใช้อยู่ได้ | เดิมห้ามลบ (README 6.11) ตอนนี้ลบได้ทุกประเภท · ช่องที่ใช้ประเภทนั้นกลายเป็นประเภทที่ไม่มีแล้ว (หน้าไม่พัง: Dashboard ข้ามแถว · Parking Layout แสดงไอคอน / ป้าย "ประเภทช่องจอด" ทั่วไป · Financial แสดงว่าง) | B-40 · P6-8 |
-| 3 | `totalSlotsByType` เป็นแหล่งข้อมูลที่สอง | จำนวนช่องทั้งหมดต่อประเภทเก็บและแก้ใน `settings.totalSlotsByType` แต่ผัง (`floors`) คือความจริงเดียวของจำนวนช่อง · ยังไม่มีหน้าไหนใช้ค่านี้ | B-41 · P6-9 |
+| 3 | `totalSlotsByType` เป็นแหล่งข้อมูลที่สอง | จำนวนช่องทั้งหมดต่อประเภทเก็บและแก้ใน `settings.totalSlotsByType` แต่ผัง (`floors`) คือความจริงเดียวของจำนวนช่อง · ยังไม่มีหน้าไหนใช้ค่านี้ | B-41 · P6-9 | · **สถานะ 16 พ.ย.:** branch developer-tools ย้ายค่านี้ไป store `slot-capacities` (Settings.totalSlotsByType ยังเป็น API เดิม) และ Layout ใช้จำกัดจำนวนช่องต่ออาคารแล้ว แต่ผังยังเป็นความจริงเดียวของช่องที่วาง
 | 4 | การ์ดตัวอย่างแท็บค่าจอดไม่มี "ช่วงเวลาออกจากที่จอด" | ไทม์ไลน์ 14:00 → ≤ 14:15 → 14:16 ของ Figma 10.3 หายไป (ข้อความนี้เหลือ 0 ครั้งใน branch) | B-42 · P6-10 |
-| 5 | ไฟล์ใหม่ `src/components/functions.tsx` ไม่มีใครใช้ | มี `useCurrentDateTime` และ `THAI_PROVINCES` (77 จังหวัด) อยู่ในโฟลเดอร์ของ PM (`src/components/`) · ไม่มี import ที่ไหน · ใช้ `THAI_PROVINCES` เป็นรายการจังหวัดของ P2-1 / P2-10 ได้ | B-43 · P2-1 · P6-11 |
-| 6 | แท็บ "ประเภทลานจอด" ใช้สิทธิ์เดียวกับ "ประเภทช่องจอด" | **แก้แล้ว (14 พ.ย.):** เพิ่ม page-key `settings.parking-lot-types` เป็นสิทธิ์ที่ 4 · แถวที่ 4 ในหน้า User & Permissions · README / AGENTS / DESIGN-STYLE อัปเดตแล้ว (branch `feat/settings-lot-types-permission`) · เฟรม Figma 07.4 ยังต้องเพิ่มแถว | B-44 ✅ |
+| 5 | ไฟล์ใหม่ `src/components/functions.tsx` ไม่มีใครใช้ | มี `useCurrentDateTime` และ `THAI_PROVINCES` (77 จังหวัด) อยู่ในโฟลเดอร์ของ PM (`src/components/`) · ไม่มี import ที่ไหน · ใช้ `THAI_PROVINCES` เป็นรายการจังหวัดของ P2-1 / P2-10 ได้ | B-43 · P2-1 · P6-11 | · **สถานะ 16 พ.ย.:** ใช้แล้วโดย `/pay` (`formatMoney` · `PayCountdown` · `ParkingDetails` · `THAI_PROVINCES`) และ Kiosk (`THAI_PROVINCES`)
+| 6 | แท็บ "ประเภทลานจอด" ใช้สิทธิ์เดียวกับ "ประเภทช่องจอด" | **สถานะ 16 พ.ย. (แทนที่ผล 14 พ.ย.):** เดิมแก้แล้วโดยเพิ่มสิทธิ์ `settings.parking-lot-types` (PR #70) · ต่อมา branch `feat/parking-layout-developer-tools` ซ่อนแท็บนี้และย้ายการจัดการอาคารเข้าแท็บประเภทช่องจอด PM อนุญาตทั้ง branch จึง **ถอนสิทธิ์ที่ 4 กลับเป็น 3 สิทธิ์** (`settings.slot-types` คุมอาคารด้วย) | ไม่มี · B-44 ปิดแล้ว |
 
-ผลต่อแผนนี้: Settings มี 4 แท็บ · store เป็น 8 โดเมน (`parking-lot-types`) · ฟอร์มจำลอง Kiosk และงาน Realtime Phase 1–5 ไม่ขึ้นกับ PR นี้ ยกเว้น P2-1 ที่ใช้รายการจังหวัดร่วมกันได้
+ผลต่อแผนนี้: Settings มี 3 แท็บ (สถานะ 16 พ.ย. · เดิมเขียน 4) · store เป็น 9 โดเมน · ฟอร์มจำลอง Kiosk และงาน Realtime Phase 1–5 ไม่ขึ้นกับ PR นี้ ยกเว้น P2-1 ที่ใช้รายการจังหวัดร่วมกันได้ (ใช้แล้ว)
 
 ---
 
@@ -307,7 +315,7 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · ยั�
 | P6-8 | ตัดสิน / คืนกฎลบประเภทช่องที่มีช่องใช้อยู่ (README 6.11) หรือจัดการช่องที่กลายเป็น "ประเภทที่ไม่มีแล้ว" (เตือนก่อนลบ · ย้ายไปประเภทอื่น) | S | ไม่มีช่องค้างประเภทที่ไม่มีแล้ว โดยไม่มีเตือน (รายการ 2 ข้อ 3.2) |
 | P6-9 | รวม `settings.totalSlotsByType` กับผัง: ใช้ผังเป็นความจริงเดียว หรืออธิบายความต่าง (ช่องที่กำหนด / ช่องที่ติดตั้งจริง) และให้หน้าที่แสดงจำนวนช่องใช้ค่าเดียวกัน | S | ไม่มีตัวเลขจำนวนช่องสองค่าที่ขัดกัน (รายการ 3 ข้อ 3.2) |
 | P6-10 | คืนส่วน "ช่วงเวลาออกจากที่จอด" ในการ์ดตัวอย่างแท็บค่าจอด (Figma 10.3) | S | ไทม์ไลน์ 3 ขั้นกลับมาและอ่านค่าจาก `exitGraceMinutes` (รายการ 4 ข้อ 3.2) |
-| P6-11 | ย้าย / ลบ `src/components/functions.tsx`: ย้าย `THAI_PROVINCES` ไป `src/db/provinces/` ลบหรือย้าย `useCurrentDateTime` ให้ตรงที่ใช้ (Kiosk นาฬิกา) | S | ไม่มีไฟล์ที่ไม่มีใครใช้ใน `src/components/` (รายการ 5 ข้อ 3.2) |
+| P6-11 | ย้าย / ลบ `src/components/functions.tsx`: ย้าย `THAI_PROVINCES` ไป `src/db/provinces/` ลบหรือย้าย `useCurrentDateTime` ให้ตรงที่ใช้ (Kiosk นาฬิกา) | S | ไม่มีไฟล์ที่ไม่มีใครใช้ใน `src/components/` (รายการ 5 ข้อ 3.2) | · **สถานะ 16 พ.ย.: `functions.tsx` มีผู้ใช้แล้ว ยังไม่ย้าย**
 
 ---
 
@@ -384,7 +392,7 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · ยั�
 | B-15 | Med | Heat Map | ชั้นอื่นที่ไม่ใช่ B1 ที่มีช่องแล้ว แสดงข้อความ "ชั้นนี้ยังไม่มีช่องจอด" (ไม่ตรงข้อเท็จจริง: ช่องมีแต่ไม่มีประวัติ) · URL ที่ระบุชั้น/ช่องที่มีเฉพาะในผังที่แก้ fallback เป็น B1 | `heat-map-view.tsx` · `heat-map-model.ts` (`heatDataFor` · `parseHeatQuery`) | ต้องมีข้อความ/ดีไซน์จาก PM (ไม่คิดเอง) · P4-6 อาจแก้โดยมีข้อมูลสดต่อช่อง | Phase 4 |
 | B-16 | Med | Parking Layout | ช่องที่เพิ่มใหม่ในโหมดแก้ไขได้สถานะ `unknown` → Kiosk เลือกไม่ได้ (เลือกได้เฉพาะ `free`) ผู้ใช้ไม่รู้ว่าทำไม | `parking-editor-model.ts` (สร้างช่องใหม่ `status: "unknown"`) | ให้ช่องใหม่เป็น `free` (ถ้า PM ยืนยัน) หรืออธิบายในฟอร์ม Kiosk | P1 / P2-3 |
 | B-17 | Med | Parking Layout | ยังไม่ทำตามเฟรม: popover เมื่อคลิกช่อง (01.1) · อัปโหลดแปลนตอนเพิ่มชั้น (04) · ปุ่มออกจากระบบใน Sidebar ไม่เช็กผังที่ยังไม่บันทึก (09.6) | README ข้อ 6.2 / 6.8 (☐) | ตามเฟรม | ริว / อ๊อด |
-| B-18 | Med | Customer Web | หน้า `/pay/[sessionId]` ฝั่ง server ตรวจแค่รูปแบบ id ของ session สด · ฝั่ง client ถ้า session หาย (เช่น reset ตอน restart) ต้องแสดง state "ไม่พบ" ไม่ใช่หน้าว่าง | `pay/[sessionId]/page.tsx` · `pay-session-checkout-view.tsx` | P3-4 | Phase 3 |
+| B-18 | Med | Customer Web | หน้า `/pay/[sessionId]` ฝั่ง server ตรวจแค่รูปแบบ id ของ session สด · ฝั่ง client ถ้า session หาย (เช่น reset ตอน restart) ต้องแสดง state "ไม่พบ" ไม่ใช่หน้าว่าง | `pay/[sessionId]/page.tsx` · `pay-session-checkout-view.tsx` | P3-4 | Phase 3 | **สถานะ 16 พ.ย.: route นี้ถูกลบ · ตรวจรูปแบบ id ที่ `pay/checkout/page.tsx` แทน**
 | B-19 | Med | BootSync | ตรวจ boot ID ครั้งเดียวตอนโหลดหน้า แท็บที่ค้างอยู่ไม่ reset หลัง restart (ข้อมูลใหม่ในแท็บอาจเขียนทับ key หลัง reset) | `boot-sync.tsx` | P5-1 | Phase 5 |
 | B-20 | Low | การทดสอบ | `PR #60` เพิ่มฟังก์ชันใหม่ (`findFloor` · `slotOf` · `hasSlot` · `heatDataFor` · `effectiveType` · `createSessionListValidator` ฯลฯ) แต่ไม่มี test ใน repo เพราะ test อยู่ในเครื่อง (ของผู้เขียนหายไปตอนลบ worktree) | — | เขียน test ในเครื่องใหม่ตามข้อ 7.1 | Phase 6 |
 | B-21 | Low | เอกสาร | AGENTS ข้อ 2 / README ข้อ 4 บอกเจ้าของหน้า (อ๊อด ตาล ริว ฟ่า ต้น) แต่การแก้ข้ามหน้าในรอบนี้ (PR #60) แตะไฟล์หลายคน · ไม่มีการรีวิวจากเจ้าของ | PR #60 | แจ้งเจ้าของหน้าให้ตรวจไฟล์ที่ถูกแตะ (ดูข้อ 9) | P0 |
@@ -407,10 +415,10 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · ยั�
 | B-38 | Low | Audit Logs | รายการที่เกิดจากการใช้งานจริงแสดง IP เป็น **`::ffff:127.0.0.1`** (IPv6-mapped) ขณะ seed แสดง IPv4 (`10.0.4.21`) | `src/db/auth/audit-info.ts:23` (ค่าจาก header `x-forwarded-for`) | ปรับรูปแบบ IP (ตัด `::ffff:`) ก่อนบันทึก | อ๊อด |
 | B-39 | Med | Settings · ค่าจอด · `/pay` | ราคาตามประเภทลานจอดไม่ถูกใช้: `getPricePerHourForSlotType()` เป็น stub คืนราคาตั้งต้น และไม่มีข้อมูลโยงช่อง / ชั้น / session ไปยังประเภทลานจอด (PR #68 · ผู้เขียนระบุเองใน README) | `settings.ts` · `pay-checkout-view.tsx` | P6-7 | SKT-cloud + ต้น |
 | B-40 | Med | Settings · ประเภทช่องจอด | ลบประเภทที่ยังมีช่องใช้อยู่ได้ (เดิมห้าม) ช่องกลายเป็นประเภทที่ไม่มีแล้ว แถวประเภทนั้นหายจาก Dashboard / แผงขวา Parking Layout | `slot-types-store.ts` · `slot-types-settings-tab.tsx` | P6-8 (PM อนุญาต 14 พ.ย.) | ต้น |
-| B-41 | Med | Settings · ประเภทช่องจอด | `settings.totalSlotsByType` เป็นแหล่งข้อมูลที่สองของจำนวนช่อง (ผังเป็นความจริงเดียว) | `settings.ts` · `slot-types-settings-tab.tsx` | P6-9 | ต้น |
+| B-41 | Med | Settings · ประเภทช่องจอด | `settings.totalSlotsByType` เป็นแหล่งข้อมูลที่สองของจำนวนช่อง (ผังเป็นความจริงเดียว) | `settings.ts` · `slot-types-settings-tab.tsx` | P6-9 | ต้น | **สถานะ 16 พ.ย.: บางส่วน — ค่าไปอยู่ store `slot-capacities` และจำกัดช่องใน Layout แล้ว แต่ผังยังเป็นความจริงเดียวของช่องที่วาง**
 | B-42 | Med | Settings · ค่าจอด | การ์ดตัวอย่างไม่มี "ช่วงเวลาออกจากที่จอด" ตาม Figma 10.3 | `fee-settings-tab.tsx` | P6-10 | ต้น |
-| B-43 | Low | ทั้งระบบ | `src/components/functions.tsx` (`useCurrentDateTime` · `THAI_PROVINCES`) ไม่มีใครใช้ และอยู่ในโฟลเดอร์ที่เป็นของ PM | `src/components/functions.tsx` | P6-11 · P2-1 | อ๊อด |
-| B-44 | Low | Settings · สิทธิ์ | แท็บ "ประเภทลานจอด" ใช้ page-key `settings.slot-types` ร่วมกับประเภทช่องจอด (ยังไม่มี key แยก) · **แก้แล้ว 14 พ.ย.:** เพิ่ม `settings.parking-lot-types` (`access.ts` · `users.ts` · `user.json` · `edit-user-drawer.tsx` · `settings-tabs.ts`) | `settings-tabs.ts` · `access.ts` | ติดตามที่ Figma 07.4: เพิ่มแถว "ประเภทลานจอด" | อ๊อด |
+| B-43 | Low | ทั้งระบบ | `src/components/functions.tsx` (`useCurrentDateTime` · `THAI_PROVINCES`) ไม่มีใครใช้ และอยู่ในโฟลเดอร์ที่เป็นของ PM | `src/components/functions.tsx` | P6-11 · P2-1 | อ๊อด | **สถานะ 16 พ.ย.: ปิดแล้ว — ไฟล์มีผู้ใช้ (`/pay` และ Kiosk) ส่วนการอยู่ใน `src/components/` (ของ PM) PM อนุญาตทั้ง branch แล้ว**
+| B-44 | Low | Settings · สิทธิ์ | แท็บ "ประเภทลานจอด" ใช้ page-key `settings.slot-types` ร่วมกับประเภทช่องจอด (ยังไม่มี key แยก) · **แก้แล้ว 14 พ.ย.:** เพิ่ม `settings.parking-lot-types` (`access.ts` · `users.ts` · `user.json` · `edit-user-drawer.tsx` · `settings-tabs.ts`) | `settings-tabs.ts` · `access.ts` | ติดตามที่ Figma 07.4: เพิ่มแถว "ประเภทลานจอด" | อ๊อด | **สถานะ 16 พ.ย.: ปิดแล้วแบบอื่น — PM อนุญาตให้ซ่อนแท็บ จึงถอนสิทธิ์ที่ 4 และใช้ `settings.slot-types` ร่วมกัน**
 
 ### 8.1 สิ่งที่ยังไม่ได้ตรวจ
 

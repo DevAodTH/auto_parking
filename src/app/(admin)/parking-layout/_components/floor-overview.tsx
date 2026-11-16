@@ -265,7 +265,7 @@ export function FloorOverview({
                       selectedId === slot.id && "bg-primary-soft hover:bg-primary-soft",
                     )}
                   >
-                    <span className={cn("w-11 shrink-0 text-body font-semibold text-fg tabular-nums")}>{slot.id}</span>
+                    <span title={slot.id} className={cn("w-16 min-w-0 shrink-0 truncate text-body font-semibold text-fg tabular-nums")}>{slot.id}</span>
                     <span className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-label text-fg-2")}>
                       <SlotTypeIcon type={slot.type} />
                       <span className={cn("truncate")}>{slotTypes.find((type) => type.id === slot.type)?.name ?? "ประเภทช่องจอด"}</span>
