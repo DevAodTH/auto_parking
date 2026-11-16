@@ -3,8 +3,8 @@
     "ref": "PAY-20261017-0001",
     "sessionId": "sess_011",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KBANK",
     "paidAt": "2026-10-17 19:16"
   },
   {
@@ -19,8 +19,8 @@
     "ref": "PAY-20261017-0003",
     "sessionId": "sess_023",
     "amount": 20,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "SCB",
     "paidAt": "2026-10-17 19:27"
   },
   {
@@ -35,8 +35,8 @@
     "ref": "PAY-20261017-0005",
     "sessionId": "sess_015",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BBL",
     "paidAt": "2026-10-17 19:36"
   },
   {
@@ -51,8 +51,8 @@
     "ref": "PAY-20261017-0007",
     "sessionId": "sess_016",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KTB",
     "paidAt": "2026-10-17 19:52"
   },
   {
@@ -67,8 +67,8 @@
     "ref": "PAY-20261017-0009",
     "sessionId": "sess_customer_002",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BAY",
     "paidAt": "2026-10-17 19:59"
   },
   {
@@ -83,8 +83,8 @@
     "ref": "PAY-20261017-0011",
     "sessionId": "sess_customer_021",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "TTB",
     "paidAt": "2026-10-17 20:06"
   },
   {
@@ -99,8 +99,8 @@
     "ref": "PAY-20261017-0013",
     "sessionId": "sess_customer_016",
     "amount": 20,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KBANK",
     "paidAt": "2026-10-17 20:20"
   },
   {
@@ -115,8 +115,8 @@
     "ref": "PAY-20261017-0015",
     "sessionId": "sess_019",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "SCB",
     "paidAt": "2026-10-17 20:25"
   },
   {
@@ -131,8 +131,8 @@
     "ref": "PAY-20261017-0017",
     "sessionId": "sess_013",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BBL",
     "paidAt": "2026-10-17 20:27"
   },
   {
@@ -147,8 +147,8 @@
     "ref": "PAY-20261017-0019",
     "sessionId": "sess_014",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KTB",
     "paidAt": "2026-10-17 20:31"
   },
   {
@@ -163,8 +163,8 @@
     "ref": "PAY-20261017-0021",
     "sessionId": "sess_007",
     "amount": 80,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BAY",
     "paidAt": "2026-10-17 20:36"
   },
   {
@@ -179,8 +179,8 @@
     "ref": "PAY-20261017-0023",
     "sessionId": "sess_004",
     "amount": 140,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "TTB",
     "paidAt": "2026-10-17 20:41"
   },
   {
@@ -195,8 +195,8 @@
     "ref": "PAY-20261017-0025",
     "sessionId": "sess_017",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KBANK",
     "paidAt": "2026-10-17 20:49"
   },
   {
@@ -211,8 +211,8 @@
     "ref": "PAY-20261017-0027",
     "sessionId": "sess_020",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "SCB",
     "paidAt": "2026-10-17 21:02"
   },
   {
@@ -227,8 +227,8 @@
     "ref": "PAY-20261017-0029",
     "sessionId": "sess_customer_006",
     "amount": 20,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BBL",
     "paidAt": "2026-10-17 21:02"
   },
   {
@@ -243,8 +243,8 @@
     "ref": "PAY-20261017-0031",
     "sessionId": "sess_003",
     "amount": 140,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KTB",
     "paidAt": "2026-10-17 21:18"
   },
   {
@@ -259,8 +259,8 @@
     "ref": "PAY-20261017-0033",
     "sessionId": "sess_030",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BAY",
     "paidAt": "2026-10-17 21:21"
   },
   {
@@ -275,8 +275,8 @@
     "ref": "PAY-20261017-0035",
     "sessionId": "sess_035",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "TTB",
     "paidAt": "2026-10-17 21:22"
   },
   {
@@ -291,8 +291,8 @@
     "ref": "PAY-20261017-0037",
     "sessionId": "sess_032",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KBANK",
     "paidAt": "2026-10-17 21:25"
   },
   {
@@ -307,8 +307,8 @@
     "ref": "PAY-20261017-0039",
     "sessionId": "sess_039",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "SCB",
     "paidAt": "2026-10-17 21:31"
   },
   {
@@ -323,8 +323,8 @@
     "ref": "PAY-20261017-0041",
     "sessionId": "sess_022",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BBL",
     "paidAt": "2026-10-17 21:42"
   },
   {
@@ -339,8 +339,8 @@
     "ref": "PAY-20261017-0043",
     "sessionId": "sess_042",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KTB",
     "paidAt": "2026-10-17 21:48"
   },
   {
@@ -355,8 +355,8 @@
     "ref": "PAY-20261017-0045",
     "sessionId": "sess_036",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BAY",
     "paidAt": "2026-10-17 21:52"
   },
   {
@@ -371,8 +371,8 @@
     "ref": "PAY-20261017-0047",
     "sessionId": "sess_customer_017",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "TTB",
     "paidAt": "2026-10-17 22:00"
   },
   {
@@ -387,8 +387,8 @@
     "ref": "PAY-20261017-0049",
     "sessionId": "sess_customer_019",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KBANK",
     "paidAt": "2026-10-17 22:15"
   },
   {
@@ -403,8 +403,8 @@
     "ref": "PAY-20261017-0051",
     "sessionId": "sess_046",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "SCB",
     "paidAt": "2026-10-17 22:20"
   },
   {
@@ -419,8 +419,8 @@
     "ref": "PAY-20261017-0053",
     "sessionId": "sess_customer_012",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BBL",
     "paidAt": "2026-10-17 22:33"
   },
   {
@@ -435,8 +435,8 @@
     "ref": "PAY-20261017-0055",
     "sessionId": "sess_customer_008",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KTB",
     "paidAt": "2026-10-17 22:41"
   },
   {
@@ -451,8 +451,8 @@
     "ref": "PAY-20261017-0057",
     "sessionId": "sess_customer_013",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BAY",
     "paidAt": "2026-10-17 22:44"
   },
   {
@@ -467,8 +467,8 @@
     "ref": "PAY-20261017-0059",
     "sessionId": "sess_customer_009",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "TTB",
     "paidAt": "2026-10-17 22:49"
   },
   {
@@ -483,8 +483,8 @@
     "ref": "PAY-20261017-0061",
     "sessionId": "sess_customer_014",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KBANK",
     "paidAt": "2026-10-17 22:56"
   },
   {
@@ -499,8 +499,8 @@
     "ref": "PAY-20261017-0063",
     "sessionId": "sess_047",
     "amount": 40,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "SCB",
     "paidAt": "2026-10-17 23:00"
   },
   {
@@ -515,8 +515,8 @@
     "ref": "PAY-20261017-0065",
     "sessionId": "sess_048",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "BBL",
     "paidAt": "2026-10-17 23:38"
   },
   {
@@ -531,8 +531,8 @@
     "ref": "PAY-20261018-0001",
     "sessionId": "sess_customer_010",
     "amount": 60,
-    "method": "qr",
-    "bank": null,
+    "method": "bank",
+    "bank": "KTB",
     "paidAt": "2026-10-18 00:23"
   }
 ]

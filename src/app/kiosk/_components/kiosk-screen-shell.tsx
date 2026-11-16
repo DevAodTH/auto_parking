@@ -23,13 +23,49 @@ function formatDate(date: Date): string {
   return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-function CameraArea({ mode, now }: { mode: KioskMode; now: Date }) {
+function CameraArea({
+  mode,
+  step,
+  now,
+}: {
+  mode: KioskMode;
+  step: KioskStep;
+  now: Date;
+}) {
   return (
     <div
       role="img"
       aria-label={`พื้นที่ภาพกล้อง${mode === "entry" ? "ทางเข้า" : "ทางออก"}`}
       className="relative aspect-video overflow-hidden rounded-xl bg-fg"
     >
+      {mode === "entry" && (
+        <>
+          <div className="absolute inset-x-0 bottom-0 h-2/5 bg-map-wall" />
+          <div className="absolute inset-x-0 bottom-0 h-1/4 bg-map-pillar" />
+          <div className="absolute bottom-1/4 left-1/2 h-1/4 w-1 border-x-2 border-dashed border-map-marking" />
+          <CarFront
+            size={64}
+            className="absolute bottom-1/4 left-1/2 -translate-x-1/2 text-surface"
+            aria-hidden
+          />
+          <div
+            className={cn(
+              "absolute bottom-1/3 left-1/2 h-1.5 w-1/2 origin-left rounded-full bg-danger",
+              step === "edit" && "-rotate-90 bg-success",
+            )}
+          />
+          {step !== "waiting" && (
+            <span
+              className={cn(
+                "absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-control font-medium text-on-primary",
+                step === "edit" ? "bg-success" : "bg-danger",
+              )}
+            >
+              {step === "edit" ? "ไม้กั้นกำลังเปิด" : "อ่านทะเบียนไม่สำเร็จ"}
+            </span>
+          )}
+        </>
+      )}
       <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
         <span className="rounded-full bg-fg px-2.5 py-1 text-caption font-medium text-on-primary">
           CAM-{mode === "entry" ? "ENTRY" : "EXIT"}-01
@@ -84,7 +120,7 @@ export function KioskScreenShell({
           <h2 className="text-control font-semibold text-fg">
             {isEntry ? "กล้อง CCTV · ทางเข้า ประตู 1" : "กล้อง CCTV · ทางออก ประตู 1"}
           </h2>
-          <CameraArea mode={mode} now={now} />
+          <CameraArea mode={mode} step={step} now={now} />
           {step === "edit" && (
             <div className="rounded-xl border border-line bg-surface p-4">
               <p className="text-caption text-fg-3">สถานะการอ่านทะเบียน</p>
