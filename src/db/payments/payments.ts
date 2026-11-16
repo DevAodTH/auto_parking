@@ -136,7 +136,7 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-/** Validates the seed and returns it deep-frozen. Throws naming the file when it is invalid. */
+/** ตรวจข้อมูล seed และคืนสำเนาที่ freeze แล้ว; ถ้ารายการผิด schema จะแจ้ง error ทันที */
 export function loadPayments(input: unknown): readonly Payment[] {
   // หยุดตอนโหลด seed หากมีรายการผิดรูปแบบ แทนการใช้ข้อมูลบางส่วน
   if (!isPaymentList(input)) throw new Error("payments.json is invalid");
@@ -160,7 +160,7 @@ export function paymentForSession(sessionId: string): Payment | undefined {
 // สถานะที่หน้า Reports/Kiosk ใช้แสดงว่ามียอดค้างชำระหรือไม่
 export type PaymentStatus = "paid" | "unpaid";
 
-// แปลงเวลารูปแบบ YYYY-MM-DD HH:MM ซึ่ง store ใช้ เป็น Date ตามเวลา local
+// แปลงเวลารูปแบบ YYYY-MM-DD HH:MM ซึ่ง store ใช้ เป็น Date ตาม timezone local ของ browser
 function parsePaymentTime(value: string): Date {
   const [date, time] = value.split(" ");
   const [year, month, day] = date.split("-").map(Number);
@@ -190,7 +190,7 @@ export function getSessionPaymentStatus(
   return now.getTime() <= deadline ? "paid" : "unpaid";
 }
 
-/** Returns the mock handoff result; it never opens or deep-links to a real banking app. */
+/** คืนผล handoff จำลองเท่านั้น; ไม่เปิดแอปจริง ไม่ใช้ deep link และไม่เรียก payment gateway */
 export async function openBankApp(): Promise<"pending"> {
   // จำลองการส่งต่อไป Mobile Banking; ไม่เปิดแอปจริงและไม่เรียก payment gateway
   return "pending";

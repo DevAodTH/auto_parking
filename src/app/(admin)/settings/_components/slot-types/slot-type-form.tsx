@@ -1,5 +1,4 @@
 "use client";
-
 /**
  * ฟอร์มเพิ่ม/แก้ประเภทช่องจอดของ Settings
  * รับ draft และ callback จาก SlotTypesSettingsTab; แสดงตัวเลือกไอคอน/สีและคืนค่าที่ผู้ใช้แก้
@@ -13,7 +12,7 @@ import { Input } from "@/components/tailgrids/core/input";
 import type { SlotType } from "@/db/slot-types/slot-types";
 import { cn } from "@/utils/cn";
 
-// รายการตัวเลือกที่ฟอร์มใช้จับคู่ ID กับไอคอน lucide และข้อความให้ผู้ใช้เห็น
+// ตัวเลือกไอคอนมี ID ที่บันทึกใน SlotType และ component อื่นใช้ ID เดิมเพื่อแสดงสัญลักษณ์
 export const ICONS: readonly { id: string; icon: LucideIcon; label: string }[] = [
   { id: "car", icon: CarFront, label: "รถยนต์ทั่วไป" },
   { id: "zap", icon: Zap, label: "EV" },
@@ -24,7 +23,7 @@ export const ICONS: readonly { id: string; icon: LucideIcon; label: string }[] =
   { id: "parking", icon: SquareParking, label: "ที่จอดรถ" },
 ];
 
-// สีต้องเป็น token ที่กำหนดไว้ใน DESIGN-STYLE.md; id ใช้บันทึก ส่วน dot/text ใช้วาดตัวอย่าง
+// สีใช้ design token เท่านั้น; ID ที่เลือกถูกบันทึกและนำไปใช้วาดประเภทบนผังจอด
 export const COLORS = [
   { id: "type-general", label: "เทา", dot: "bg-type-general", text: "text-type-general" },
   { id: "type-ev", label: "ฟ้า", dot: "bg-type-ev", text: "text-type-ev" },
@@ -37,15 +36,15 @@ export const COLORS = [
 ] as const;
 
 export type SlotTypeDraft = {
-  name: string; // ชื่อประเภทที่กำลังแก้
-  icon: string; // ID ไอคอนที่เลือกจาก ICONS
-  color: string; // ID token สีที่เลือกจาก COLORS
-  width: string; // ความกว้างเก็บเป็น string เพื่อรับค่าระหว่างพิมพ์
-  length: string; // ความยาวเก็บเป็น string ด้วยเหตุผลเดียวกัน
-  totalSlots: string; // จำนวนช่องทั้งหมดก่อนแปลงเป็น number ตอน save
+  name: string; // ชื่อที่ผู้ดูแลพิมพ์; parent ตรวจชื่อซ้ำและบันทึก
+  icon: string; // ID ไอคอนจาก ICONS ซึ่งจะถูกใช้แสดงในตารางและผัง
+  color: string; // ID token จาก COLORS ซึ่งจะถูกใช้แสดงสีไอคอน
+  width: string; // เก็บเป็น string ระหว่างพิมพ์; parent แปลง/ตรวจเป็น number ตอนบันทึก
+  length: string; // เก็บเป็น string ระหว่างพิมพ์; parent แปลง/ตรวจเป็น number ตอนบันทึก
+  totalSlots: string; // จำนวนช่องที่กำหนด; parent นำไปเก็บใน settings.totalSlotsByType
 };
 
-// ค่าเริ่มต้นสำหรับการเพิ่มประเภทใหม่
+// ค่าเริ่มต้นของแบบฟอร์มเพิ่มใหม่; ไม่ได้เขียนลง store จนกว่า parent จะบันทึก
 export const EMPTY_DRAFT: SlotTypeDraft = {
   name: "",
   icon: "car",
@@ -55,20 +54,18 @@ export const EMPTY_DRAFT: SlotTypeDraft = {
   totalSlots: "0",
 };
 
-// ใช้ไอคอนทั่วไปแทนเมื่อข้อมูลเก่ามีชื่อไอคอนที่ไม่มีในรายการปัจจุบัน
+// แปลง ID ที่เก็บใน SlotType เป็น component icon; fallback กัน ID เก่าหรือผิดรูปแบบ
 export function getIcon(id: string): LucideIcon {
-  // ใช้ไอคอนตาม ID; หากเจอข้อมูลเก่าที่ไม่มีในตัวเลือกให้แสดงไอคอนทั่วไปแทน
   return ICONS.find((item) => item.id === id)?.icon ?? SquareParking;
 }
 
+// คืนคลาสสีที่ตรงกับ ID ที่บันทึกไว้; ใช้ค่าแรกเป็น fallback สำหรับข้อมูลที่ไม่รู้จัก
 export function getColor(id: string) {
-  // คืน token สีตาม ID หรือสีเทาเริ่มต้นหากข้อมูลเก่าไม่รู้จักสีนี้
   return COLORS.find((item) => item.id === id) ?? COLORS[0];
 }
 
-// แปลงข้อมูลประเภทช่องจอดและจำนวนช่องให้เป็นข้อความที่ฟอร์ม input ใช้แก้ไขได้
+// เตรียมข้อมูลที่บันทึกแล้วให้เป็น string เพื่อเติมลงช่องกรอกของฟอร์มแก้ไข
 export function typeToDraft(slotType: SlotType, totalSlots: number): SlotTypeDraft {
-  // แปลงตัวเลขเป็น string เพราะ input type=number ต้องเก็บสถานะการพิมพ์ในรูปข้อความ
   return {
     name: slotType.name,
     icon: slotType.icon,
@@ -88,12 +85,12 @@ export function SlotTypeForm({
   onChange: (draft: SlotTypeDraft) => void; // ส่ง draft ใหม่กลับไปเก็บใน parent
   error: string; // ข้อความ validation ที่ parent ตรวจพบ
 }) {
-  // หาข้อมูล token สีครั้งเดียว เพื่อนำสีเดียวกันไปใช้ทั้งปุ่มเลือกและตัวอย่าง
+  // ใช้ token ของสีปัจจุบันใน preview; เมื่อเปลี่ยนสี parent ส่ง draft ใหม่มาให้
   const color = getColor(draft.color);
-  // ทุก input เป็น controlled input; การแก้แต่ละช่องส่ง draft ชุดใหม่ขึ้น parent
   return (
     <div className="mt-4 flex flex-col gap-4">
-      {/* ช่องชื่อประเภทมีความยาวสูงสุด 32 ตัวอักษร */}
+
+      {/* ช่องข้อความเป็น controlled input; ทุกการพิมพ์ส่ง draft ใหม่กลับให้ parent */}
       <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
         ชื่อประเภท <span className="text-danger">*</span>
         <Input
@@ -105,11 +102,12 @@ export function SlotTypeForm({
         />
       </label>
 
-      {/* เลือกไอคอนจากรายการคงที่ ไม่รับชื่อไอคอนที่พิมพ์อิสระ */}
+
+      {/* เลือก icon ด้วย ID คงที่ เพื่อให้ store เก็บค่าอ้างอิงแทน component React */}
       <fieldset className="flex flex-col gap-2">
         <legend className="text-body font-medium text-fg">ไอคอน <span className="text-danger">*</span></legend>
         <div className="flex flex-wrap gap-2">
-          {/* วาดปุ่มต่อไอคอน พร้อมทำเครื่องหมายปุ่มที่เลือกอยู่ */}
+
           {ICONS.map(({ id, icon: OptionIcon, label }) => (
             <button
               key={id}
@@ -129,11 +127,12 @@ export function SlotTypeForm({
         <p className="text-nano text-fg-3">เลือกจากไอคอน lucide</p>
       </fieldset>
 
-      {/* เลือกสีจาก token ของ Design System */}
+
+      {/* เลือกเฉพาะสีที่มี token ในระบบ ป้องกันการเก็บค่าสี arbitrary */}
       <fieldset className="flex flex-col gap-2">
         <legend className="text-body font-medium text-fg">สีไอคอน <span className="text-danger">*</span></legend>
         <div className="flex flex-wrap gap-2.5">
-          {/* aria-pressed บอกสถานะสีที่เลือกให้เทคโนโลยีช่วยเหลือ */}
+
           {COLORS.map((item) => (
             <button
               key={item.id}
@@ -152,11 +151,12 @@ export function SlotTypeForm({
         </div>
       </fieldset>
 
-      {/* กำหนดขนาดตั้งต้นซึ่งใช้กับช่องที่สร้างใหม่ในอนาคต */}
+
+      {/* ขนาดเริ่มต้นถูกใช้เมื่อสร้างช่องใหม่; ขนาดของช่องที่มีอยู่แก้แยกในผังได้ */}
       <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
         ขนาดตั้งต้น (กว้าง × ยาว) <span className="text-danger">*</span>
         <div className="flex min-w-0 items-center gap-2">
-          {/* ความกว้างต้องมากกว่า 0; step กำหนดช่วงการเพิ่มค่าด้วยปุ่ม spinner */}
+
           <Input
             aria-label="ความกว้างตั้งต้น"
             type="number"
@@ -167,7 +167,7 @@ export function SlotTypeForm({
             className="min-w-0 flex-1"
           />
           <span className="shrink-0 text-fg-3">×</span>
-          {/* ความยาวใช้เงื่อนไขเดียวกับความกว้าง */}
+
           <Input
             aria-label="ความยาวตั้งต้น"
             type="number"
@@ -182,10 +182,11 @@ export function SlotTypeForm({
         <span className="text-label font-normal text-fg-3">ใช้กับช่องที่สร้างใหม่ ขนาดเปลี่ยนแปลงภายหลังได้</span>
       </label>
 
-      {/* ตั้งจำนวนช่องทั้งหมดที่ผู้ดูแลกำหนดสำหรับประเภทนี้ */}
+
+      {/* จำนวนรวมเป็นค่ากำหนดใน Settings; จำนวนที่ใช้งานจริงคำนวณจากผังจอด */}
       <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
         จำนวนช่องทั้งหมด
-        {/* จำนวนช่องเป็นจำนวนเต็มตั้งแต่ศูนย์; ค่าจะถูกตรวจซ้ำใน saveType */}
+
         <Input
           aria-label="จำนวนช่องทั้งหมด"
           type="number"
@@ -197,7 +198,8 @@ export function SlotTypeForm({
         <span className="text-label font-normal text-fg-3">จำนวนช่องทั้งหมดที่กำหนดสำหรับประเภทนี้</span>
       </label>
 
-      {/* Preview เปลี่ยนตามไอคอน สี ชื่อ และขนาดที่กำลังกรอก */}
+
+      {/* Preview ช่วยตรวจชื่อ/ไอคอน/สี/ขนาดจาก draft ก่อน parent บันทึก */}
       <div className="flex items-center gap-3 rounded-lg bg-primary-soft px-3 py-2.5 text-label text-fg-2">
         <Info size={16} className="shrink-0 text-primary" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -209,7 +211,7 @@ export function SlotTypeForm({
         </span>
         <span className="text-label tabular-nums text-fg-3">{draft.width || "0"} × {draft.length || "0"} ม.</span>
       </div>
-      {/* แสดง validation error จาก parent ใต้ฟอร์ม */}
+
       {error && <p role="alert" className="text-label text-danger">{error}</p>}
     </div>
   );

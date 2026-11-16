@@ -1,3 +1,7 @@
+/**
+ * Schema และ seed ของประเภทช่องจอด
+ * Settings UI ใช้รายการนี้เป็นค่าเริ่มต้น ส่วนการแก้ไขระหว่างใช้งานผ่าน slot-types-store.ts
+ */
 import data from "./slot-types.json";
 
 export type SlotType = {
@@ -42,7 +46,7 @@ export function isSlotTypeList(value: unknown): value is readonly SlotType[] {
   );
 }
 
-/** Validates the seed and returns it deep-frozen. Throws naming the file when it is invalid. */
+/** ตรวจข้อมูล seed และคืนสำเนาที่ freeze แล้ว; ถ้ารูปแบบผิดจะ throw ตั้งแต่โหลดโมดูล */
 export function loadSlotTypes(input: unknown): readonly SlotType[] {
   // ถ้า seed ผิด schema ให้แจ้ง error ตอนโหลด ไม่ส่งข้อมูลที่ใช้ไม่ได้ต่อไป
   if (!isSlotTypeList(input)) throw new Error("slot-types.json is invalid");

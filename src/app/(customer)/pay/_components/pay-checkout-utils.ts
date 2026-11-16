@@ -6,40 +6,38 @@ import { calculateParkingCharge } from "@/db/settings/settings";
 import type { Session } from "@/db/sessions/sessions";
 import { THAI_MONTHS } from "@/utils/thai-date";
 
-// แปลงเวลาเข้ารูปแบบที่แสดงในรายละเอียด โดยใช้ชื่อเดือนย่อจาก utility กลาง
+// แปลงเวลารูปแบบของ session (YYYY-MM-DD HH:MM) เป็นข้อความที่อ่านในหน้า Customer
 export function formatDateTime(value: string): string {
-  // แยกวัน เดือน และปีจาก Session.entryAt ซึ่งเก็บเป็น YYYY-MM-DD HH:MM
   const date = Number(value.slice(8, 10));
   const month = Number(value.slice(5, 7)) - 1;
   const year = value.slice(0, 4);
-  // ต่อเวลา HH:MM จากท้าย string โดยไม่แปลง timezone ของข้อมูล seed
   return `${date} ${THAI_MONTHS[month]} ${year} · ${value.slice(11, 16)}`;
 }
 
-// คำนวณเวลาจอดจากเวลาเข้าใน Session, เวลาปัจจุบันจาก hook และชั่วโมงฟรีจาก Settings
+// คำนวณระยะเวลาจอดและชั่วโมงคิดเงินจาก session, Settings และเวลาปัจจุบัน
 export function getParkingTime(
   session: Session,
   freeParkingHours: number,
   currentTime: Date | null,
 ) {
-  // แยกวันที่และเวลาเข้าจอด เพื่อสร้าง Date ตามเวลาท้องถิ่นของ browser
+  // entryAt เก็บเป็นเวลา local; แยกวันและเวลาแล้วสร้าง Date ใน timezone ของ browser
   const [year, month, day] = session.entryAt.slice(0, 10).split("-").map(Number);
   const [hour, minute] = session.entryAt.slice(11, 16).split(":").map(Number);
-  // enteredAt เป็นจุดเริ่มนับระยะเวลาจอดและชั่วโมงที่เรียกเก็บ
   const enteredAt = new Date(year, month - 1, day, hour, minute);
-  // ใช้เวลาปัจจุบันจาก hook; ก่อน hook พร้อมให้ใช้เวลาเข้าเป็น fallback
+  // ระหว่างรอเวลา client พร้อม ใช้เวลาเข้าเป็นฐานเพื่อไม่ให้ server render ต่างกัน
   const now = currentTime ?? enteredAt;
-  // จำนวนเวลาจอดเต็มนาที ไม่ให้เวลาอนาคตกลายเป็นค่าติดลบ
+  // ป้องกันระยะเวลาติดลบ แล้วปัดส่วนวินาทีทิ้งให้เป็นนาทีเต็ม
   const durationMinutes = Math.max(
     0,
     Math.floor((now.getTime() - enteredAt.getTime()) / 60_000),
   );
-  // ใช้กติกากลางหักชั่วโมงฟรีและปัดเศษเป็นชั่วโมงที่คิดเงิน
+  // ใช้กฎราคาเดียวกับ Settings: หักชั่วโมงฟรีและปัดชั่วโมงที่เกินขึ้น
   const billedHours = calculateParkingCharge(
     durationMinutes,
     1,
     freeParkingHours,
   ).billedHours;
+  // คืนทั้งค่าตัวเลขสำหรับคำนวณและข้อความสำหรับแสดงในรายละเอียด
   return {
     now,
     enteredAt,
@@ -50,21 +48,18 @@ export function getParkingTime(
   };
 }
 
-// อ่านเวลา local ISO จาก URL แล้วปฏิเสธวันที่ที่รูปแบบถูกแต่ไม่มีจริง
+// ตรวจและแปลง query paidAt ซึ่งใช้เวลา local โดยไม่มี timezone suffix
 export function parsePaidAt(value: string): Date | null {
-  // รับเฉพาะ YYYY-MM-DDTHH:MM ซึ่งเป็นรูปแบบที่ checkout เขียนลง query string
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) return null;
-
-  // แยกแต่ละส่วนเป็นตัวเลขสำหรับสร้าง Date แบบ local
   const [, yearText, monthText, dayText, hourText, minuteText] = match;
   const year = Number(yearText);
   const month = Number(monthText);
   const day = Number(dayText);
   const hour = Number(hourText);
   const minute = Number(minuteText);
+  // ตรวจส่วนประกอบหลังสร้าง Date เพราะ JS จะ normalize วันที่/ชั่วโมงที่อยู่นอกช่วงให้เอง
   const date = new Date(year, month - 1, day, hour, minute);
-  // Date อาจ normalize วันที่ที่ไม่มีจริง เช่น 31 ก.พ.; เทียบกลับเพื่อปฏิเสธค่าเหล่านั้น
   return date.getFullYear() === year &&
     date.getMonth() === month - 1 &&
     date.getDate() === day &&
@@ -74,9 +69,8 @@ export function parsePaidAt(value: string): Date | null {
     : null;
 }
 
-// แปลงเวลาจ่ายเป็นข้อความ local ISO เพื่อเก็บใน URL ของขั้นต่อไป
+// แปลง Date เป็นรูปแบบ local ที่เก็บใน URL เพื่อคืนสถานะ checkout หลัง refresh
 export function formatPaidAtQuery(date: Date): string {
-  // ดึงวัน/เวลาใน timezone local ให้ตรงกับรูปแบบที่ parsePaidAt รับ
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -85,7 +79,7 @@ export function formatPaidAtQuery(date: Date): string {
   return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
-// คิดค่าจอดส่วนเกินหลังเวลาจ่ายครั้งล่าสุด เฉพาะเมื่อเปิดตั้งค่าคิดค่าจอดใหม่
+// คิดยอดรอบถัดไปจากเวลาจ่ายล่าสุด เมื่อเปิดสวิตช์ recalcOvertime ใน Settings
 export function getOvertimeCharge(
   paidAt: Date | null,
   now: Date,
@@ -93,48 +87,47 @@ export function getOvertimeCharge(
   pricePerHour: number,
   recalcOvertime: boolean,
 ) {
+  // ยังไม่เคยจ่าย หรือปิดการคิดใหม่: ไม่มีค่าจอดส่วนเกินให้เรียกเก็บ
   if (!paidAt || !recalcOvertime) {
     return { billableHours: 0, amount: 0 };
   }
-
-  // เวลาที่ผ่านไปนับจาก payment ล่าสุด; เวลาติดลบถือเป็นศูนย์
+  // นับจากเวลาจ่ายครั้งล่าสุด; เมื่อพ้น grace period ให้ปัดเวลาทั้งช่วงขึ้นเป็นชั่วโมง
   const elapsedMinutes = Math.max(
     0,
     Math.floor((now.getTime() - paidAt.getTime()) / 60_000),
   );
-  // คิดเพิ่มเฉพาะหลัง grace period และปัดเศษเวลาส่วนเกินขึ้นเป็นชั่วโมง
   const billableHours =
     elapsedMinutes > graceMinutes ? Math.ceil(elapsedMinutes / 60) : 0;
+  // คืนยอดและชั่วโมงเพื่อให้หน้ารายละเอียดแสดงสูตรคิดราคาได้
   return {
     billableHours,
     amount: billableHours * pricePerHour,
   };
 }
 
-// แสดงระยะเวลาจอดเป็นข้อความภาษาไทยสำหรับรายละเอียดรถ
+// จัดระยะเวลาจอดเป็นข้อความที่ใช้ในรายละเอียดรถและหน้าสรุป
 export function formatDuration(minutes: number): string {
-  // แยกจำนวนนาทีเป็นชั่วโมงเต็มและนาทีที่เหลือเพื่อแสดงภาษาไทย
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
   return hours > 0 ? `${hours} ชม. ${remainder} น.` : `${remainder} น.`;
 }
 
-// คำนวณเวลาหมดเขตออกจากลานจอด โดยบวก grace period จากเวลาจ่าย
+// หาเวลาสุดท้ายที่ออกได้โดยไม่คิดเพิ่ม จากเวลาจ่ายล่าสุดบวกช่วงผ่อนผันใน Settings
 export function getExitDeadline(paidAt: Date, graceMinutes: number): string {
   return formatClock(new Date(paidAt.getTime() + graceMinutes * 60_000));
 }
 
-// เตือนให้ออกรถเมื่อชำระแล้วและ Session ยังไม่มีเวลาที่ออกจริง
+// เตือนให้ออกเฉพาะเมื่อการจ่ายเสร็จแล้วและ session ยังไม่มีเวลาออก
 export function shouldShowExitReminder(session: Session, paymentCompleted: boolean) {
   return paymentCompleted && session.exitAt === null;
 }
 
-// จัดรูปแบบเวลาเป็น 24 ชั่วโมง HH:MM
+// รูปแบบเวลา 24 ชั่วโมงที่ใช้ร่วมกันทั้ง deadline และเวลาจ่าย
 export function formatClock(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-// จัดรูปแบบวันและเวลาจ่ายที่แสดงในหน้าสำเร็จ
+// จัดรูปแบบเวลาจ่ายล่าสุดด้วยชื่อเดือนภาษาไทยจาก utility กลาง
 export function formatPaymentDate(date: Date): string {
   return `${date.getDate()} ${THAI_MONTHS[date.getMonth()]} ${date.getFullYear()} · ${formatClock(date)}`;
 }
