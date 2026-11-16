@@ -20,7 +20,7 @@ import {
 import type { ParkingLotType } from "@/db/parking-lot-types/parking-lot-types";
 import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { cn } from "@/utils/cn";
-import { logSettingsAction } from "./settings-audit";
+import { logSettingsAction } from "./setting-functions";
 
 // ค่าใน input เก็บเป็น string เพื่อให้ผู้ใช้พิมพ์ค่าระหว่างทาง เช่น "20." ได้
 type FeeDraft = {

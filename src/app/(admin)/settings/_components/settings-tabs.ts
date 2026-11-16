@@ -1,5 +1,4 @@
-import { accessFor } from "@/db/user/access";
-import type { PageKey, User } from "@/db/user/users";
+import type { PageKey } from "@/db/user/users";
 
 export type SettingsTabId = "branch" | "slot-types" | "parking-lot-types" | "fees";
 
@@ -11,7 +10,4 @@ export const SETTINGS_TABS: readonly { key: PageKey; id: SettingsTabId; label: s
   { key: "settings.fees", id: "fees", label: "ค่าจอดและการชำระเงิน" },
 ];
 
-/** The tabs this user may open. */
-export function tabsFor(user: Pick<User, "role" | "permissions">) {
-  return SETTINGS_TABS.filter(({ key }) => accessFor(user, key) === "edit");
-}
+export type SettingsTabOption = Pick<(typeof SETTINGS_TABS)[number], "id" | "label">;

@@ -9,7 +9,7 @@ import { Input } from "@/components/tailgrids/core/input";
 import { siteConfig } from "@/config/site";
 import { setSettings, useSettings } from "@/db/settings/settings";
 import { cn } from "@/utils/cn";
-import { logSettingsAction } from "./settings-audit";
+import { logSettingsAction } from "./setting-functions";
 
 // จำกัดไฟล์โลโก้ไว้ที่ 1 MB เพื่อไม่ให้ data URL ที่เก็บใน Settings มีขนาดใหญ่เกินจำเป็น
 const MAX_FILE_SIZE = 1024 * 1024;

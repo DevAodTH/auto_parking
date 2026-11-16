@@ -8,21 +8,13 @@ import { Toast } from "@/components/tailgrids/core/toast";
 import { cn } from "@/utils/cn";
 import { BranchSettingsTab } from "./branch-settings-tab";
 import { FeeSettingsTab } from "./fee-settings-tab";
+import type { SettingsTabId, SettingsTabOption } from "./settings-tabs";
 import { SlotTypesSettingsTab } from "./slot-types-settings-tab";
-
-// จำกัด ID ให้ตรงกับแท็บที่หน้า Settings รองรับจริง
-type SettingsTab = "branch" | "slot-types" | "fees";
-
-// ข้อมูลขั้นต่ำที่แถบเมนูต้องใช้ในการแสดงชื่อและระบุแท็บ
-type SettingsTabOption = {
-  id: SettingsTab; // ID ใช้เทียบแท็บปัจจุบันและสร้าง URL
-  label: string; // ข้อความภาษาไทยที่แสดงบนปุ่มแท็บ
-};
 
 // ข้อมูลที่ Server Component ส่งเข้ามาให้หน้าฝั่ง Client แสดงและโต้ตอบ
 type SettingsViewProps = {
   allowedTabs: readonly SettingsTabOption[]; // แท็บที่ผู้ใช้ได้รับสิทธิ์แก้ไข
-  initialTab: SettingsTab; // แท็บจาก query string หรือแท็บแรกที่อนุญาต
+  initialTab: SettingsTabId; // แท็บจาก query string หรือแท็บแรกที่อนุญาต
   actor: string; // ชื่อผู้ใช้สำหรับ Audit Log
   actorRole: "superadmin" | "admin"; // Role จากระบบ auth
 };
@@ -52,23 +44,13 @@ export function SettingsView({
   }
 
   // เปลี่ยนแท็บเฉพาะแท็บที่ผู้ใช้มีสิทธิ์ และเก็บแท็บที่เลือกไว้ใน URL
-  function selectTab(tab: SettingsTab) {
+  function selectTab(tab: SettingsTabId) {
     // ป้องกันการเลือก tab ที่ไม่ได้อยู่ในรายการสิทธิ์ซึ่ง Server ส่งมา
     if (!allowedTabs.some((item) => item.id === tab)) return;
     // อัปเดตเนื้อหาที่เห็นทันที
     setActiveTab(tab);
     // บันทึกตัวเลือกลง URL เพื่อให้ refresh หรือแชร์ลิงก์แล้วกลับแท็บเดิมได้
     router.replace(`/settings?tab=${encodeURIComponent(tab)}`, { scroll: false });
-  }
-
-  // ข้อความยืนยันที่ใช้หลังบันทึกข้อมูลสาขา
-  function showBranchSaved() {
-    showSaved("บันทึกข้อมูลสาขาแล้ว");
-  }
-
-  // ข้อความยืนยันที่ใช้หลังบันทึกค่าจอดและการชำระเงิน
-  function showFeesSaved() {
-    showSaved("บันทึกค่าจอดและการชำระเงินแล้ว");
   }
 
   // ปิด toast เมื่อผู้ใช้กดปิดหรือ toast หมดเวลา
@@ -127,7 +109,10 @@ export function SettingsView({
       {/* Render เฉพาะ panel ของแท็บปัจจุบัน เพื่อไม่ให้ฟอร์มอื่นแสดงพร้อมกัน */}
       {activeTab === "branch" && (
         <div id="settings-panel-branch" role="tabpanel" aria-labelledby="settings-tab-branch">
-          <BranchSettingsTab {...actorData} onSaved={showBranchSaved} />
+          <BranchSettingsTab
+            {...actorData}
+            onSaved={() => showSaved("บันทึกข้อมูลสาขาแล้ว")}
+          />
         </div>
       )}
       {/* แท็บประเภทช่องจอดรวมการจัดการอาคารและประเภทช่องจอดไว้ด้วยกัน */}
@@ -139,7 +124,10 @@ export function SettingsView({
       {/* แท็บค่าจอดจัดการราคาตั้งต้น ราคาแยกอาคาร และเงื่อนไขการชำระ */}
       {activeTab === "fees" && (
         <div id="settings-panel-fees" role="tabpanel" aria-labelledby="settings-tab-fees">
-          <FeeSettingsTab {...actorData} onSaved={showFeesSaved} />
+          <FeeSettingsTab
+            {...actorData}
+            onSaved={() => showSaved("บันทึกค่าจอดและการชำระเงินแล้ว")}
+          />
         </div>
       )}
 
