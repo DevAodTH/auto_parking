@@ -226,7 +226,8 @@ export function syncBootId(id: string): boolean {
   } catch {
     // storage blocked: reset the in-memory stores below
   }
-  const configuration = ["floors", "slot-types", "parking-lot-types", SLOT_CAPACITIES_DOMAIN];
+  // "users" is kept too: the server forgets its user list on restart and this copy is sent back to it.
+  const configuration = ["floors", "slot-types", "parking-lot-types", SLOT_CAPACITIES_DOMAIN, "users"];
   // Never destroy the only durable capacity copy if the migration write fails. Retry next boot sync.
   resetStore(migrated ? configuration : [...configuration, "settings"]);
   if (!migrated) return true;
