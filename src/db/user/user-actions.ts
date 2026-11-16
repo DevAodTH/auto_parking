@@ -7,7 +7,7 @@ import { clearFailures } from "@/db/auth/login-attempts";
 import { passwordRulesMet } from "@/db/auth/password-rules";
 import { forgetPassword, recordInitialPassword } from "@/db/auth/password-store";
 import { ACCESS_RANK, accessFor, PAGE_KEYS } from "@/db/user/access";
-import { addUser, removeUser, replaceUser } from "@/db/user/user-store";
+import { addUser, isCustomized, removeUser, replaceUser, restoreAll } from "@/db/user/user-store";
 import { getUserById, getUsers, type Access, type PageKey, type Role, type User, type UserRow } from "@/db/user/users";
 import { isValidEmail, isValidUsername } from "@/db/user/validation";
 
@@ -18,6 +18,8 @@ export type CreateUserResult =
 export type UpdateUserResult =
   | { ok: true; user: UserRow; audit: AuditInfo; changed: "role" | "other" | "none" }
   | { ok: false; reason: "forbidden" | "invalid" | "not-found" | "self-role" | "duplicate-email" };
+
+export type RestoreUsersResult = { ok: true } | { ok: false; reason: "invalid" | "already" };
 
 export type DeleteUserResult =
   | { ok: true; user: UserRow; audit: AuditInfo }
@@ -189,4 +191,53 @@ export async function deleteUser(input: { id: string }): Promise<DeleteUserResul
   forgetPassword(target.id);
   clearFailures(target.username);
   return { ok: true, user: toRow(target), audit };
+}
+
+// The password every restored non-seed user gets: their own password is not saved in the browser.
+const RESTORED_PASSWORD = "pass";
+const CREATED_AT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+
+/** A clean copy of the saved list, or null if any row is malformed, repeated or breaks a seed user. */
+function parseSavedUsers(value: unknown): UserRow[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const rows: UserRow[] = [];
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return null;
+    const { id, username, email, role, createdAt }: Partial<UserRow> = entry;
+    const permissions = parsePermissions((entry as { permissions?: unknown }).permissions);
+    if (
+      !isField(id) ||
+      id === "" ||
+      !isField(username) ||
+      !isValidUsername(username) ||
+      !isField(email) ||
+      !isValidEmail(email) ||
+      !isRole(role) ||
+      typeof createdAt !== "string" ||
+      !CREATED_AT.test(createdAt) ||
+      !permissions
+    ) {
+      return null;
+    }
+    const seed = getUserById(id);
+    if (seed && seed.username !== username) return null;
+    rows.push({ id, username, email, role, createdAt: seed ? seed.createdAt : createdAt, permissions });
+  }
+  const unique = (pick: (r: UserRow) => string) => new Set(rows.map((r) => pick(r).toLowerCase())).size === rows.length;
+  if (!unique((r) => r.id) || !unique((r) => r.username) || !unique((r) => r.email)) return null;
+  return rows.some((r) => r.role === "superadmin") ? rows : null;
+}
+
+/**
+ * Puts a user list saved in the browser back after a server restart. Open to a signed-out caller
+ * (the sign-in page runs it), so it only works while the list is still the untouched seed, and only
+ * once. Mock: the server trusts the list the browser sends. A restored user who is not in the seed
+ * signs in with the demo password and must set a new one.
+ */
+export async function restoreUsers(input: UserRow[]): Promise<RestoreUsersResult> {
+  if (isCustomized()) return { ok: false, reason: "already" };
+  const rows = parseSavedUsers(input);
+  if (!rows) return { ok: false, reason: "invalid" };
+  for (const id of restoreAll(rows)) recordInitialPassword(id, RESTORED_PASSWORD);
+  return { ok: true };
 }

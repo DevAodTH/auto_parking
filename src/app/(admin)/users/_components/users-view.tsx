@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Eye, Pencil, Search, Trash2, UserPlus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/tailgrids/core/avatar";
 import { Button } from "@/components/tailgrids/core/button";
@@ -11,6 +11,7 @@ import { Toast } from "@/components/tailgrids/core/toast";
 import { Pagination } from "@/components/tailgrids/core/pagination";
 import { RoleBadge } from "@/components/tailgrids/core/role-badge";
 import { bestAccess } from "@/db/user/access";
+import { saveUsers } from "@/db/user/users-store";
 import type { UserRow } from "@/db/user/users";
 import { cn } from "@/utils/cn";
 
@@ -49,7 +50,24 @@ const TD = "h-14 px-4";
 const ICON_BUTTON =
   "grid size-8 place-items-center rounded-md text-fg-2 transition-colors hover:bg-subtle disabled:pointer-events-none disabled:text-fg-3";
 
-export function UsersView({ users, currentUserId }: { users: readonly UserRow[]; currentUserId: string }) {
+/**
+ * `mirror` is true once the server list left the seed (a user was added, changed or removed, or a saved
+ * list was restored). Then every list the server sends is also saved in this browser's localStorage, so it
+ * survives a server restart. While the list is still the seed nothing is saved, or a copy waiting to be
+ * restored would be overwritten.
+ */
+export function UsersView({
+  users,
+  currentUserId,
+  mirror = false,
+}: {
+  users: readonly UserRow[];
+  currentUserId: string;
+  mirror?: boolean;
+}) {
+  useEffect(() => {
+    if (mirror) saveUsers(users);
+  }, [users, mirror]);
   const [draftQuery, setDraftQuery] = useState("");
   const [draftPages, setDraftPages] = useState<readonly string[]>([]);
   const [applied, setApplied] = useState<Criteria>(EMPTY);

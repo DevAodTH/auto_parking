@@ -1,4 +1,5 @@
 import { requirePage } from "@/db/auth/auth";
+import { isCustomized } from "@/db/user/user-store";
 import { getUsers, type UserRow } from "@/db/user/users";
 
 import { UsersView } from "./_components/users-view";
@@ -19,5 +20,6 @@ export default async function Page() {
     createdAt,
     permissions,
   }));
-  return <UsersView users={users} currentUserId={me.id} />;
+  // Once the server list left the seed, the view saves it to localStorage (see UsersView).
+  return <UsersView users={users} currentUserId={me.id} mirror={isCustomized()} />;
 }
