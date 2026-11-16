@@ -56,6 +56,7 @@ Restore อ่าน immutable `getFloors()` จริงมาแทนฉบ�
 |---|---|---|
 | floors | เก็บต่อ | เหมือนปัจจุบัน |
 | slot-types / parking-lot-types | เก็บ configuration ต่อ | Settings, Heat Map, Layout เห็นประเภท/อาคารเดียวกัน |
+| users (เพิ่มภายหลัง · PM อนุมัติ 16 พ.ย.) | เก็บสำเนารายชื่อ/สิทธิ์ต่อ แล้ว `BootSync` ส่งให้ server ฟื้นด้วย `restoreUsers` | ผู้ใช้และสิทธิ์ที่แก้ไว้ไม่หายหลัง restart · ไม่เก็บรหัสผ่าน (ผู้ใช้ที่สร้างเองใช้ `pass` แล้วตั้งใหม่) |
 | Settings.totalSlotsByType | API เดิม แต่เก็บใน `slot-capacities` พร้อม migrate ค่ารุ่นเก่า | จำนวนสูงสุดไม่หาย แต่ไม่ preserve Settings ทั้งก้อน |
 | ชื่อสาขา โลโก้ ค่าจอด/การชำระเงิน | reset ตามเดิม | ไม่เปลี่ยน demo ของทีมอื่น |
 | sessions / payments / audit และ demo อื่น | reset ตามเดิม | Mock Override ในผังอาจไม่มี session ซึ่ง UI ระบุชัด |

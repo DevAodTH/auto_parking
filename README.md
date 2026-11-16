@@ -139,12 +139,13 @@ auto_parking/
 │  │  └─ site.ts                  # ชื่อแบรนด์ (siteConfig.brandName)
 │  │
 │  ├─ db/                         # ข้อมูลแทนฐานข้อมูลไปก่อน · 1 โดเมน = 1 โฟลเดอร์ (ฟังก์ชันกลาง + seed)
-│  │  ├─ store.ts                 # ชั้นกลางของ localStorage (createStore / resetStore) · ใช้โดย 9 โดเมนในข้อ 8
+│  │  ├─ store.ts                 # ชั้นกลางของ localStorage (createStore / resetStore) · ใช้โดย 10 โดเมนในข้อ 8
 │  │  ├─ settings/                # settings.ts · settings.json
 │  │  ├─ prefs/                   # prefs.ts (ธีมของแต่ละบัญชี)
 │  │  ├─ user/                    # users.ts (type + getUsers / getUserById / findUserByIdentifier)
 │  │  │                           # user-store.ts (ข้อมูลใน memory ฝั่ง server · import user.json ที่เดียว)
-│  │  │                           # user-actions.ts (createUser / updateUser / deleteUser) · access.ts · validation.ts
+│  │  │                           # user-actions.ts (createUser / updateUser / deleteUser / restoreUsers) · access.ts · validation.ts
+│  │  │                           # users-store.ts (สำเนารายชื่อใน localStorage · client) · restore-saved-users.ts (ส่งสำเนากลับให้ server หลัง restart)
 │  │  │                           # user.json · credentials.json (รหัสผ่าน demo, ฝั่ง server เท่านั้น)
 │  │  ├─ auth/                    # auth.ts (getCurrentUser, requirePage, getPasswordSetter)
 │  │  │                           # auth-actions.ts (login, logout, requestPasswordReset, setPassword, changePassword)
@@ -309,7 +310,7 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
 - ☑ ลบผู้ใช้ (ยืนยัน → ลบถาวร → แสดง toast)
 - ☑ Admin ที่เข้าหน้านี้ต้องไปหน้า 403
 - ☑ ทุกการเปลี่ยนแปลงบันทึกลง Audit Logs
-- mock: การเพิ่ม / แก้ไข / ลบผู้ใช้เก็บในหน่วยความจำของ server · restart server แล้วรายชื่อและสิทธิ์กลับเป็นค่าใน `user.json` และdemo transactions กลับ seed เมื่อเปิดหน้าครั้งถัดไป แต่ผังและ configuration เก็บต่อ
+- mock: การเพิ่ม / แก้ไข / ลบผู้ใช้เก็บในหน่วยความจำของ server (ตัวตัดสินสิทธิ์ของทุกหน้า) และมีสำเนาใน localStorage ของ browser (store `users`, `autoparking:v1:users`) · restart server แล้ว server กลับเป็น `user.json` แต่หน้าแรกที่ browser เปิด (รวม `/login`) ส่งสำเนาไปให้ server ฟื้นคืน (`restoreUsers`) จึงเห็นผู้ใช้และสิทธิ์เดิมต่อ · ผู้ใช้ที่สร้างเองและถูกฟื้นเข้าได้ด้วยรหัสผ่าน `pass` แล้วต้องตั้งรหัสใหม่ (รหัสผ่านไม่ถูกเก็บใน localStorage) · demo transactions กลับ seed ส่วนผังและ configuration เก็บต่อ · ข้อจำกัด: server เชื่อรายชื่อที่ browser ส่งมา ใครแก้ localStorage ก็ตั้งสิทธิ์ตัวเองได้ (mock หน้าบ้าน) · browser เครื่องอื่นที่ไม่มีสำเนาจะเห็นแค่ seed หลัง restart
 
 ### 6.5 Audit Logs — อ๊อด
 
@@ -556,7 +557,7 @@ Flow: 17 → 17.1 (กรอกทะเบียน + เลือกจัง�
 
 | ไฟล์ seed | ข้อมูล | เก็บระหว่างใช้งาน (store) | ใช้ที่ |
 |---|---|---|---|
-| `user/user.json` | ผู้ใช้ demo 2 บัญชี `superadmin` · `admin` (อีเมล `@autoparking.co`), Role, สิทธิ์ราย page (10 key: 7 หน้า + Settings 3 แท็บ `settings.branch` · `settings.slot-types` · `settings.fees` แยกสิทธิ์ทีละแท็บ), ธีมตั้งต้น · **ไม่มีรหัสผ่าน** (ไฟล์นี้ import ได้เฉพาะ `user-store.ts` ฝั่ง server แต่ type ใน `users.ts` ที่ client import ได้ จึงห้ามเก็บรหัสผ่านใน JSON เด็ดขาด) | ไม่เก็บใน localStorage · การเพิ่ม / แก้ / ลบผู้ใช้เก็บในหน่วยความจำของ server (restart แล้วกลับเป็น seed) · ธีมที่เลือกเก็บที่ `prefs` (key = user id) | Login, Users, Account, Sidebar |
+| `user/user.json` | ผู้ใช้ demo 2 บัญชี `superadmin` · `admin` (อีเมล `@autoparking.co`), Role, สิทธิ์ราย page (10 key: 7 หน้า + Settings 3 แท็บ `settings.branch` · `settings.slot-types` · `settings.fees` แยกสิทธิ์ทีละแท็บ), ธีมตั้งต้น · **ไม่มีรหัสผ่าน** (ไฟล์นี้ import ได้เฉพาะ `user-store.ts` ฝั่ง server แต่ type ใน `users.ts` ที่ client import ได้ จึงห้ามเก็บรหัสผ่านใน JSON เด็ดขาด) | `users` · สำเนารายชื่อ/สิทธิ์ (ไม่มีรหัสผ่าน) ใน `autoparking:v1:users` เก็บต่อหลัง restart แล้วส่งกลับให้ server ผ่าน `restoreUsers` · การเพิ่ม / แก้ / ลบผู้ใช้ยังเก็บในหน่วยความจำของ server ซึ่งตัดสินสิทธิ์ (restart แล้วกลับเป็น seed จนกว่าจะฟื้นจากสำเนา) · ธีมที่เลือกเก็บที่ `prefs` (key = user id) | Login, Users, Account, Sidebar |
 | `user/credentials.json` | รหัสผ่าน demo (`pass`) ราย user id | ไม่เก็บ · **import ได้เฉพาะ `src/db/auth/auth-actions.ts`** (ฝั่ง server) · รหัสผ่านที่ตั้งใหม่เก็บในหน่วยความจำของ server (`password-store.ts`) | Login, Set password, Account |
 | `floors/floors.json` | อาคาร A → ชั้น B1 (48 × 32 ม., 63 ช่อง A–D พร้อมสถานะ / ประเภท / `note`, วัตถุบนผัง: ลูกศร เสา ทางเข้า–ออก ลิฟต์ บันได ประตู) และ B2 (ว่าง) · พิกัดเป็นเมตรจากมุมซ้ายบนของชั้น · อ่านผ่าน `getFloors()` (`countSlotsByType` / `countSlotsByStatus` นับจากช่อง) | `floors` · เก็บผังที่กดบันทึกจากหน้า Parking Layout ใน `autoparking:v1:floors` (`parking-layout-store.ts`) · ตัวตรวจรับประเภทช่องที่เพิ่มจาก Settings ได้ · ทุกหน้าที่แสดงผังอ่านจากที่นี่ผ่าน `useParkingLayout()` (ไม่เรียก `getFloors()` ตรง ๆ ยกเว้นตัวตรวจ seed ฝั่ง server) | Parking Layout, Dashboard, Heat Map, Settings, Financial Overview, Kiosk, Customer Web |
 | `slot-types/slot-types.json` | ประเภทช่องจอด 6 แบบ: รถยนต์ทั่วไป · EV · ผู้พิการ · VIP · รถตู้ / รถใหญ่ · มอเตอร์ไซค์ — ไอคอน lucide, ชื่อ token สี, ขนาดตั้งต้น (ม.) · อ่าน seed ผ่าน `getSlotTypes()` · แก้ไขและลบได้ทุกประเภท · เมื่อลบประเภท ลบค่าจำนวนช่องทั้งหมด แต่ไม่ลบช่องในผังที่อ้างถึง ID นั้น | seed คงที่และการเปลี่ยนแปลงชื่อ / ไอคอน / สี / ขนาดเก็บใน `autoparking:v1:slot-types` · จำนวนสูงสุดแยกตาม ID เก็บใน `autoparking:v1:slot-capacities` ผ่าน API `Settings.totalSlotsByType` · ช่องที่ใช้อยู่คำนวณสดจาก `floors` | Settings, Parking Layout, โมดูลอื่น |
@@ -573,7 +574,7 @@ Flow: 17 → 17.1 (กรอกทะเบียน + เลือกจัง�
 กติกา:
 - ใช้ตัวเลขชุดเดียวกับใน Figma (เช่น ทะเบียน `ผบ 9370`, ช่อง `B-07`, รายรับ `฿10,080`) จะเทียบหน้าจอกับเฟรมได้ง่าย
 - หน้าห้าม import JSON ตรง ๆ และห้ามเรียก `localStorage` / `sessionStorage` เอง ให้เรียกผ่านฟังก์ชันกลาง (ข้อยกเว้นเดียวคือ `next-themes` ที่เขียน key `autoparking:v1:theme` เอง) วันที่มี backend จะแก้แค่ฟังก์ชันนั้น ส่วนหน้าไม่ต้องแตะ
-- localStorage ผูกกับ browser และโดเมน · demo 3 ฝั่ง (Admin / Customer / Kiosk) ต้องเปิดใน browser เดียวกัน · `resetStore()` แบบสั่งเองล้างทุกโดเมนกลับ seed · เมื่อ server restart `syncBootId()` เก็บ `floors`, `slot-types`, `parking-lot-types`, `slot-capacities` ต่อ แต่ reset ข้อมูลสาขา/ค่าจอด, sessions, payments, audit, prefs และ demo อื่นตามเดิม · ย้ายจำนวนช่องรุ่นเก่าก่อน reset แม้เปิดหน้าอื่นก่อน Settings; ถ้าเขียน migration ไม่ได้ จะเก็บ Settings เก่าชั่วคราวและลองใหม่ใน boot sync ครั้งถัดไป · รายละเอียดใน [PARKING-RELIABILITY.md](./PARKING-RELIABILITY.md) · **ข้อจำกัด:** ใช้กับ `next start` process เดียว หลาย instance ยังมี boot id คนละค่า
+- localStorage ผูกกับ browser และโดเมน · demo 3 ฝั่ง (Admin / Customer / Kiosk) ต้องเปิดใน browser เดียวกัน · `resetStore()` แบบสั่งเองล้างทุกโดเมนกลับ seed · เมื่อ server restart `syncBootId()` เก็บ `floors`, `slot-types`, `parking-lot-types`, `slot-capacities`, `users` ต่อ แต่ reset ข้อมูลสาขา/ค่าจอด, sessions, payments, audit, prefs และ demo อื่นตามเดิม · ย้ายจำนวนช่องรุ่นเก่าก่อน reset แม้เปิดหน้าอื่นก่อน Settings; ถ้าเขียน migration ไม่ได้ จะเก็บ Settings เก่าชั่วคราวและลองใหม่ใน boot sync ครั้งถัดไป · รายละเอียดใน [PARKING-RELIABILITY.md](./PARKING-RELIABILITY.md) · **ข้อจำกัด:** ใช้กับ `next start` process เดียว หลาย instance ยังมี boot id คนละค่า
 - ผังที่จอด: ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts()` · `freeByType()` · `paymentRows()` · ตัวจัดอันดับ Heat Map) รับ `buildings` เป็น parameter และ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server (`floors.ts` · `reports.ts` · `session-schema.ts` · `heat-map-model.ts` · `page.tsx`) ห้าม import `parking-layout-store.ts` เพราะเป็น client module
 - ห้ามใส่ข้อมูลจริงของคน (ชื่อ, อีเมล, ทะเบียนจริง) ลงใน mock
 - รูปตอนเข้าใช้ภาพตัวอย่างใน `public/mock/entry/` ห้ามใช้รูปรถจริงที่เห็นทะเบียน (โฟลเดอร์นี้ยังไม่มี และทุก session มี `entryImage` เป็น `null` ไปก่อน) · **Customer Web ไม่แสดงรูปตอนเข้า** (ยกเลิก 17.8 เมื่อ 9 พ.ย.) ฟิลด์นี้เหลือใช้ฝั่ง Admin เท่านั้น
@@ -616,7 +617,7 @@ PM (อ๊อด) เป็นผู้ตัดสิน ระหว่าง�
 | ระดับสิทธิ์ | **2 ระดับ: ไม่มีสิทธิ์ / แก้ไขได้** · เลิกใช้ "ดูได้" เมื่อ 6 พ.ย. 2026 · ใครเปิดหน้าได้ก็ใช้ทุกปุ่มในหน้านั้นได้ · ประวัติใน Audit Logs ที่เขียนว่า "ดูได้" คงไว้ตามเดิมเพราะเป็นเหตุการณ์ที่เกิดแล้ว |
 | ความยาวรหัสผ่าน | **อย่างน้อย 8 ตัวอักษร** (Figma ปรับตามแล้ว ดู DESIGN-STYLE.md v2.2) |
 | ล็อกการเข้าสู่ระบบ | ใส่รหัสผิดครบ **5 ครั้ง** ล็อก **15 นาที** (ตัวนับอยู่ในหน่วยความจำของ server) |
-| user และสิทธิ์ | อยู่ในหน่วยความจำของ server ทับ seed `user.json` ที่คงที่ · restart แล้วกลับเป็น seed (demo stores รีเซ็ตเมื่อเปิดหน้าถัดไป ส่วน configuration ของผังยังอยู่ตามข้อ 8) |
+| user และสิทธิ์ | อยู่ในหน่วยความจำของ server ทับ seed `user.json` ที่คงที่ และมีสำเนาใน localStorage (store `users`) · restart แล้ว server กลับเป็น seed แต่หน้าแรกที่ browser เปิดจะส่งสำเนากลับให้ฟื้น (PM อนุมัติ 16 พ.ย. 2026 · server เชื่อรายชื่อที่ browser ส่ง) · demo stores รีเซ็ตเมื่อเปิดหน้าถัดไป ส่วน configuration ของผังยังอยู่ตามข้อ 8 |
 | ไฟล์ test | `*.test.ts(x)` ไม่ commit (ต่างคนต่างเก็บในเครื่อง) · `vitest.config.mts` กับ `vitest.setup.ts` อยู่ใน repo |
 | ตัวเลขของ seed | แต่ละหน้าใช้ตัวเลขตามที่เฟรมของหน้านั้นแสดงใน Figma **ไม่ปรับให้ตรงกันข้ามหน้า** (ดูข้อ 8) · ข้อยกเว้น: การ์ด "ว่างแยกตามประเภท" บน Dashboard ตามผังจริง (24/51 · 1/4) · **และ seed `sessions.json` / `payments.json` ที่เปลี่ยนใน branch `feat/parking-layout-developer-tools` (PM อนุญาตเมื่อ 16 พ.ย. 2026):** ทุก session ออกแล้ว, ref เป็น `PAY-…`, เวลาเข้า/ยอดบางแถวต่างจาก Figma · เฟรม Figma ต้องอัปเดตตามภายหลัง |
 | สิทธิ์ System Settings | 3 สิทธิ์ตาม 3 แท็บ (ข้อมูลสาขา · ประเภทช่องจอด · ค่าจอด) · ประเภทลานจอดอยู่ในแท็บประเภทช่องจอดและไม่มีสิทธิ์แยก · PM อนุญาตการซ่อนแท็บ "ประเภทลานจอด" ของ branch `feat/parking-layout-developer-tools` เมื่อ 16 พ.ย. 2026 จึงถอนสิทธิ์ `settings.parking-lot-types` ที่เพิ่มใน PR #70 |
