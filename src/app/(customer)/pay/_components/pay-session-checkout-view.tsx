@@ -14,13 +14,13 @@ const getClientHydration = () => true;
 const getServerHydration = () => false;
 
 type Props = {
-  vehicleId: string;
-  step: string;
-  method: string;
-  bank: string;
-  state: string;
-  reference: string;
-  paidAt: string;
+  vehicleId: string; // ID รถใน query string; ไม่ใช่ทะเบียนรถ
+  step: string; // ขั้นตอน checkout ที่ต้องเปิดหลัง refresh
+  method: string; // วิธีจ่ายที่เลือกใน flow
+  bank: string; // ID ธนาคารที่เลือกจาก banks.json
+  state: string; // สถานะ mock payment ที่เก็บไว้ใน URL
+  reference: string; // reference สำหรับค้นหารายการชำระที่บันทึกแล้ว
+  paidAt: string; // เวลาจ่ายที่ใช้คำนวณกำหนดออก/ยอดส่วนเกิน
 };
 
 // Client boundary สำหรับหา session ใน customer seed หรือ localStorage ก่อนแสดง checkout
@@ -32,7 +32,9 @@ export function PaySessionCheckoutView(props: Props) {
     getClientHydration,
     getServerHydration,
   );
+  // sessions รวม seed และข้อมูล runtime; ใช้ vehicleId หา session โดยไม่ค้นด้วยทะเบียน
   const sessions = useCustomerSessions();
+  // จำกัด checkout ให้เปิดได้เฉพาะรถที่ยังจอดอยู่
   const session = sessions.find(
     (item) => item.id === props.vehicleId && isParked(item),
   );

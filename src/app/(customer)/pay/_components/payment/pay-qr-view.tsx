@@ -8,6 +8,7 @@ import type { Session } from "@/db/sessions/sessions";
 
 // ดาวน์โหลด QR mock ที่เก็บไว้ใน public/assets โดยไม่สร้าง QR ใหม่
 function downloadQrAsset() {
+  // สร้างลิงก์ชั่วคราวเพื่อให้ browser ดาวน์โหลดไฟล์ QR mock จาก public
   const link = document.createElement("a");
   link.href = "/assets/qr_code.svg";
   link.download = "qr_code.svg";
@@ -26,13 +27,13 @@ export function PayQrView({
   onChangeMethod,
   onCancel,
 }: {
-  session: Session;
-  amount: number;
-  failed: boolean;
-  onExpire: () => void;
-  onComplete: () => void;
-  onChangeMethod: () => void;
-  onCancel: () => void;
+  session: Session; // รถที่กำลังชำระ ใช้แสดงทะเบียนประกอบยอด
+  amount: number; // ยอดที่ checkout คำนวณ; แสดงสองตำแหน่งทศนิยมบน QR
+  failed: boolean; // true เมื่อหมดเวลาหรือ payment QR ไม่สำเร็จ
+  onExpire: () => void; // แจ้ง parent ให้กลับไปเลือกวิธีชำระเมื่อหมดเวลา
+  onComplete: () => void; // แจ้ง parent บันทึกผล mock ว่าชำระเสร็จแล้ว
+  onChangeMethod: () => void; // กลับไปเลือกวิธีใหม่เมื่อ QR ไม่สำเร็จ
+  onCancel: () => void; // ยกเลิกการชำระและกลับไปหน้ารายละเอียด
 }) {
   return (
     <main className="flex flex-1 flex-col gap-4 px-5 pb-6 pt-5">

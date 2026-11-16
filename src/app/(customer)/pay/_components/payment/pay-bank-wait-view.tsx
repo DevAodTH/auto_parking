@@ -21,17 +21,19 @@ export function PayBankWaitView({
   onChangeMethod,
   onComplete,
 }: {
-  session: Session;
-  amount: number;
-  bank: Bank;
-  status: BankPaymentStatus;
-  onExpire: () => void;
-  onRetry: () => void;
-  onChangeMethod: () => void;
-  onComplete: () => void;
+  session: Session; // รถของธุรกรรมจาก checkout
+  amount: number; // ยอดที่ต้องยืนยัน ซึ่งอาจเป็นยอดค่าจอดส่วนเกิน
+  bank: Bank; // ธนาคารที่เลือกจาก banks.json
+  status: BankPaymentStatus; // ผล mock ที่มาจาก URL และ openBankApp
+  onExpire: () => void; // แจ้ง parent เมื่อ countdown หมดเวลา
+  onRetry: () => void; // เริ่ม mock เปิดแอปซ้ำโดยไม่สร้าง payment
+  onChangeMethod: () => void; // กลับไปเลือก QR หรือธนาคาร
+  onComplete: () => void; // แจ้ง parent บันทึก mock payment สำเร็จ
 }) {
+  // แยกสถานะเพื่อเลือกข้อความและปุ่มที่เกี่ยวข้องกับผลการชำระ
   const expired = status === "expired";
   const failed = status === "failed";
+  // copy รวม title/description ตามสถานะ เพื่อลดเงื่อนไขซ้ำใน JSX
   const copy = {
     expired: {
       title: "หมดเวลารอยืนยัน",
@@ -48,6 +50,7 @@ export function PayBankWaitView({
       description: `เปิดแอป${bank.name}แล้ว ตรวจยอดและกดยืนยันในแอป จากนั้นกลับมาที่หน้านี้`,
     },
   }[status];
+  // เลือกไอคอนและสี token ตามสถานะ โดยไม่ใช้สีเป็นสัญญาณเพียงอย่างเดียว
   const StatusIcon = {
     expired: Clock,
     failed: TriangleAlert,

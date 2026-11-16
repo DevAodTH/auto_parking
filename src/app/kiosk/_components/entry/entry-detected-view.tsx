@@ -21,7 +21,6 @@ export function EntryDetectedView({ now }: { now: Date }) {
             <CheckCircle2 size={28} className="shrink-0 text-success" aria-hidden />
             <div>
               <h2 className="text-title font-bold text-fg">อ่านทะเบียนสำเร็จ</h2>
-              <p className="mt-1 text-body text-fg-2">ไม้กั้นกำลังเปิด</p>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-4 border-t border-success pt-4">

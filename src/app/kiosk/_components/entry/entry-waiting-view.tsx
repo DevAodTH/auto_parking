@@ -19,9 +19,6 @@ import { siteConfig } from "@/config/site";
 import { useSettings } from "@/db/settings/settings";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
-import { cn } from "@/utils/cn";
-
-import { KioskRoadMarking } from "../kiosk-screen-shell";
 
 const MONTHS = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
@@ -73,17 +70,6 @@ function CameraFeed({ now }: { now: Date }) {
       <div className="absolute inset-0 bg-fg" />
       <div className="absolute inset-x-0 bottom-0 h-2/5 bg-map-wall" />
       <div className="absolute inset-x-0 bottom-0 h-1/4 bg-map-pillar" />
-      <KioskRoadMarking />
-      <div className="absolute bottom-1/2 left-16 h-16 w-8 rounded-t-sm bg-surface" />
-      <div className="absolute bottom-1/2 left-16 h-10 w-8 rounded-lg bg-warning" />
-      <div className="absolute bottom-1/2 left-24 flex h-2 w-1/2 overflow-hidden rounded-full bg-danger">
-        {Array.from({ length: 10 }, (_, index) => (
-          <span
-            key={index}
-            className={cn("h-full flex-1", index % 2 === 0 && "bg-surface")}
-          />
-        ))}
-      </div>
 
       <div className="absolute inset-x-5 top-5 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 rounded-full bg-fg px-3 py-1.5 text-control font-medium text-on-primary">
@@ -103,7 +89,6 @@ function CameraFeed({ now }: { now: Date }) {
       <div className="absolute bottom-1/3 left-1/2 -translate-x-1/2 rounded-full bg-fg px-3 py-1 text-control font-medium text-on-primary">
         รอรถเข้าจอดหน้าป้าย
       </div>
-      <div className="absolute bottom-6 left-1/4 right-1/4 h-1 rounded-full bg-surface" />
     </div>
   );
 }

@@ -34,6 +34,7 @@ const PAYMENT_METHODS = [
   },
 ] as const;
 
+// วิธีที่ checkout เก็บใน query และบันทึกลง Payment.method
 export type PaymentMethod = "qr" | "bank";
 
 // แสดงธนาคารจาก banks.json และส่งรหัสที่เลือกกลับไปให้หน้าหลัก
@@ -42,9 +43,9 @@ function BankOptions({
   selectedBank,
   onSelect,
 }: {
-  banks: readonly Bank[];
-  selectedBank: string;
-  onSelect: (id: string) => void;
+  banks: readonly Bank[]; // รายชื่อธนาคารจาก banks.json
+  selectedBank: string; // ID ที่เลือกอยู่จาก state ของ checkout
+  onSelect: (id: string) => void; // ส่ง ID ที่ผู้ใช้เลือกกลับให้ parent
 }) {
   return (
     <fieldset className="flex flex-col gap-2.5">
@@ -53,6 +54,7 @@ function BankOptions({
       </legend>
       <div className="grid grid-cols-3 gap-2.5">
         {banks.map((bank) => {
+          // ใช้ ID จาก banks.json เทียบธนาคารที่ query string ระบุ
           const selected = bank.id === selectedBank;
           return (
             <label
@@ -107,15 +109,15 @@ export function PayMethodView({
   onContinue,
   onCancel,
 }: {
-  session: Session;
-  amount: number;
-  method: PaymentMethod;
-  bank: Bank;
-  banks: readonly Bank[];
-  onMethodChange: (method: PaymentMethod) => void;
-  onBankSelect: (bankId: string) => void;
-  onContinue: () => void;
-  onCancel: () => void;
+  session: Session; // รถที่ checkout กำลังแสดงและจะผูกกับธุรกรรม
+  amount: number; // จำนวนเงินที่ checkout คำนวณจาก Settings และเวลาจอด
+  method: PaymentMethod; // วิธีที่เลือกอยู่; parent เก็บไว้ใน URL
+  bank: Bank; // ธนาคารที่เลือก ใช้แสดงชื่อและยอดบนปุ่มดำเนินการ
+  banks: readonly Bank[]; // รายการจาก banks.json สำหรับตัวเลือก Mobile Banking
+  onMethodChange: (method: PaymentMethod) => void; // แจ้ง parent ให้เปลี่ยน method ใน URL
+  onBankSelect: (bankId: string) => void; // แจ้ง parent ให้เปลี่ยน bank ID ใน URL
+  onContinue: () => void; // ให้ parent ไปขั้น QR หรือเริ่ม mock bank flow
+  onCancel: () => void; // ให้ parent กลับไปหน้ารายละเอียดรถ
 }) {
   return (
     <main className="flex flex-1 flex-col gap-4 px-5 pb-6 pt-5">
@@ -128,6 +130,7 @@ export function PayMethodView({
         <legend className="mb-1 text-lead font-medium text-fg-2">
           วิธีชำระเงิน
         </legend>
+        {/* วนรายการคงที่เพื่อแสดงชื่อ คำแนะนำ และไอคอนของแต่ละวิธีชำระ */}
         {PAYMENT_METHODS.map(({ id, title, description, Icon }) => (
           <label
             key={id}

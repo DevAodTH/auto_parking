@@ -12,10 +12,10 @@ export function FreeParkingView({
   freeParkingHours,
   onHome,
 }: {
-  session: Session;
-  durationLabel: string;
-  freeParkingHours: number;
-  onHome: () => void;
+  session: Session; // รถที่ค้นพบจาก seed/runtime session
+  durationLabel: string; // เวลาจอดที่ PayCheckoutView คำนวณและจัดรูปแบบแล้ว
+  freeParkingHours: number; // ชั่วโมงฟรีจาก Settings ที่ใช้ประกอบข้อความ
+  onHome: () => void; // callback กลับหน้าเริ่มค้นหา
 }) {
   return (
     <main className="flex flex-1 flex-col gap-5 px-5 pb-6 pt-8">
@@ -63,18 +63,18 @@ export function PaidDetailView({
   onPayOvertime,
   onHome,
 }: {
-  session: Session;
-  entryTimeLabel: string;
-  durationLabel: string;
-  overtime: { amount: number; billableHours: number };
-  graceMinutes: number;
-  pricePerHour: number;
-  paidAmount: number;
-  lastPaidAtLabel: string;
-  exitDeadline: string;
-  showExitReminder: boolean;
-  onPayOvertime: () => void;
-  onHome: () => void;
+  session: Session; // รถที่มี payment อยู่แล้ว
+  entryTimeLabel: string; // เวลาเข้าที่ checkout จัดรูปแบบสำหรับ ParkingDetails
+  durationLabel: string; // ระยะเวลาจอดรวมจนถึงเวลาปัจจุบัน
+  overtime: { amount: number; billableHours: number }; // ยอด/ชั่วโมงเพิ่มหลังพ้นเวลาผ่อนผัน
+  graceMinutes: number; // ระยะเวลาออกหลังจ่ายที่ตั้งใน Settings
+  pricePerHour: number; // ราคาของอาคารที่ checkout เลือกให้รถคันนี้
+  paidAmount: number; // ยอดชำระครั้งล่าสุด คำนวณจากเวลาจ่ายเดิม
+  lastPaidAtLabel: string; // เวลาชำระล่าสุดในรูปแบบข้อความสำหรับหน้ารายละเอียด
+  exitDeadline: string; // เวลาสุดท้ายที่ออกได้โดยไม่คิดเพิ่ม
+  showExitReminder: boolean; // true เมื่อรถยังไม่ออกและยังอยู่ในช่วงเวลาหลังชำระ
+  onPayOvertime: () => void; // ให้ parent เปิด QR เพื่อจ่ายยอดส่วนเกิน
+  onHome: () => void; // callback กลับหน้าเริ่มค้นหา
 }) {
   return (
     <main className="flex flex-1 flex-col gap-4 px-5 pb-6 pt-5">

@@ -17,14 +17,14 @@ export function PaymentSuccessView({
   showExitReminder,
   onHome,
 }: {
-  session: Session;
-  amount: number;
-  paymentTime: string;
-  paymentReference: string;
-  exitDeadline: string;
-  graceMinutes: number;
-  showExitReminder: boolean;
-  onHome: () => void;
+  session: Session; // รถที่ผูกกับ payment ที่เพิ่งบันทึก
+  amount: number; // ยอดจากรายการ payment ปัจจุบันหรือ checkout
+  paymentTime: string; // เวลาที่ checkout จัดรูปแบบจากเวลาจ่ายใน store
+  paymentReference: string; // reference จาก payment store
+  exitDeadline: string; // เวลาที่ต้องออกภายใน grace period
+  graceMinutes: number; // ค่าผ่อนผันจาก Settings สำหรับข้อความเตือน
+  showExitReminder: boolean; // true เมื่อรถยังอยู่ในลานและควรแสดงกำหนดเวลาออก
+  onHome: () => void; // callback กลับไปหน้าเริ่มค้นหาทะเบียน
 }) {
   return (
     <main className="flex flex-1 flex-col gap-5 px-5 pb-6 pt-8">
