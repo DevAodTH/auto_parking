@@ -33,6 +33,7 @@ import {
 } from "@/components/functions";
 import { siteConfig } from "@/config/site";
 import { useCustomerSessions } from "@/db/customer/customer-store";
+import type { Payment } from "@/db/payments/payments";
 import { usePayments } from "@/db/payments/payments-store";
 import { useSettings } from "@/db/settings/settings";
 import { isParked, type Session } from "@/db/sessions/sessions";
@@ -162,16 +163,24 @@ export function PaySearchView() {
   const [provinceInput, setProvinceInput] = useState(""); // ข้อความชั่วคราวที่ใช้ค้นหารายชื่อจังหวัด
   const [searchAttempted, setSearchAttempted] = useState(false); // true เฉพาะเมื่อค้นแล้วไม่พบรถ
 
-  // ส่ง ID รถและ step เริ่มต้นไป route คงที่; ทะเบียนไม่ถูกใส่ใน URL
-  function startCheckout(session: Session) {
+  // ส่ง ID รถและ step ไป route คงที่; ถ้าจ่ายแล้วจะพาไปสถานะชำระแล้วพร้อมเวลาจ่ายล่าสุด
+  function startCheckout(
+    session: Session,
+    payment?: Pick<Payment, "ref" | "paidAt">,
+  ) {
     const params = new URLSearchParams({
       vehicle: session.id,
       step: "detail",
     });
+    if (payment) {
+      params.set("state", "paid");
+      params.set("ref", payment.ref);
+      params.set("paidAt", payment.paidAt.replace(" ", "T"));
+    }
     router.push(`/pay/checkout?${params.toString()}`);
   }
 
-  // รับ submit จากฟอร์ม แล้วค้นเฉพาะรถที่ยังจอดและทะเบียน/จังหวัดตรงกันทั้งคู่
+  // ค้นรถที่ยังจอดด้วยทะเบียน/จังหวัดตรงกัน; รถที่จ่ายแล้วเปิดรายละเอียดสถานะชำระได้
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // ตัดช่องว่างจากทะเบียนก่อนเทียบกับทะเบียนใน session
@@ -179,20 +188,25 @@ export function PaySearchView() {
     // ป้องกันการค้นหาจากการ submit โดยตรงเมื่อช่องข้อมูลยังไม่ครบ
     if (!normalizedPlate || !province) return;
 
-    // ใช้ sessionId จากรายการชำระเป็นตัวเช็กว่ารถคันนั้นเคยจ่ายแล้วหรือยัง
-    const paidSessionIds = new Set(payments.map((payment) => payment.sessionId));
     const matchingSession = sessions.find(
       (session) =>
         isParked(session) &&
         session.entryAt.trim() !== "" &&
-        !paidSessionIds.has(session.id) &&
         normalizePlate(session.plate) === normalizedPlate &&
         session.province === province,
     );
 
     if (matchingSession) {
-      // พบรถที่ตรงกันเพียงรายการเดียว จึงเข้าสู่รายละเอียดการชำระทันที
-      startCheckout(matchingSession);
+      // เลือกรายการจ่ายล่าสุด เพื่อให้หน้า checkout แสดงเวลาออกจากเวลาชำระที่ถูกต้อง
+      const latestPayment = payments
+        .filter((payment) => payment.sessionId === matchingSession.id)
+        .sort(
+          (a, b) =>
+            b.paidAt.localeCompare(a.paidAt) || b.ref.localeCompare(a.ref),
+        )[0];
+
+      // พบรถที่ตรงกันเพียงรายการเดียว; ถ้าจ่ายแล้วไปแสดงสถานะเดิมแทนข้อความไม่พบรถ
+      startCheckout(matchingSession, latestPayment);
       return;
     }
 
