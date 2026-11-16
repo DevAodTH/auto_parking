@@ -30,10 +30,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **ขอบเขตตอนนี้: frontend อย่างเดียว** ไม่มี backend · seed อยู่ใน `src/db/<โดเมน>/*.json` · ข้อมูลที่เกิดระหว่างใช้งานเก็บ localStorage ผ่าน `src/db/store.ts` เท่านั้น · ห้ามเพิ่ม API route, ฐานข้อมูล หรือ auth จริงถ้าไม่ได้สั่ง
 - **ขอบเขตของ localStorage:** เก็บข้อมูลธุรกรรม (session รถ, การชำระเงิน, สถานะช่องจอดที่ผู้ดูแลตั้ง, audit log) และค่าที่ผู้ดูแลแก้ (Settings: ข้อมูลสาขา / ค่าจอด, ประเภทช่องจอด, ประเภทลานจอด, ผังที่จอดที่กดบันทึก) และค่าที่ผู้ใช้เลือก (โดเมน `prefs`: ธีมของ Admin ผูกกับบัญชี) · **user และสิทธิ์:** ไฟล์ seed คงที่ไม่ถูกแก้ · การเปลี่ยนแปลงจากหน้า User & Permissions เก็บในหน่วยความจำของ server (ต่อ process, restart แล้วกลับเป็น seed) ไม่เก็บใน localStorage เพื่อให้การเช็กสิทธิ์ใน `page.tsx` ฝั่ง server ทำงานต่อได้
 - **localStorage ผูกกับ browser และโดเมนเดียว:** การ demo 3 ฝั่ง (Admin / Customer / Kiosk) ต้องเปิดใน browser เดียวกัน
-- **3 ฝั่ง:** Admin Web (Desktop 1440) · Customer Web (มือถือ 390, `/pay`) · Kiosk ทางเข้า / ทางออก (3 ขนาด: แนวนอน 1920×1080 · แนวตั้ง 1080×1920 · 5:4 1280×1024)
+- **3 ฝั่ง:** Admin Web (Desktop 1440) · Customer Web (มือถือ 390, `/pay`) · Kiosk ทางเข้า / ทางออก (จอหลัก 21.5 นิ้วแนวนอน 16:9 เป้าหมาย 1920×1080 · layout responsive ตามเฟรม Kiosk · Responsive รองรับแนวตั้ง 1080×1920 และ 5:4 1280×1024)
 - **Stack:** Next.js (App Router) + TypeScript · Tailwind CSS v4 · TailGrids (`src/components/tailgrids/core/`) · next-themes · Recharts · Fabric.js · SheetJS (Export Excel)
 - **Role:** มีแค่ `Superadmin` และ `Admin` · Admin เห็นหน้าตามสิทธิ์ที่ Superadmin ตั้ง: `ไม่มีสิทธิ์ / แก้ไขได้` (2 ระดับ ไม่มี "ดูได้")
-- **System Settings** มี 4 แท็บ: ข้อมูลสาขา · ประเภทช่องจอด · ประเภทลานจอด · ค่าจอดและการชำระเงิน · แต่ละแท็บมีสิทธิ์ของตัวเอง (`settings.branch` · `settings.slot-types` · `settings.parking-lot-types` · `settings.fees`) · หน้า User & Permissions เป็นของ Superadmin เท่านั้น
+- **System Settings** มี 3 แท็บ: ข้อมูลสาขา · ประเภทช่องจอด · ค่าจอดและการชำระเงิน · แต่ละแท็บมีสิทธิ์ของตัวเอง (`settings.branch` · `settings.slot-types` · `settings.fees`) · การจัดการประเภทลานจอด (อาคาร) อยู่ในแท็บประเภทช่องจอดและใช้สิทธิ์ `settings.slot-types` ร่วมกัน ไม่มีแท็บและไม่มีสิทธิ์แยก (PM อนุญาตเมื่อ 16 พ.ย. 2026) · รายการแท็บอยู่ใน `settings/_components/settings-tabs.ts` (`SETTINGS_TABS` · `tabsFor(user)`) · หน้า User & Permissions เป็นของ Superadmin เท่านั้น
 - **สถานะรถ (session):** มีแค่ `จอดอยู่` และ `ออกแล้ว` ห้ามเพิ่ม "เกินเวลาออก" หรือ "ชำระซ้ำ"
 - **สถานะช่องจอด:** ว่าง / ไม่ว่าง มาจากเซนเซอร์เท่านั้น · ปิดใช้งาน / ซ่อมบำรุง ผู้ดูแลตั้งเองได้ · ไม่มีระบบจอง
 - **ประเภทช่องจอดตั้งต้น:** รถยนต์ทั่วไป · EV · ผู้พิการ · VIP (เพิ่มเองได้ใน Settings)
@@ -59,9 +59,9 @@ src/
 │  ├─ (admin)/   layout.tsx + _components/ + 403 · account · activity-log · audit-logs · dashboard ·
 │  │             financial-overview · heat-map · parking-layout · settings · users
 │  ├─ (auth)/    layout.tsx + _components/ + login · forgot-password · set-password
-│  ├─ (customer)/pay/   layout.tsx · page.tsx (ค้นทะเบียน) · _components/ (pay-search-view · pay-checkout-view · pay-session-checkout-view)
-│  │                    [sessionId]/ → รายละเอียด · method · QR · Mobile Banking · success / failed / expired
-│  └─ kiosk/     layout.tsx · entry · exit · _components/kiosk-gate-view.tsx (ใช้ร่วมกันทั้งทางเข้าและทางออก)
+│  ├─ (customer)/pay/   layout.tsx · page.tsx (ค้นทะเบียน + จังหวัด) · _components/ (pay-search-view · pay-checkout-view · pay-session-checkout-view · pay-session-detail-view · pay-method-view · pay-qr-view · pay-bank-wait-view · pay-status-views)
+│  │                    checkout/ → route คงที่ ไม่มี [sessionId] · รายละเอียด / method / QR / Mobile Banking / success · failed · expired อยู่ใน query (`vehicle` `step` `method` `bank` `state` `ref` `paidAt`)
+│  └─ kiosk/     layout.tsx · entry · exit · _components/ (kiosk-gate-view = state + การบันทึกร่วมกัน · kiosk-screen-shell · entry/ และ exit/ ฝั่งละ waiting · edit · saved)
 ├─ components/
 │  ├─ tailgrids/core/   component ที่ใช้หลายหน้า (ดึงจาก TailGrids แล้วแปลงเป็น token ของเรา)
 │  ├─ admin-nav.ts      รายการเมนูของ Admin

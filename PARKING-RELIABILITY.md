@@ -1,6 +1,12 @@
 # Parking Layout reliability — 16 พ.ย. 2026
 
-อ้างอิงโค้ดในเครื่องบน `feat/parking-layout-editing-tools` ที่เริ่มจาก `df99146` ไม่ได้ commit หรือ push งานนี้ ก่อนแก้ working tree สะอาด และตรวจ `git ls-remote` แล้วหัว branch บน GitHub ตรงกับเครื่อง ตัวเชื่อม GitHub ตอบ 404 จึงตรวจผ่าน Git แบบอ่านอย่างเดียว
+**สถานะปัจจุบัน (16 พ.ย. 2026):** งานในเอกสารนี้อยู่ใน branch `feat/parking-layout-developer-tools` (Nongryuu / SKT-cloud) ซึ่งรวมเข้า `dev` ผ่าน branch `chore/merge-parking-layout-developer-tools` หลัง PM อนุญาตทั้ง branch เอกสารด้านล่างเป็นรายงานของผู้ทำ ณ ตอนส่งมอบ ส่วนที่ต่างจากโค้ดบน `dev` ตอนนี้:
+
+- System Settings เหลือ 3 แท็บและ 3 สิทธิ์ (`settings.branch` · `settings.slot-types` · `settings.fees`) · การจัดการประเภทลานจอดอยู่ในแท็บประเภทช่องจอด · สิทธิ์ `settings.parking-lot-types` ที่เพิ่มใน PR #70 ถูกถอนตอนรวม
+- seed `sessions.json` / `payments.json` ถูกเปลี่ยนใน branch นี้ (ทุก session ออกแล้ว, ref `PAY-YYYYMMDD-NNNN`, 67 payments) จึงไม่ตรงตัวเลข Figma Financial 13 อีก · `floors.json` เอาวัตถุ `lane` ออกแล้ว (kind `lane` เลิกใช้ และ `layout-migrations.ts` ลบ lane ออกจากผังรุ่นเก่า)
+- ชุด test ท้ายเอกสารเป็นของ branch เดิม (168 tests / 14 ไฟล์) · ชุด local หลังรวม `dev` ของ PM ผ่าน 1,105 tests / 90 ไฟล์
+
+อ้างอิงโค้ดตอนส่งมอบบน `feat/parking-layout-editing-tools` ที่เริ่มจาก `df99146` ไม่ได้ commit หรือ push งานนี้ ก่อนแก้ working tree สะอาด และตรวจ `git ls-remote` แล้วหัว branch บน GitHub ตรงกับเครื่อง ตัวเชื่อม GitHub ตอบ 404 จึงตรวจผ่าน Git แบบอ่านอย่างเดียว
 
 ## สาเหตุและการแก้
 
@@ -65,7 +71,7 @@ Restore อ่าน immutable `getFloors()` จริงมาแทนฉบ�
 
 หากต้องการให้ Restore คืนขนาดประเภทและรายชื่ออาคารใน Settings ด้วย ต้องให้ PM ยืนยันขอบเขตแยก เพราะกระทบ configuration ของหน้าอื่น
 
-อีกจุดที่พบขณะตรวจ dependency: หลัง full reset มี payment seed 19 รายการอ้าง customer seed ที่ยังไม่ได้เข้า sessions store แต่ `recordMockPayment()` ตรวจทั้งรายการด้วย `getStoredSessions()` อย่างเดียว จึงพบ `Cannot save an invalid payment` ในการเรียกตรงจาก test และมีการ update fee ก่อน validation นี้ด้วย งานนี้ไม่แก้ payment business rules การทดสอบ restart ของ payments จึงใช้ mock transaction ผ่าน shared store และ validator ไม่ได้อ้างว่าทดสอบ flow ชำระเงินทั้งระบบผ่านแล้ว ควรแยกงานให้เจ้าของ Customer/Kiosk ตรวจต่อ
+อีกจุดที่พบขณะตรวจ dependency (ตอนส่งมอบ · บน `dev` ตอนนี้ `recordMockPayment()` เรียก `ensureCustomerSession()` ก่อนตรวจ แต่ `updateSession()` ที่บวก `fee` ยังทำก่อน validation จึงยังเสี่ยงบวก fee แล้ว throw): หลัง full reset มี payment seed 19 รายการอ้าง customer seed ที่ยังไม่ได้เข้า sessions store แต่ `recordMockPayment()` ตรวจทั้งรายการด้วย `getStoredSessions()` อย่างเดียว จึงพบ `Cannot save an invalid payment` ในการเรียกตรงจาก test และมีการ update fee ก่อน validation นี้ด้วย งานนี้ไม่แก้ payment business rules การทดสอบ restart ของ payments จึงใช้ mock transaction ผ่าน shared store และ validator ไม่ได้อ้างว่าทดสอบ flow ชำระเงินทั้งระบบผ่านแล้ว ควรแยกงานให้เจ้าของ Customer/Kiosk ตรวจต่อ
 
 ## ไฟล์ production ที่แก้และฟังก์ชันสำคัญ
 
@@ -92,7 +98,7 @@ Restore อ่าน immutable `getFloors()` จริงมาแทนฉบ�
 | `parking-layout/_components/slot-editor-panel.tsx` | หมุนซ้าย/ขวา 45°/90° + ข้อความ Mock |
 | `parking-layout/_components/use-editor-shortcuts.ts` | Ctrl/Cmd shortcuts และ physical-key fallback รองรับแป้นไทย |
 
-ไม่ได้แก้ seed JSON เดิม, package/dependency, globals.css, shared components, auth, Kiosk หรือ Heat Map UI เพิ่มเพียง seed `{}` สำหรับโดเมน capacity ใหม่
+ไม่ได้แก้ seed JSON เดิม (ตอนส่งมอบ · ต่อมา branch เดียวกันแก้ `floors.json` / `sessions.json` / `payments.json` ตามหัวเอกสาร), package/dependency, globals.css, shared components, auth, Kiosk หรือ Heat Map UI เพิ่มเพียง seed `{}` สำหรับโดเมน capacity ใหม่
 
 ## Tests และการตรวจสอบ
 

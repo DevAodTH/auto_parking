@@ -1,16 +1,14 @@
 import { Suspense } from "react";
 
 import { requirePage } from "@/db/auth/auth";
-import { accessFor, SETTINGS_PAGES } from "@/db/user/access";
+import { SETTINGS_PAGES } from "@/db/user/access";
 import { SettingsView } from "./_components/settings-view";
-import { SETTINGS_TABS } from "./_components/settings-tabs";
+import { tabsFor } from "./_components/settings-tabs";
 
 // ปิด instant rendering สำหรับหน้า Settings ตามรูปแบบที่ route นี้ใช้
 export const instant = false;
 
-// หน้านี้แสดงแท็บที่มี panel จริง; ประเภทลานจอดจัดการอยู่ในแท็บประเภทช่องจอด
-const TABS = SETTINGS_TABS.filter(({ id }) => id !== "parking-lot-types");
-type SettingsTabAccess = (typeof TABS)[number];
+type SettingsTabAccess = ReturnType<typeof tabsFor>[number];
 
 // อ่านแท็บจาก URL และใช้แท็บแรกที่ผู้ใช้ได้รับสิทธิ์เมื่อค่าไม่ถูกต้องหรือไม่มีสิทธิ์
 async function SettingsPageContent({
@@ -47,7 +45,7 @@ export default async function Page(props: PageProps<"/settings">) {
   // ตรวจ session และสิทธิ์หน้า Settings ก่อน render เนื้อหา
   const user = await requirePage(SETTINGS_PAGES);
   // ซ่อนแท็บที่ไม่มีสิทธิ์แก้ไข ไม่ส่งไปให้ component ฝั่ง browser
-  const allowedTabs = TABS.filter(({ key }) => accessFor(user, key) === "edit");
+  const allowedTabs = tabsFor(user);
 
   // Suspense ใช้ fallback ระหว่างรอข้อมูล searchParams ของหน้า
   return (
