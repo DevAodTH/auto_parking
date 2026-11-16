@@ -125,7 +125,7 @@ auto_parking/
 │  │  │  ├─ layout.tsx            # โครงหน้า auth (BrandPanel ซ้าย + ฟอร์มขวา)
 │  │  │  └─ _components/          # brand-panel · branch-name
 │  │  ├─ (customer)/
-│  │  │  └─ pay/                  # layout.tsx (ธีมสว่าง) · page.tsx (ค้นทะเบียน) · _components/pay-search-view.tsx · pay-checkout-view.tsx · pay-session-checkout-view.tsx
+│  │  │  └─ pay/                  # layout.tsx (ธีมสว่าง) · page.tsx · _components/search · detail · payment · pay-checkout-view.tsx · pay-session-checkout-view.tsx
 │  │  │     └─ checkout/          # route คงที่; vehicle/step/method/state อยู่ใน query
 │  │  └─ kiosk/                   # layout.tsx (ธีมสว่าง) · entry/ · exit/ · _components/kiosk-gate-view.tsx (ใช้ร่วมกันทั้งทางเข้าและทางออก)
 │  │

@@ -6,10 +6,10 @@ import { useState } from "react";
 import { Button } from "@/components/tailgrids/core/button";
 import { Toast } from "@/components/tailgrids/core/toast";
 import { cn } from "@/utils/cn";
-import { BranchSettingsTab } from "./branch-settings-tab";
-import { FeeSettingsTab } from "./fee-settings-tab";
+import { BranchSettingsTab } from "./branch/branch-settings-tab";
+import { FeeSettingsTab } from "./fees/fee-settings-tab";
 import type { SettingsTabId, SettingsTabOption } from "./settings-tabs";
-import { SlotTypesSettingsTab } from "./slot-types-settings-tab";
+import { SlotTypesSettingsTab } from "./slot-types/slot-types-settings-tab";
 
 // ข้อมูลที่ Server Component ส่งเข้ามาให้หน้าฝั่ง Client แสดงและโต้ตอบ
 type SettingsViewProps = {

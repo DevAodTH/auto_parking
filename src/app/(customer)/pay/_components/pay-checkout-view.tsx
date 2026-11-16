@@ -21,15 +21,14 @@ import {
   useCurrentDateTime,
 } from "@/components/functions";
 import { THAI_MONTHS } from "@/utils/thai-date";
-import { PayBankWaitView } from "./pay-bank-wait-view";
-import { PayMethodView, type PaymentMethod } from "./pay-method-view";
-import { PayQrView } from "./pay-qr-view";
+import { PaidDetailView, FreeParkingView } from "./detail/pay-detail-status-views";
+import { PaySessionDetailView } from "./detail/pay-session-detail-view";
+import { PayBankWaitView } from "./payment/pay-bank-wait-view";
+import { PayMethodView, type PaymentMethod } from "./payment/pay-method-view";
+import { PayQrView } from "./payment/pay-qr-view";
 import {
-  FreeParkingView,
-  PaidDetailView,
   PaymentSuccessView,
-} from "./pay-status-views";
-import { PaySessionDetailView } from "./pay-session-detail-view";
+} from "./payment/pay-success-view";
 
 type CheckoutStep =
   | "detail"
