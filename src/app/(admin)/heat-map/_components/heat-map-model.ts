@@ -58,16 +58,6 @@ export function parseHeatQuery(params: RawParams, buildings: readonly Building[]
   return { buildingId: building.id, floorName: floor.name, period, metric, type, slot };
 }
 
-/** Figma has hours and usage rate for 30 days only; 7 and 90 days show the visit count (15.4, 15.5). */
-export function effectiveMetric(period: HeatMapPeriod, metric: HeatMetric): HeatMetric {
-  return period === "30d" ? metric : "count";
-}
-
-/** The metrics the colour switch offers for a period: all three for 30 days, only the count otherwise. */
-export function metricOptionsFor(period: HeatMapPeriod): typeof METRIC_OPTIONS {
-  return period === "30d" ? METRIC_OPTIONS : METRIC_OPTIONS.filter((m) => m.value === "count");
-}
-
 /** Heat data is seed data for floor b1, keyed by slot id; no other floor shows it, and an empty floor has none. */
 export function heatDataFor(floor: Floor, period: HeatMapPeriod): HeatMapData | null {
   return floor.id === "b1" && floor.slots.length > 0 ? getHeatMap(period) : null;
@@ -111,36 +101,33 @@ export function formatStay(minutes: number): string {
 }
 
 export type SlotStats = {
-  count: number | null;
-  hours: number | null;
-  /** `exact` = Figma prints one decimal. */
-  rate: { pct: number; exact: boolean } | null;
+  count: number;
+  hours: number;
+  /** `exact` indicates a one-decimal value is available for display. */
+  rate: { pct: number; exact: boolean };
   avgStayMin: number | null;
 };
 
-/** What the detail card and the hover tooltip print for one slot. Fields the period does not carry are null. */
+/** Metrics shown in the detail card and hover tooltip; slots missing from the seed default to zero. */
 export function getSlotStats(period: HeatMapPeriod, slotId: string): SlotStats {
   const data = getHeatMap(period);
   const slot = data?.slots[slotId];
   const panel = data?.panels[slotId];
-  // No heat data at all: a slot added in the layout editor shows 0. Hours and rate exist for 30 days only.
+  // No heat data at all: a slot added in the layout editor shows 0 for each metric.
   if (!slot && !panel) {
-    const full = period === "30d";
     return {
       count: 0,
-      hours: full ? 0 : null,
-      rate: full ? { pct: 0, exact: false } : null,
+      hours: 0,
+      rate: { pct: 0, exact: false },
       avgStayMin: getAverageStayMinutes(period, slotId),
     };
   }
   const rate = panel
     ? { pct: panel.ratePct, exact: true }
-    : period === "30d"
-      ? getSlotRate(slotId)
-      : null;
+    : getSlotRate(slotId, period) ?? { pct: 0, exact: false };
   return {
-    count: slot?.count ?? panel?.count ?? null,
-    hours: panel?.hours ?? slot?.hours ?? null,
+    count: slot?.count ?? panel?.count ?? 0,
+    hours: panel?.hours ?? slot?.hours ?? 0,
     rate,
     avgStayMin: getAverageStayMinutes(period, slotId),
   };
