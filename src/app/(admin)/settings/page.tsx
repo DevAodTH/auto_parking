@@ -3,17 +3,13 @@ import { Suspense } from "react";
 import { requirePage } from "@/db/auth/auth";
 import { accessFor, SETTINGS_PAGES } from "@/db/user/access";
 import { SettingsView } from "./_components/settings-view";
+import { SETTINGS_TABS } from "./_components/settings-tabs";
 
 // ปิด instant rendering สำหรับหน้า Settings ตามรูปแบบที่ route นี้ใช้
 export const instant = false;
 
-// รายการแท็บที่ระบบรู้จัก; key ใช้เช็กสิทธิ์ ส่วน id ใช้กับ URL และ UI
-const TABS = [
-  { key: "settings.branch", id: "branch", label: "ข้อมูลสาขา" },
-  { key: "settings.slot-types", id: "slot-types", label: "ประเภทช่องจอด" },
-  { key: "settings.fees", id: "fees", label: "ค่าจอดและการชำระเงิน" },
-] as const;
-// ดึงชนิดของรายการหนึ่งแถวจาก TABS เพื่อให้ allowedTabs ใช้ ID/label ที่ถูกต้อง
+// หน้านี้แสดงแท็บที่มี panel จริง; ประเภทลานจอดจัดการอยู่ในแท็บประเภทช่องจอด
+const TABS = SETTINGS_TABS.filter(({ id }) => id !== "parking-lot-types");
 type SettingsTabAccess = (typeof TABS)[number];
 
 // อ่านแท็บจาก URL และใช้แท็บแรกที่ผู้ใช้ได้รับสิทธิ์เมื่อค่าไม่ถูกต้องหรือไม่มีสิทธิ์
