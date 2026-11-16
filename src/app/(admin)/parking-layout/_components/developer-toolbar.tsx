@@ -1,6 +1,6 @@
 "use client";
 
-import { Bug, LogOut, RotateCcw } from "lucide-react";
+import { Bug, LogOut, RotateCcw, Save } from "lucide-react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { SLOT_STATUSES, type Slot, type SlotStatus } from "@/db/floors/floors";
@@ -9,8 +9,10 @@ import { cn } from "@/utils/cn";
 const STATUS_LABEL: Record<SlotStatus, string> = { free: "Free", occupied: "Occupied", disabled: "Disabled", unknown: "Unknown" };
 const STATUS_DOT: Record<SlotStatus, string> = { free: "bg-slot-available", occupied: "bg-slot-occupied", disabled: "bg-slot-disabled", unknown: "bg-slot-unknown" };
 
-export function DeveloperToolbar({ slot, onStatus, onRestore, onExit }: {
+export function DeveloperToolbar({ slot, changed, onSave, onStatus, onRestore, onExit }: {
   slot: Slot | null;
+  changed: boolean;
+  onSave: () => void;
   onStatus: (status: SlotStatus) => void;
   onRestore: () => void;
   onExit: () => void;
@@ -20,8 +22,9 @@ export function DeveloperToolbar({ slot, onStatus, onRestore, onExit }: {
       <div className={cn("flex flex-wrap items-center gap-2")}>
         <Bug size={18} aria-hidden className={cn("text-primary")} />
         <h2 className={cn("text-control font-semibold text-primary")}>Developer Mode</h2>
-        <span className={cn("text-label text-fg-2")}>บันทึกอัตโนมัติหลังแก้ไข</span>
+        <span className={cn("text-label text-fg-2")}>{changed ? "มีการแก้ไขที่ยังไม่บันทึก" : "แก้ไขแล้วกดบันทึกเพื่อใช้การเปลี่ยนแปลง"}</span>
         <div className={cn("ml-auto flex flex-wrap gap-2")}>
+          <Button size="sm" icon={Save} disabled={!changed} onClick={onSave}>บันทึก</Button>
           <Button variant="secondary" size="sm" icon={RotateCcw} onClick={onRestore}>Restore Default Layout</Button>
           <Button variant="secondary" size="sm" icon={LogOut} onClick={onExit}>Exit Developer Mode</Button>
         </div>
@@ -36,7 +39,7 @@ export function DeveloperToolbar({ slot, onStatus, onRestore, onExit }: {
           {SLOT_STATUSES.map((status) => <Button key={status} variant="secondary" size="sm" aria-pressed={slot.status === status} onClick={() => onStatus(status)} className={cn(slot.status === status && "border-primary text-primary")}><span aria-hidden className={cn("size-2 rounded-full", STATUS_DOT[status])} />{STATUS_LABEL[status]}</Button>)}
         </div>
       </> : <p className={cn("text-label text-fg-2")}>เลือกช่องจอดบนผังเพื่อดูข้อมูลและเปลี่ยนสถานะ Mock</p>}
-      <p className={cn("text-caption text-fg-2")}>ใช้ทดสอบข้อมูลใน browser นี้เท่านั้น · Secret Code ไม่สามารถป้องกันผู้ที่เข้าถึง JavaScript หรือ Browser Storage ได้</p>
+      <p className={cn("text-caption text-fg-2")}>Free / Occupied เป็น Mock Override อาจไม่มี Session รองรับ และไม่ใช่ข้อมูล Sensor จริง · ใช้ทดสอบใน browser นี้เท่านั้น · Secret Code ไม่ใช่ระบบรักษาความปลอดภัย</p>
     </section>
   );
 }

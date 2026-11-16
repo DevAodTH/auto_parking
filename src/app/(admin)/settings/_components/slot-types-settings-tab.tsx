@@ -17,7 +17,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { createElement, useState } from "react";
+import { createElement, useEffect, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
 import {
@@ -29,6 +29,7 @@ import {
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
 import type { Building } from "@/db/floors/floors";
+import { slotCapacity } from "@/db/floors/layout-settings";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import {
   addParkingLotType,
@@ -37,7 +38,7 @@ import {
   useParkingLotTypes,
 } from "@/db/parking-lot-types/parking-lot-types-store";
 import type { ParkingLotType } from "@/db/parking-lot-types/parking-lot-types";
-import { setSettings, useSettings } from "@/db/settings/settings";
+import { initializeSlotCapacities, setSettings, useSettings } from "@/db/settings/settings";
 import {
   addSlotType,
   deleteSlotType,
@@ -154,7 +155,8 @@ function getTotalSlots(
   usageCounts: ReadonlyMap<string, number>,
 ): number {
   // ค่าที่ผู้ดูแลตั้งมาก่อน; ถ้าไม่มีจึงใช้จำนวนที่นับจากผัง และสุดท้ายใช้ศูนย์
-  return settingsTotals[slotTypeId] ?? usageCounts.get(slotTypeId) ?? 0;
+  void usageCounts;
+  return slotCapacity(settingsTotals, slotTypeId);
 }
 
 // สร้างรายการเปลี่ยนแปลงสำหรับ Audit Log โดยเทียบค่าก่อนแก้กับค่าที่กำลังบันทึก
@@ -384,7 +386,10 @@ export function SlotTypesSettingsTab({
   // Settings เก็บจำนวนช่องที่ผู้ดูแลกำหนดและราคาแยกตามอาคาร
   const settings = useSettings();
   // คำนวณจำนวนครั้งเดียวแล้วใช้ทั้งตาราง ฟอร์ม และรายละเอียดลบ
-  const usageCounts = getUsageCounts(buildings);
+  const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
+  useEffect(() => {
+    initializeSlotCapacities(Object.fromEntries(allTypes.map((type) => [type.id, usageCounts.get(type.id) ?? 0])));
+  }, [allTypes, usageCounts]);
 
   // ถ้ายังไม่ได้เลือกอาคาร ให้แสดงอาคารแรกในรายการเป็นค่าเริ่มต้น
   // ค่าเริ่มต้นว่างช่วยให้ selectedBuilding fallback ไปยังอาคารแรก
@@ -656,9 +661,13 @@ export function SlotTypesSettingsTab({
       ? getTotalSlots(editing.id, settings.totalSlotsByType, usageCounts)
       : 0;
     // เรียก operation ตามโหมด dialog และเก็บรายการที่ store คืนมา
-    const savedType = editing
-      ? updateSlotType(editing.id, values)
-      : addSlotType(values);
+    let savedType: SlotType;
+    try {
+      savedType = editing ? updateSlotType(editing.id, values) : addSlotType(values);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "???????????????????????????????");
+      return;
+    }
 
     if (editing) {
       // หาอาคารเดิมไว้บันทึกก่อน/หลัง หากข้อมูลเดิมไม่มี ID ใช้อาคารแรกตามกติกา legacy

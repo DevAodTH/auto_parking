@@ -110,9 +110,6 @@ export function HeatMapCanvas({
     <div className="relative mx-auto w-full max-w-192">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="group" aria-label={`ผังที่จอด ชั้น ${floor.name}`}>
         <rect width={W} height={H} className="fill-map-floor" />
-        {objects("lane").map((o) => (
-          <rect key={o.id} x={px(o.x)} y={px(o.y)} width={px(o.width)} height={px(o.length)} className="fill-map-lane" />
-        ))}
         <line x1={0} x2={W} y1={0} y2={0} strokeWidth={4} className="stroke-map-wall" />
         <line x1={0} x2={W} y1={H} y2={H} strokeWidth={4} className="stroke-map-wall" />
 

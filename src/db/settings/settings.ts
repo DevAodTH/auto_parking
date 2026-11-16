@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 
 import data from "./settings.json";
 import { createStore } from "../store";
+import { getSlotCapacities, setSlotCapacities, useSlotCapacities } from "@/db/slot-capacities/slot-capacities-store";
+import { getSlotCapacitySeed, isSlotCapacities as isCountMap, type SlotCapacities } from "@/db/slot-capacities/slot-capacities";
 
 /** Shared branch and parking-charge settings. */
 export type Settings = {
@@ -12,7 +14,7 @@ export type Settings = {
   /** Optional per-parking-lot-type hourly rates; missing entries use pricePerHour. */
   pricePerHourByParkingLotType: Readonly<Record<string, number>>; // ราคาแยกตาม ID อาคาร
   /** Total parking spaces configured for each slot type. */
-  totalSlotsByType: Readonly<Record<string, number>>; // จำนวนช่องทั้งหมดที่ตั้งแยกตาม ID ประเภทช่อง
+  totalSlotsByType: Readonly<Record<string, number>>; // API เดิม; ข้อมูลจริงอยู่ใน store slot-capacities
   /** Initial hours free per parking session. Zero preserves the existing rate behavior. */
   freeParkingHours: number; // จำนวนชั่วโมงแรกที่ไม่คิดค่าจอด
   /** Minutes a car may take to leave after paying. */
@@ -58,21 +60,6 @@ function isRateMap(value: unknown): value is Readonly<Record<string, number>> {
     isObjectMap(value) &&
     // ทุก key ต้องเป็น ID และค่าของแต่ละ ID ต้องเป็นราคา valid
     Object.entries(value).every(([id, rate]) => id !== "" && isHourlyRate(rate))
-  );
-}
-
-function isCountMap(value: unknown): value is Readonly<Record<string, number>> {
-  return (
-    // จำนวนช่องเก็บเป็น map เช่น { "slot-type-id": 20 }
-    isObjectMap(value) &&
-    // ตรวจทุกคู่ key/value ให้ ID ไม่ว่างและจำนวนเป็นจำนวนเต็มตั้งแต่ศูนย์
-    Object.entries(value).every(
-      ([id, count]) =>
-        id !== "" &&
-        typeof count === "number" &&
-        Number.isSafeInteger(count) &&
-        count >= 0,
-    )
   );
 }
 
@@ -135,7 +122,7 @@ export function loadSettings(input: unknown): Settings {
   return normalizeSettings(input);
 }
 
-function normalizeSettings(input: StoredSettings): Settings {
+function normalizeSettings(input: StoredSettings, totals: SlotCapacities = input.totalSlotsByType ?? {}): Settings {
   // สร้าง object ใหม่และ freeze เพื่อไม่ให้โค้ดผู้เรียกแก้ object ที่อ่านจาก store โดยตรง
   return Object.freeze({
     // คงค่าชื่อสาขาจากข้อมูลต้นทาง
@@ -149,7 +136,7 @@ function normalizeSettings(input: StoredSettings): Settings {
       ...input.pricePerHourByParkingLotType,
     }),
     // ทำแบบเดียวกันกับจำนวนช่อง; map ที่ไม่มีในข้อมูลเดิมกลายเป็น object ว่าง
-    totalSlotsByType: Object.freeze({ ...input.totalSlotsByType }),
+    totalSlotsByType: Object.freeze({ ...totals }),
     // ใช้ 0 เมื่อข้อมูลรุ่นเก่าไม่มีชั่วโมงฟรี
     freeParkingHours: input.freeParkingHours ?? 0,
     // คงเวลาผ่อนผันหลังชำระ
@@ -172,7 +159,19 @@ const store = createStore<StoredSettings>({
 // Server-safe seed read. Client components should call useSettings() instead.
 export function getSettings(): Settings {
   // คืนสำเนาระดับบนของ seed; ใช้สำหรับอ่านฝั่ง server ไม่อ่าน browser storage
-  return { ...SEED };
+  return { ...SEED, totalSlotsByType: getSlotCapacitySeed() };
+}
+/** Event-handler read of current browser settings. */
+export function getStoredSettings(): Settings { return normalizeSettings(store.getFresh(), getSlotCapacities()); }
+
+/** Migrate the old implicit "total = current usage" once, so deleting slots never shrinks the limit. */
+export function initializeSlotCapacities(usage: Readonly<Record<string, number>>): void {
+  const totals = { ...getSlotCapacities() };
+  let changed = false;
+  for (const [type, count] of Object.entries(usage)) {
+    if (totals[type] === undefined) { totals[type] = count; changed = true; }
+  }
+  if (changed) setSlotCapacities(totals);
 }
 
 // Subscribe กับ store เพื่อให้หน้า Settings และหน้าอื่นอัปเดตเมื่อค่าถูกเปลี่ยน
@@ -182,20 +181,25 @@ export function useSettings(): Settings {
     store.get,
     store.getServerSnapshot,
   );
-  return normalizeSettings(stored);
+  const capacities = useSlotCapacities();
+  return normalizeSettings(stored, capacities);
 }
 
 export function setSettings(next: Settings): void {
   // ตรวจอีกครั้งก่อนเขียน เพื่อไม่ให้ caller ส่งค่าที่ผิด schema เข้า store
   if (!isSettings(next)) throw new Error("Settings data is invalid");
   // createStore เป็นชั้นเดียวที่จัดการการบันทึกและ sync
-  store.set(next);
+  // Keep the public Settings API stable while persisting layout configuration separately.
+  const { totalSlotsByType, ...settings } = next;
+  const capacitiesPersisted = setSlotCapacities(totalSlotsByType);
+  // A failed extraction must not erase the only saved capacity copy in the legacy Settings key.
+  store.set(capacitiesPersisted ? settings : { ...settings, totalSlotsByType });
 }
 
 // ล้างค่าที่ผูกกับอาคารหรือประเภทที่ถูกลบ ป้องกันข้อมูลกำพร้าใน Settings
 export function deleteParkingLotTypeRate(id: string): void {
   // อ่านและเติมค่า default ให้ได้ Settings รูปแบบมาตรฐานก่อนแก้ไข
-  const settings = normalizeSettings(store.get());
+  const settings = getStoredSettings();
   // ไม่มีราคาเฉพาะของ ID นี้ จึงไม่ต้องเขียนข้อมูลเดิมกลับลง store
   if (settings.pricePerHourByParkingLotType[id] === undefined) return;
 
@@ -209,16 +213,16 @@ export function deleteParkingLotTypeRate(id: string): void {
 
 export function deleteSlotTypeCapacity(id: string): void {
   // อ่าน Settings ปัจจุบันและทำให้ optional field มีค่าเริ่มต้น
-  const settings = normalizeSettings(store.get());
+  const capacities = getSlotCapacities();
   // ถ้าไม่มีจำนวนที่ตั้งไว้ ก็ไม่ต้องเขียนข้อมูลซ้ำ
-  if (settings.totalSlotsByType[id] === undefined) return;
+  if (capacities[id] === undefined) return;
 
   // คัดลอก map จำนวนช่องก่อนลบ entry ที่ไม่ต้องใช้
-  const totals = { ...settings.totalSlotsByType };
+  const totals = { ...capacities };
   // ล้างจำนวนทั้งหมดที่ผูกกับประเภทช่องนี้
   delete totals[id];
   // บันทึก Settings ใหม่โดยคงฟิลด์อื่นไว้
-  setSettings({ ...settings, totalSlotsByType: totals });
+  setSlotCapacities(totals);
 }
 
 export function getPricePerHourForParkingLotType(

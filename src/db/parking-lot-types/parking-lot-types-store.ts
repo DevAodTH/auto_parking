@@ -23,7 +23,7 @@ const store = createStore<readonly ParkingLotType[]>({
 // อ่านข้อมูลอาคารปัจจุบันโดยตรง ใช้ในโค้ดฝั่ง client ที่ไม่ต้อง subscribe
 export function getParkingLotTypes(): readonly ParkingLotType[] {
   // คืนค่าปัจจุบันโดยไม่ subscribe; ใช้ใน operation ที่ต้องอ่านค่าครั้งเดียว
-  return store.get();
+  return store.getFresh();
 }
 
 // Hook สำหรับหน้า Settings และส่วนอื่นที่ต้องอัปเดตเมื่อรายการอาคารเปลี่ยน
@@ -31,6 +31,7 @@ export function useParkingLotTypes(): readonly ParkingLotType[] {
   // React จะ render ใหม่เมื่อ store แจ้งว่ารายการอาคารเปลี่ยน
   return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
 }
+export const subscribeParkingLotTypes = store.subscribe;
 
 // เพิ่มอาคารใหม่หลังตรวจชื่อว่างและชื่อซ้ำ แล้วคืนรายการที่สร้างให้ผู้เรียก
 export function addParkingLotType(name: string): ParkingLotType {

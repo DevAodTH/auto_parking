@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { editorKey } from "./use-editor-shortcuts";
 
 const SEQUENCE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a", "Enter"];
 
@@ -51,14 +52,15 @@ export function useHiddenDeveloperMode(active: boolean, onUnlock: () => void) {
       } else { labelClickPending = false; unlock.current.reset(); }
     };
     const keyDown = (event: KeyboardEvent) => {
-      if (isTyping(event.target) || !unlock.current.armed || event.isComposing) return;
+      if (isTyping(event.target) || !unlock.current.armed || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
       // Capture before React Aria: secret arrows must not switch the normal mode radio group.
-      if (SEQUENCE.includes(event.key.length === 1 ? event.key.toLowerCase() : event.key)) {
+      const key = editorKey(event);
+      if (SEQUENCE.includes(key)) {
         event.preventDefault();
         event.stopPropagation();
       }
       if (event.repeat) return;
-      if (unlock.current.key(event.key)) onUnlock();
+      if (unlock.current.key(key)) onUnlock();
     };
     window.addEventListener("keydown", keyDown, true);
     window.addEventListener("click", click, true);
