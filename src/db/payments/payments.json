@@ -534,5 +534,29 @@
     "method": "bank",
     "bank": "KTB",
     "paidAt": "2026-10-18 00:23"
+  },
+  {
+    "ref": "PAY-20261115-0001",
+    "sessionId": "sess_customer_003",
+    "amount": 40,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-15 14:55"
+  },
+  {
+    "ref": "PAY-20261115-0002",
+    "sessionId": "sess_customer_004",
+    "amount": 60,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-15 16:55"
+  },
+  {
+    "ref": "PAY-20261115-0003",
+    "sessionId": "sess_customer_022",
+    "amount": 100,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-15 19:20"
   }
 ]

@@ -108,8 +108,19 @@ export function KioskScreenShell({
         </div>
       </header>
 
-      <main className="grid flex-1 grid-cols-2 items-start gap-8 p-8 portrait:grid-cols-1 portrait:content-start portrait:p-6">
-        <section className="flex min-w-0 flex-col gap-3">
+      <main
+        className={cn(
+          "grid flex-1 grid-cols-1 items-start gap-4 p-6 portrait:grid-cols-1 portrait:content-start portrait:p-6",
+          isEntry && "xl:grid-cols-5 xl:gap-8 xl:p-8",
+          !isEntry && "xl:grid-cols-2 xl:gap-8 xl:p-8",
+        )}
+      >
+        <section
+          className={cn(
+            "flex min-w-0 flex-col gap-3",
+            isEntry && "xl:col-span-3 xl:gap-4",
+          )}
+        >
           <h2 className="text-control font-semibold text-fg">
             {isEntry ? "กล้อง CCTV · ทางเข้า ประตู 1" : "กล้อง CCTV · ทางออก ประตู 1"}
           </h2>
@@ -127,7 +138,14 @@ export function KioskScreenShell({
           )}
         </section>
 
-        <section className="flex min-w-0 flex-col gap-4">{children}</section>
+        <section
+          className={cn(
+            "flex min-w-0 flex-col gap-4",
+            isEntry && "xl:col-span-2",
+          )}
+        >
+          {children}
+        </section>
       </main>
     </div>
   );
