@@ -37,12 +37,7 @@ import { usePayments } from "@/db/payments/payments-store";
 import { useSettings } from "@/db/settings/settings";
 import { isParked, type Session } from "@/db/sessions/sessions";
 import { cn } from "@/utils/cn";
-
-// ทำให้ทะเบียนเทียบกันได้โดยไม่สนช่องว่างหรือรูปแบบตัวพิมพ์
-function normalizePlate(value: string): string {
-  // normalize เดียวกันใช้กับคำค้นและ seed เพื่อให้ช่องว่างไม่เปลี่ยนผลการจับคู่
-  return value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
-}
+import { normalizePlate } from "@/utils/plate";
 
 // แสดงโลโก้สาขาจาก Settings; ถ้าไม่มีไฟล์โลโก้ ใช้สัญลักษณ์จอดรถแทน
 function BrandMark({ logo }: { logo: string | null }) {

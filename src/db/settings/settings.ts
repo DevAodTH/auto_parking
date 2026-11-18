@@ -262,6 +262,55 @@ export function getPricePerHourForSlotType(
   return settings.pricePerHour;
 }
 
+// คิดยอดรอบถัดไปจากเวลาจ่ายล่าสุด เมื่อเปิดสวิตช์ recalcOvertime ใน Settings
+export function getOvertimeCharge(
+  paidAt: Date | null,
+  now: Date,
+  graceMinutes: number,
+  pricePerHour: number,
+  recalcOvertime: boolean,
+) {
+  // ยังไม่เคยจ่าย หรือปิดการคิดใหม่: ไม่มีค่าจอดส่วนเกินให้เรียกเก็บ
+  if (!paidAt || !recalcOvertime) {
+    return { billableHours: 0, amount: 0 };
+  }
+  // นับจากเวลาจ่ายครั้งล่าสุด; เมื่อพ้น grace period ให้ปัดเวลาทั้งช่วงขึ้นเป็นชั่วโมง
+  const elapsedMinutes = Math.max(
+    0,
+    Math.floor((now.getTime() - paidAt.getTime()) / 60_000),
+  );
+  const billableHours =
+    elapsedMinutes > graceMinutes ? Math.ceil(elapsedMinutes / 60) : 0;
+  // คืนยอดและชั่วโมงเพื่อให้หน้ารายละเอียดแสดงสูตรคิดราคาได้
+  return {
+    billableHours,
+    amount: billableHours * pricePerHour,
+  };
+}
+
+/** เวลา local ของ session ("YYYY-MM-DD HH:mm") เป็น Date */
+function parseSessionTime(value: string): Date {
+  return new Date(`${value.slice(0, 10)}T${value.slice(11, 16)}:00`);
+}
+
+/**
+ * ยอดที่ต้องจ่ายตอนรถออก ใช้กติกาเดียวกับ /pay: ยังไม่เคยจ่ายคิดตั้งแต่เวลาเข้า (หักชั่วโมงฟรี ปัดขึ้นเป็นชั่วโมง)
+ * ถ้าเคยจ่ายแล้วคิดเพิ่มเฉพาะส่วนเกินหลังเวลาจ่ายล่าสุดและพ้นเวลาผ่อนผัน (เมื่อเปิด recalcOvertime)
+ */
+export function amountDueAtExit(input: {
+  entryAt: string;
+  exitAt: Date;
+  lastPaidAt: Date | null;
+  settings: Pick<Settings, "pricePerHour" | "freeParkingHours" | "exitGraceMinutes" | "recalcOvertime">;
+}): number {
+  const { entryAt, exitAt, lastPaidAt, settings } = input;
+  if (lastPaidAt) {
+    return getOvertimeCharge(lastPaidAt, exitAt, settings.exitGraceMinutes, settings.pricePerHour, settings.recalcOvertime).amount;
+  }
+  const minutes = (exitAt.getTime() - parseSessionTime(entryAt).getTime()) / 60_000;
+  return calculateParkingCharge(minutes, settings.pricePerHour, settings.freeParkingHours).billedHours * settings.pricePerHour;
+}
+
 // คิดค่าจอดเป็นรายชั่วโมง โดยหักชั่วโมงฟรีและปัดเศษเวลาที่คิดเงินขึ้นเป็นชั่วโมง
 export function calculateParkingCharge(
   durationMinutes: number,

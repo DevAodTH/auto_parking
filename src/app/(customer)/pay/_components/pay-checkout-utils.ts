@@ -81,31 +81,8 @@ export function formatPaidAtQuery(date: Date): string {
   return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
-// คิดยอดรอบถัดไปจากเวลาจ่ายล่าสุด เมื่อเปิดสวิตช์ recalcOvertime ใน Settings
-export function getOvertimeCharge(
-  paidAt: Date | null,
-  now: Date,
-  graceMinutes: number,
-  pricePerHour: number,
-  recalcOvertime: boolean,
-) {
-  // ยังไม่เคยจ่าย หรือปิดการคิดใหม่: ไม่มีค่าจอดส่วนเกินให้เรียกเก็บ
-  if (!paidAt || !recalcOvertime) {
-    return { billableHours: 0, amount: 0 };
-  }
-  // นับจากเวลาจ่ายครั้งล่าสุด; เมื่อพ้น grace period ให้ปัดเวลาทั้งช่วงขึ้นเป็นชั่วโมง
-  const elapsedMinutes = Math.max(
-    0,
-    Math.floor((now.getTime() - paidAt.getTime()) / 60_000),
-  );
-  const billableHours =
-    elapsedMinutes > graceMinutes ? Math.ceil(elapsedMinutes / 60) : 0;
-  // คืนยอดและชั่วโมงเพื่อให้หน้ารายละเอียดแสดงสูตรคิดราคาได้
-  return {
-    billableHours,
-    amount: billableHours * pricePerHour,
-  };
-}
+// ย้ายไป src/db/settings/settings.ts เพื่อให้ Kiosk Demo ใช้กติกาเดียวกัน
+export { getOvertimeCharge } from "@/db/settings/settings";
 
 // จัดระยะเวลาจอดเป็นข้อความที่ใช้ในรายละเอียดรถและหน้าสรุป
 export function formatDuration(minutes: number): string {

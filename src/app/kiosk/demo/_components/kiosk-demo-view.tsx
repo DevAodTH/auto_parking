@@ -10,11 +10,14 @@ import { FormAlert } from "@/components/tailgrids/core/form-alert";
 import { Input } from "@/components/tailgrids/core/input";
 import { KpiCard } from "@/components/tailgrids/core/kpi-card";
 import { siteConfig } from "@/config/site";
+import { usePayments } from "@/db/payments/payments-store";
+import { VEHICLE_TYPES, type VehicleType } from "@/db/sessions/session-schema";
 import { useRuntimeSessions } from "@/db/sessions/sessions-store";
+import { useSettings } from "@/db/settings/settings";
 import { formatInt } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
-import { localDateTimeInput, saveDemoEntry, saveDemoExit } from "./kiosk-demo-actions";
+import { amountDueFor, localDateTimeInput, payDemoExit, saveDemoEntry, saveDemoExit, sessionTimeFromInput } from "./kiosk-demo-actions";
 import { RuntimeSessionsTable } from "./runtime-sessions-table";
 
 const selectClass = "h-14 w-full rounded-xl border border-line bg-surface px-4 text-lead text-fg focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus disabled:opacity-50";
@@ -41,6 +44,7 @@ export function KioskDemoView() {
   const defaultTime = now ? localDateTimeInput(now) : "";
   const [plate, setPlate] = useState("");
   const [province, setProvince] = useState("");
+  const [vehicleType, setVehicleType] = useState("");
   const [entryDraft, setEntryDraft] = useState<string | null>(null);
   const [exitDraft, setExitDraft] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState("");
@@ -49,8 +53,13 @@ export function KioskDemoView() {
   // Ref ล็อกทันที แม้ React ยังไม่ render จากการกดปุ่มรัว
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
+  const payments = usePayments();
+  const settings = useSettings();
   const parked = sessions.filter((session) => session.exitAt === null);
   const selected = parked.find((session) => session.id === selectedId);
+  // ยอดค้างชำระ ณ เวลาออกที่เลือก (ติดตามรายการชำระสดจากอีกแท็บ /pay ด้วย)
+  const exitStamp = sessionTimeFromInput(exitDraft ?? defaultTime);
+  const due = selected && exitStamp ? amountDueFor(selected, payments, settings, exitStamp) : null;
 
   function saveEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,12 +67,28 @@ export function KioskDemoView() {
     saving.current = true;
     setIsSaving(true);
     try {
-      const { session } = saveDemoEntry({ plate, province, entryTime: entryDraft ?? defaultTime });
+      const { session } = saveDemoEntry({ plate, province, vehicleType: vehicleType as VehicleType, entryTime: entryDraft ?? defaultTime });
       setEntryFeedback({ kind: "success", message: `เพิ่มรถ ${session.plate} · ${session.province} สำเร็จ` });
       setPlate("");
+      setVehicleType("");
       setEntryDraft(null);
     } catch (error) {
       setEntryFeedback({ kind: "error", message: error instanceof Error ? error.message : "บันทึกรถเข้าไม่สำเร็จ กรุณาลองอีกครั้ง" });
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
+  }
+
+  function payExit() {
+    if (saving.current || !selected) return;
+    saving.current = true;
+    setIsSaving(true);
+    try {
+      const payment = payDemoExit(selectedId, exitDraft ?? defaultTime);
+      setExitFeedback({ kind: "success", message: `ชำระจำลอง ${formatInt(payment.amount)} บาท (${payment.ref}) สำเร็จ บันทึกเวลาออกได้แล้ว` });
+    } catch (error) {
+      setExitFeedback({ kind: "error", message: error instanceof Error ? error.message : "ชำระจำลองไม่สำเร็จ กรุณาลองอีกครั้ง" });
     } finally {
       saving.current = false;
       setIsSaving(false);
@@ -107,7 +132,7 @@ export function KioskDemoView() {
 
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card>
-            <CardHeader title="Entry Demo · รถเข้า" description="เพิ่มรอบจอดใหม่ด้วยทะเบียน จังหวัด และเวลาเข้า" />
+            <CardHeader title="Entry Demo · รถเข้า" description="เพิ่มรอบจอดใหม่ด้วยทะเบียน จังหวัด ประเภทรถ และเวลาเข้า ช่องจอดสุ่มจากช่องว่างที่เหมาะกับประเภทรถ" />
             <CardBody>
               <form aria-label="บันทึกรถเข้า" onSubmit={saveEntry} noValidate className="flex flex-col gap-4">
                 <label className={cn(labelClass)} htmlFor="demo-plate">ทะเบียนรถ
@@ -117,6 +142,12 @@ export function KioskDemoView() {
                   <select id="demo-province" value={province} onChange={(event) => { setProvince(event.target.value); setEntryFeedback(null); }} className={cn(selectClass)} required>
                     <option value="">เลือกจังหวัด</option>
                     {THAI_PROVINCES.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className={cn(labelClass)} htmlFor="demo-vehicle-type">ประเภทรถ
+                  <select id="demo-vehicle-type" value={vehicleType} onChange={(event) => { setVehicleType(event.target.value); setEntryFeedback(null); }} className={cn(selectClass)} required>
+                    <option value="">เลือกประเภทรถ</option>
+                    {VEHICLE_TYPES.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
                 </label>
                 <label className={cn(labelClass)} htmlFor="demo-entry-time">เวลาเข้า
@@ -143,13 +174,15 @@ export function KioskDemoView() {
                     <div className="flex flex-wrap justify-between gap-2"><dt className="text-fg-2">ทะเบียนรถ</dt><dd className="font-semibold tabular-nums">{selected.plate}</dd></div>
                     <div className="flex flex-wrap justify-between gap-2"><dt className="text-fg-2">จังหวัด</dt><dd>{selected.province}</dd></div>
                     <div className="flex flex-wrap justify-between gap-2"><dt className="text-fg-2">เวลาเข้า</dt><dd className="tabular-nums">{selected.entryAt}</dd></div>
+                    <div className="flex flex-wrap justify-between gap-2"><dt className="text-fg-2">ค่าจอด ณ เวลาออก</dt><dd className="font-semibold tabular-nums" data-testid="demo-due">{due === null ? "—" : due > 0 ? `${formatInt(due)} บาท · ยังไม่ชำระ` : "ชำระแล้ว / ไม่มียอดค้าง"}</dd></div>
                   </dl>
                 ) : <p className="rounded-xl bg-subtle p-4 text-body text-fg-3">{parked.length === 0 ? "ยังไม่มีรถ Runtime ที่จอดอยู่ เพิ่มรถเข้าก่อนเพื่อทดลองบันทึกเวลาออก" : "เลือกรถเพื่อแสดงทะเบียน จังหวัด และเวลาเข้า"}</p>}
                 <label className={cn(labelClass)} htmlFor="demo-exit-time">เวลาออก
                   <Input id="demo-exit-time" size="lg" type="datetime-local" min={selected?.entryAt.replace(" ", "T")} value={exitDraft ?? defaultTime} onChange={(event) => { setExitDraft(event.target.value); setExitFeedback(null); }} disabled={!selected} required className="tabular-nums" />
                 </label>
                 <SaveFeedback id="demo-exit-feedback" feedback={exitFeedback} />
-                <Button type="submit" size="lg" icon={LogOut} disabled={isSaving || !selected || !now} className={cn(buttonClass)}>บันทึกเวลาออก</Button>
+                {due !== null && due > 0 && <Button type="button" size="lg" variant="secondary" disabled={isSaving} onClick={payExit} className={cn(buttonClass)}>ชำระจำลอง (QR) {formatInt(due)} บาท</Button>}
+                <Button type="submit" size="lg" icon={LogOut} disabled={isSaving || !selected || !now || due === null || due > 0} className={cn(buttonClass)}>บันทึกเวลาออก</Button>
               </form>
             </CardBody>
           </Card>
