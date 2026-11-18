@@ -1,0 +1,8 @@
+[
+  { "id": "car", "name": "รถยนต์ทั่วไป", "parkingLotTypeId": "lot-a", "icon": "car", "color": "type-general", "width": 2.5, "length": 5.0 },
+  { "id": "ev", "name": "EV", "parkingLotTypeId": "lot-a", "icon": "zap", "color": "type-ev", "width": 2.5, "length": 5.0 },
+  { "id": "accessible", "name": "ผู้พิการ", "parkingLotTypeId": "lot-a", "icon": "accessibility", "color": "type-accessible", "width": 3.5, "length": 5.0 },
+  { "id": "vip", "name": "VIP", "parkingLotTypeId": "lot-a", "icon": "crown", "color": "type-vip", "width": 2.5, "length": 5.0 },
+  { "id": "van", "name": "รถตู้ / รถใหญ่", "parkingLotTypeId": "lot-a", "icon": "truck", "color": "warning", "width": 3.0, "length": 7.0 },
+  { "id": "motorcycle", "name": "มอเตอร์ไซค์", "parkingLotTypeId": "lot-a", "icon": "bike", "color": "success", "width": 1.0, "length": 2.0 }
+]

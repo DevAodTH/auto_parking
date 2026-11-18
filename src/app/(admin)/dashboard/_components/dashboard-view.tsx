@@ -1,0 +1,202 @@
+"use client";
+
+import { parseDate } from "@internationalized/date";
+import { Calendar, Clock, LogIn, Map as MapIcon, SquareParking, Wallet, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
+import { Dialog, Popover } from "react-aria-components";
+
+import { buttonVariants } from "@/components/tailgrids/core/button";
+import { Card, CardBody, CardHeader } from "@/components/tailgrids/core/card";
+import { DateRangePicker, type DateRange } from "@/components/tailgrids/core/date-range-picker";
+import { KpiCard, KpiDelta } from "@/components/tailgrids/core/kpi-card";
+import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { useDemoNow } from "@/db/clock/use-demo-now";
+import { usePayments } from "@/db/payments/payments-store";
+import { useSessions } from "@/db/sessions/sessions-store";
+import { useSlotTypes } from "@/db/slot-types/slot-types-store";
+import { formatBaht, formatInt, formatMinutes } from "@/utils/format";
+import { THAI_MONTHS } from "@/utils/thai-date";
+
+import { AlertsCard } from "./alerts-card";
+import { CompareCard } from "./compare-card";
+import { freeByType, slotAlerts, slotCounts } from "./dashboard-data";
+import { buildRange, revenueByDay, type DashboardRangeId, type Kpi } from "./dashboard-stats";
+import { InOutChart, InOutLegend } from "./in-out-chart";
+import { Revenue14DaysCard } from "./revenue-14d-card";
+import { SlotStatusCard } from "./slot-status-card";
+
+export type RangeId = DashboardRangeId | "custom";
+
+/** "18 พ.ย. 2026 19:05" */
+const thaiStamp = (stamp: string) => `${Number(stamp.slice(8, 10))} ${THAI_MONTHS[Number(stamp.slice(5, 7)) - 1]} ${stamp.slice(0, 4)} ${stamp.slice(11, 16)}`;
+
+const RANGE_OPTIONS = [
+  { value: "today", label: "วันนี้" },
+  { value: "yesterday", label: "เมื่อวาน" },
+  { value: "7d", label: "7 วัน" },
+  { value: "30d", label: "30 วัน" },
+  { value: "custom", label: "กำหนดเอง", icon: Calendar },
+] as const;
+
+const KPI_LABEL: Record<DashboardRangeId, { revenue: string; entries: string; stay: string }> = {
+  today: { revenue: "รายรับวันนี้", entries: "รถเข้าวันนี้", stay: "เวลาจอดเฉลี่ยวันนี้" },
+  yesterday: { revenue: "รายรับเมื่อวาน", entries: "รถเข้าเมื่อวาน", stay: "เวลาจอดเฉลี่ยเมื่อวาน" },
+  "7d": { revenue: "รายรับ 7 วัน", entries: "รถเข้า 7 วัน", stay: "เวลาจอดเฉลี่ย 7 วัน" },
+  "30d": { revenue: "รายรับ 30 วัน", entries: "รถเข้า 30 วัน", stay: "เวลาจอดเฉลี่ย 30 วัน" },
+};
+
+const CUSTOM_LABEL = { revenue: "รายรับ", entries: "รถเข้า", stay: "เวลาจอดเฉลี่ย" };
+
+function RangeKpi({ icon, label, value, unit, kpi }: { icon: LucideIcon; label: string; value: string; unit?: string; kpi: Kpi }) {
+  return <KpiCard icon={icon} label={label} value={value} unit={unit} sub={<KpiDelta {...kpi.comparison} />} />;
+}
+
+export function DashboardView({ initialRange, initialCustom }: { initialRange: RangeId; initialCustom: { from: string; to: string } | null }) {
+  const [range, setRange] = useState<RangeId>(initialRange);
+  const [custom, setCustom] = useState<DateRange | null>(() => (initialCustom ? { start: parseDate(initialCustom.from), end: parseDate(initialCustom.to) } : null));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const segmentsRef = useRef<HTMLDivElement>(null);
+  const buildings = useParkingLayout();
+  const slotTypes = useSlotTypes();
+
+  // The range lives in the URL (?range=7d, ?range=custom&from=…&to=…) so a refresh or a shared link keeps it.
+  const go = (next: RangeId, nextCustom: DateRange | null = custom) => {
+    setRange(next);
+    const params = new URLSearchParams({ range: next });
+    if (next === "custom" && nextCustom) {
+      params.set("from", nextCustom.start.toString());
+      params.set("to", nextCustom.end.toString());
+    }
+    window.history.replaceState(null, "", `?${params.toString()}`);
+  };
+
+  const now = useDemoNow();
+  const todayIso = now.slice(0, 10);
+  const today = parseDate(todayIso);
+  const counts = slotCounts(buildings);
+  const alerts = slotAlerts(buildings);
+  const sessions = useSessions();
+  const payments = usePayments();
+  // A range of your own never runs past today, and its start never passes its end.
+  const customRange = useMemo(() => {
+    if (!custom) return null;
+    const to = custom.end.toString() > todayIso ? todayIso : custom.end.toString();
+    const from = custom.start.toString() > to ? to : custom.start.toString();
+    return { from, to };
+  }, [custom, todayIso]);
+  const data = useMemo(() => buildRange(range, customRange, sessions, payments, now), [range, customRange, sessions, payments, now]);
+  const last14 = useMemo(() => revenueByDay(payments, todayIso, 14), [payments, todayIso]);
+  const usable = counts.free + counts.occupied;
+  const usedPct = usable > 0 ? Math.round((counts.occupied / usable) * 100) : 0;
+  const labels = range === "custom" ? CUSTOM_LABEL : KPI_LABEL[range];
+
+  const { inOut, kpis } = data;
+  const points = inOut.compare.values.length;
+  // Recharts tick interval: every third hour, and every day / second / fifth / seventh day as the range gets longer.
+  const xInterval = inOut.unit === "hour" ? 2 : points > 31 ? 6 : points > 14 ? 4 : points > 7 ? 1 : 0;
+
+  return (
+    <div className="flex min-h-full flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-h1 font-bold text-fg">Dashboard</h1>
+          <p className="text-body text-fg-2">ภาพรวมสาขาสยาม · ข้อมูลล่าสุด {thaiStamp(now)}</p>
+        </div>
+        <div
+          ref={segmentsRef}
+          className="ml-auto"
+          // Radio does not fire onChange when "กำหนดเอง" is already selected, so a click on it re-opens the calendar here.
+          onClickCapture={(e) => {
+            if ((e.target as HTMLElement).closest("label")?.textContent?.trim() === "กำหนดเอง") setPickerOpen(true);
+          }}
+        >
+          <SegmentedControl
+            aria-label="ช่วงเวลา"
+            options={[...RANGE_OPTIONS]}
+            // "กำหนดเอง" stays selected for as long as the calendar is open (README 6.6).
+            value={pickerOpen ? "custom" : range}
+            onChange={(v) => (v === "custom" ? setPickerOpen(true) : go(v))}
+            className="bg-subtle"
+          />
+        </div>
+        <Popover
+          triggerRef={segmentsRef}
+          isOpen={pickerOpen}
+          onOpenChange={setPickerOpen}
+          placement="bottom end"
+          className="rounded-pop border border-line bg-surface shadow-pop outline-none"
+        >
+          <Dialog aria-label="ช่วงวันที่" className="outline-none">
+            <DateRangePicker
+              value={custom}
+              today={today}
+              onApply={(r) => {
+                setCustom(r);
+                setPickerOpen(false);
+                go("custom", r);
+              }}
+              onCancel={() => setPickerOpen(false)}
+              label="ช่วงวันที่"
+              startLabel="วันเริ่ม"
+              endLabel="วันสิ้นสุด"
+              previousLabel="เดือนก่อนหน้า"
+              nextLabel="เดือนถัดไป"
+              cancelLabel="ยกเลิก"
+              applyLabel="ใช้ช่วงวันที่"
+              startHint="คลิกวันเริ่ม แล้วคลิกวันสิ้นสุด"
+              endHint={(start) => `เริ่ม ${start} · คลิกวันสิ้นสุด`}
+            />
+          </Dialog>
+        </Popover>
+        <Link href="/parking-layout" className={buttonVariants({ variant: "secondary" })}>
+          <MapIcon size={16} aria-hidden className="shrink-0" />
+          เปิดผังที่จอด
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-4 gap-4">
+        <KpiCard
+          icon={SquareParking}
+          label="ช่องว่างตอนนี้"
+          value={formatInt(counts.free)}
+          unit={`/ ${formatInt(counts.total)} ช่อง`}
+          sub={<span className="text-fg">{`ใช้งานอยู่ ${usedPct}% · ปิดใช้งาน ${counts.disabled} · ไม่ทราบสถานะ ${counts.unknown}`}</span>}
+        >
+          <div role="img" aria-label={`ใช้งานอยู่ ${usedPct}%`} className="h-1.5 overflow-hidden rounded-full bg-page">
+            <div className="h-full rounded-full bg-slot-occupied" style={{ width: `${usedPct}%` }} />
+          </div>
+        </KpiCard>
+        <RangeKpi icon={Wallet} label={labels.revenue} value={formatBaht(kpis.revenue.value)} kpi={kpis.revenue} />
+        <RangeKpi icon={LogIn} label={labels.entries} value={formatInt(kpis.entries.value)} unit="คัน" kpi={kpis.entries} />
+        <RangeKpi icon={Clock} label={labels.stay} value={formatMinutes(kpis.avgStayMin.value)} kpi={kpis.avgStayMin} />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <Card className="col-span-2">
+          <CardHeader title={inOut.title} description={inOut.subtitle} action={<InOutLegend compareLabel={inOut.compare.label} />} />
+          <CardBody>
+            <InOutChart
+              labels={inOut.labels}
+              entries={inOut.entries}
+              exits={inOut.exits}
+              compare={inOut.compare.values}
+              compareLabel={inOut.compare.label}
+              xInterval={xInterval}
+              ariaLabel={`${inOut.title} ${inOut.subtitle}`}
+            />
+          </CardBody>
+        </Card>
+        <SlotStatusCard counts={counts} freeByType={freeByType(buildings, slotTypes)} />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <Revenue14DaysCard days={last14} until={now.slice(11, 16)} />
+        <AlertsCard alerts={alerts} />
+      </div>
+
+      <CompareCard />
+    </div>
+  );
+}

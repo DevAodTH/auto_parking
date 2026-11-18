@@ -1,0 +1,46 @@
+[
+  {
+    "id": "u-superadmin",
+    "username": "superadmin",
+    "name": "superadmin",
+    "email": "superadmin@autoparking.co",
+    "role": "superadmin",
+    "mustSetPassword": false,
+    "theme": "dark",
+    "createdAt": "2026-09-01 10:00",
+    "permissions": {
+      "dashboard": "edit",
+      "parking-layout": "edit",
+      "financial-overview": "edit",
+      "activity-log": "edit",
+      "heat-map": "edit",
+      "users": "edit",
+      "audit-logs": "edit",
+      "settings.branch": "edit",
+      "settings.slot-types": "edit",
+      "settings.fees": "edit"
+    }
+  },
+  {
+    "id": "u-admin",
+    "username": "admin",
+    "name": "admin",
+    "email": "admin@autoparking.co",
+    "role": "admin",
+    "mustSetPassword": false,
+    "theme": "light",
+    "createdAt": "2026-09-05 12:00",
+    "permissions": {
+      "dashboard": "edit",
+      "parking-layout": "edit",
+      "financial-overview": "edit",
+      "activity-log": "edit",
+      "heat-map": "edit",
+      "users": "none",
+      "audit-logs": "edit",
+      "settings.branch": "edit",
+      "settings.slot-types": "edit",
+      "settings.fees": "edit"
+    }
+  }
+]

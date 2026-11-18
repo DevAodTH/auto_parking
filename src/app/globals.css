@@ -1,26 +1,259 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ───────────── Raw tokens (ชื่อตาม Figma Variables) ───────────── */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --pp-primary: #3758F9;
+  --pp-primary-hover: #1B44C8;
+  --pp-primary-soft: #EEF1FF;
+  --pp-bg-page: #F3F4F6;
+  --pp-bg-surface: #FFFFFF;
+  --pp-bg-subtle: #F9FAFB;
+  --pp-bg-canvas: #EEF0F4;
+  --pp-overlay: rgb(17 25 40 / 0.45);
+  --pp-border: #DFE4EA;
+  --pp-border-strong: #C9D0D8;
+  --pp-border-focus: #3758F9;
+  --pp-text: #111928;
+  --pp-text-2: #637381;
+  --pp-text-3: #9CA3AF;
+  --pp-on-primary: #FFFFFF;
+  --pp-status-available: #22AD5C;
+  --pp-status-available-soft: #DAF8E6;
+  --pp-status-occupied: #F23030;
+  --pp-status-occupied-soft: #FEEBEB;
+  --pp-status-disabled: #6B7280;
+  --pp-status-disabled-soft: #E5E7EB;
+  --pp-status-unknown: #D1D5DB;
+  --pp-status-unknown-soft: #F9FAFB;
+  --pp-type-general: #374151;
+  --pp-type-ev: #0EA5E9;
+  --pp-type-accessible: #6366F1;
+  --pp-type-vip: #F59E0B;
+  --pp-feedback-warning: #D97706;
+  --pp-feedback-warning-soft: #FFFBEB;
+  --pp-feedback-danger: #E10E0E;
+  --pp-map-floor: #FFFFFF;
+  --pp-map-wall: #1F2A37;
+  --pp-map-pillar: #4B5563;
+  --pp-map-lane: #F4F5F7;
+  --pp-map-marking: #9CA3AF;
+  --pp-map-grid: #E9ECF1;
+  --pp-chart-1: #2A78D6;
+  --pp-chart-2: #EB6834;
+  --pp-chart-3: #1BAF7A;
+  --pp-chart-4: #EDA100;
+  --pp-chart-5: #E87BA4;
+  --pp-chart-6: #008300;
+  --pp-heat-1: #1B7837;
+  --pp-heat-2: #7FBC41;
+  --pp-heat-3: #FDE047;
+  --pp-heat-4: #FDB863;
+  --pp-heat-5: #E66101;
+  --pp-heat-6: #B2182B;
+  --pp-heat-ink-low: #FFFFFF;
+  --pp-heat-ink-high: #FFFFFF;
+  --pp-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.08);
+  --pp-shadow-sm: 0 1px 3px rgb(18 26 41 / 0.08);
+  --pp-shadow-md: 0 2px 8px rgb(18 26 41 / 0.08);
+  --pp-shadow-tooltip: 0 4px 12px rgb(18 26 41 / 0.18);
+  --pp-shadow-pop: 0 8px 24px rgb(18 26 41 / 0.16);
+  --pp-shadow-modal: 0 20px 48px rgb(18 26 41 / 0.24);
+  --pp-shadow-drawer: -8px 0 32px rgb(18 26 41 / 0.18);
+  --pp-shadow-primary: 0 4px 10px rgb(56 89 250 / 0.28);
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+  --pp-primary: #5B7BFF;
+  --pp-primary-hover: #7C96FF;
+  --pp-primary-soft: #1E2A5C;
+  --pp-bg-page: #0E1520;
+  --pp-bg-surface: #172131;
+  --pp-bg-subtle: #1B2636;
+  --pp-bg-canvas: #111A27;
+  --pp-overlay: rgb(0 0 0 / 0.6);
+  --pp-border: #2A3647;
+  --pp-border-strong: #3B4859;
+  --pp-border-focus: #5B7BFF;
+  --pp-text: #F1F3F7;
+  --pp-text-2: #A3ADBC;
+  --pp-text-3: #6E7A8C;
+  --pp-on-primary: #FFFFFF;
+  --pp-status-available: #34C77B;
+  --pp-status-available-soft: #123526;
+  --pp-status-occupied: #F26464;
+  --pp-status-occupied-soft: #3A1C22;
+  --pp-status-disabled: #8A94A3;
+  --pp-status-disabled-soft: #253042;
+  --pp-status-unknown: #3B4859;
+  --pp-status-unknown-soft: #172131;
+  --pp-type-general: #C9D1DC;
+  --pp-type-ev: #38BDF8;
+  --pp-type-accessible: #8B93FF;
+  --pp-type-vip: #FBBF24;
+  --pp-feedback-warning: #F5B544;
+  --pp-feedback-warning-soft: #33290F;
+  --pp-feedback-danger: #F26464;
+  --pp-map-floor: #152030;
+  --pp-map-wall: #8A94A3;
+  --pp-map-pillar: #6E7A8C;
+  --pp-map-lane: #1B2738;
+  --pp-map-marking: #56637A;
+  --pp-map-grid: #1F2B3C;
+  --pp-chart-1: #3987E5;
+  --pp-chart-2: #D95926;
+  --pp-chart-3: #199E70;
+  --pp-chart-4: #C98500;
+  --pp-chart-5: #D55181;
+  --pp-chart-6: #008300;
+  --pp-heat-1: #1B7837;
+  --pp-heat-2: #7FBC41;
+  --pp-heat-3: #FDE047;
+  --pp-heat-4: #FDB863;
+  --pp-heat-5: #E66101;
+  --pp-heat-6: #B2182B;
+  --pp-heat-ink-low: #FFFFFF;
+  --pp-heat-ink-high: #FFFFFF;
+  --pp-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --pp-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.35);
+  --pp-shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
+  --pp-shadow-tooltip: 0 4px 12px rgb(0 0 0 / 0.5);
+  --pp-shadow-pop: 0 8px 24px rgb(0 0 0 / 0.45);
+  --pp-shadow-modal: 0 20px 48px rgb(0 0 0 / 0.6);
+  --pp-shadow-drawer: -8px 0 32px rgb(0 0 0 / 0.5);
+  --pp-shadow-primary: 0 4px 10px rgb(91 123 255 / 0.35);
+}
+
+/* ───────────── Tailwind theme: เปิดเฉพาะ token ของเรา ───────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* ปิดค่า default ของ Tailwind ที่ไม่อยู่ใน Figma */
+  --color-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  /* สี */
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+  --color-primary: var(--pp-primary);
+  --color-primary-hover: var(--pp-primary-hover);
+  --color-primary-soft: var(--pp-primary-soft);
+  --color-page: var(--pp-bg-page);
+  --color-surface: var(--pp-bg-surface);
+  --color-subtle: var(--pp-bg-subtle);
+  --color-canvas: var(--pp-bg-canvas);
+  --color-overlay: var(--pp-overlay);
+  --color-line: var(--pp-border);
+  --color-line-strong: var(--pp-border-strong);
+  --color-focus: var(--pp-border-focus);
+  --color-fg: var(--pp-text);
+  --color-fg-2: var(--pp-text-2);
+  --color-fg-3: var(--pp-text-3);
+  --color-on-primary: var(--pp-on-primary);
+  --color-slot-available: var(--pp-status-available);
+  --color-slot-available-soft: var(--pp-status-available-soft);
+  --color-slot-occupied: var(--pp-status-occupied);
+  --color-slot-occupied-soft: var(--pp-status-occupied-soft);
+  --color-slot-disabled: var(--pp-status-disabled);
+  --color-slot-disabled-soft: var(--pp-status-disabled-soft);
+  --color-slot-unknown: var(--pp-status-unknown);
+  --color-slot-unknown-soft: var(--pp-status-unknown-soft);
+  --color-success: var(--pp-status-available);
+  --color-success-soft: var(--pp-status-available-soft);
+  --color-warning: var(--pp-feedback-warning);
+  --color-warning-soft: var(--pp-feedback-warning-soft);
+  --color-danger: var(--pp-feedback-danger);
+  --color-danger-soft: var(--pp-status-occupied-soft);
+  --color-type-general: var(--pp-type-general);
+  --color-type-ev: var(--pp-type-ev);
+  --color-type-accessible: var(--pp-type-accessible);
+  --color-type-vip: var(--pp-type-vip);
+  --color-map-floor: var(--pp-map-floor);
+  --color-map-wall: var(--pp-map-wall);
+  --color-map-pillar: var(--pp-map-pillar);
+  --color-map-lane: var(--pp-map-lane);
+  --color-map-marking: var(--pp-map-marking);
+  --color-map-grid: var(--pp-map-grid);
+  --color-chart-1: var(--pp-chart-1);
+  --color-chart-2: var(--pp-chart-2);
+  --color-chart-3: var(--pp-chart-3);
+  --color-chart-4: var(--pp-chart-4);
+  --color-chart-5: var(--pp-chart-5);
+  --color-chart-6: var(--pp-chart-6);
+  --color-heat-1: var(--pp-heat-1);
+  --color-heat-2: var(--pp-heat-2);
+  --color-heat-3: var(--pp-heat-3);
+  --color-heat-4: var(--pp-heat-4);
+  --color-heat-5: var(--pp-heat-5);
+  --color-heat-6: var(--pp-heat-6);
+  --color-heat-ink-low: var(--pp-heat-ink-low);
+  --color-heat-ink-high: var(--pp-heat-ink-high);
+
+  /* ฟอนต์ (ตั้ง --font-inter / --font-thai ด้วย next/font) */
+  --font-sans: var(--font-inter), var(--font-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* ขนาดตัวอักษร */
+  --text-nano: 9px;            --text-nano--line-height: 12px;
+  --text-micro: 10px;          --text-micro--line-height: 14px;
+  --text-caption: 11px;        --text-caption--line-height: 16px;
+  --text-label: 12px;          --text-label--line-height: 18px;
+  --text-body: 13px;           --text-body--line-height: 20px;
+  --text-control: 14px;        --text-control--line-height: 21px;
+  --text-title: 15px;          --text-title--line-height: 23px;
+  --text-lead: 16px;           --text-lead--line-height: 24px;
+  --text-h3: 18px;             --text-h3--line-height: 27px;
+  --text-h2: 22px;             --text-h2--line-height: 30px;
+  --text-h1: 24px;             --text-h1--line-height: 32px;
+  --text-kpi: 28px;            --text-kpi--line-height: 34px;
+  --text-kiosk-md: 30px;       --text-kiosk-md--line-height: 42px;
+  --text-kiosk-lg: 40px;       --text-kiosk-lg--line-height: 48px;
+  --text-kiosk-xl: 88px;       --text-kiosk-xl--line-height: 96px;
+
+  /* มุมโค้ง (rounded-full / rounded-none ใช้ได้ตามปกติ) */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pop: 10px;
+  --radius-xl: 12px;
+  --radius-modal: 14px;
+  --radius-2xl: 16px;
+
+  /* เงา */
+  --shadow-xs: var(--pp-shadow-xs);
+  --shadow-sm: var(--pp-shadow-sm);
+  --shadow-md: var(--pp-shadow-md);
+  --shadow-tooltip: var(--pp-shadow-tooltip);
+  --shadow-pop: var(--pp-shadow-pop);
+  --shadow-modal: var(--pp-shadow-modal);
+  --shadow-drawer: var(--pp-shadow-drawer);
+  --shadow-primary: var(--pp-shadow-primary);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ───────────── Base ───────────── */
+@layer base {
+  body {
+    background: var(--pp-bg-page);
+    color: var(--pp-text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  :focus-visible {
+    outline: 2px solid var(--pp-border-focus);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
 }
