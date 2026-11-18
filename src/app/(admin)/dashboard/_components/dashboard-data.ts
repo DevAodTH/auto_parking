@@ -1,6 +1,5 @@
 import type { Building, SlotStatus } from "@/db/floors/floors";
 import type { ActivityVehicleType } from "@/db/reports/reports";
-import type { Session } from "@/db/sessions/session-schema";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
 export type SlotCounts = Record<SlotStatus, number> & { total: number };
@@ -45,42 +44,6 @@ export function slotAlerts(buildings: readonly Building[]): SlotAlert[] {
       },
     ];
   });
-}
-
-export type ActivityRow = {
-  id: string;
-  event: "entry" | "exit";
-  /** "YYYY-MM-DD HH:mm" */
-  entryAt: string;
-  /** null = still parked. */
-  exitAt: string | null;
-  plate: string;
-  province: string;
-  vehicleType: string | null;
-  /** null = not paid yet. */
-  fee: number | null;
-};
-
-/** One row per movement, newest first; exited sessions have both an entry and an exit event. */
-export function recentActivity(sessions: readonly Session[]): ActivityRow[] {
-  const rows: ActivityRow[] = [];
-
-  for (const session of sessions) {
-    const common = {
-      entryAt: session.entryAt,
-      exitAt: session.exitAt,
-      plate: session.plate,
-      province: session.province,
-      vehicleType: session.vehicleType,
-      fee: session.fee,
-    };
-    rows.push({ id: `${session.id}:entry`, event: "entry", ...common });
-    if (session.exitAt) rows.push({ id: `${session.id}:exit`, event: "exit", ...common });
-  }
-
-  const at = (r: ActivityRow) => (r.event === "entry" ? r.entryAt : (r.exitAt ?? ""));
-  // The id breaks ties so the order is stable; an exit sorts above the entry of the same minute.
-  return rows.sort((a, b) => at(b).localeCompare(at(a)) || (a.event === b.event ? a.id.localeCompare(b.id) : a.event === "exit" ? -1 : 1));
 }
 
 /** Chart colour of a vehicle type; the colour follows the type, not its rank (DESIGN-STYLE 11). */

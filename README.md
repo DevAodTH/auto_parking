@@ -352,10 +352,7 @@ Figma: [AUTO PARKING / ParkPlan](https://www.figma.com/design/AoPiNS1OO38plLtnHv
   - เลือกช่วงวัน
   - สลับดูรถเข้า / เวลาจอดเฉลี่ย / รายรับ
   - ตารางสรุปด้านล่าง
-- ☑ ความเคลื่อนไหวล่าสุด (ข้อมูลวันนี้ 1 แถว = 1 รายการจอด เรียงตามการเคลื่อนไหวล่าสุด):
-  - คอลัมน์: เวลาเข้า · เวลาออก · เหตุการณ์ · ทะเบียน · ประเภทรถ · ช่องจอด · ค่าจอด
-  - รถที่ยังจอดอยู่: เวลาออก = "ยังไม่ออก" · ค่าจอด = "ยังไม่ชำระ" (สีจาง)
-  - แบ่งหน้าละ 10 แถว "แสดง 1–10 จาก 190" (เฟรม 12 และ 12.35) + ลิงก์ไป Activity Log
+- Dashboard ไม่มีการ์ดความเคลื่อนไหวล่าสุด
 - ☑ **Date Range Picker เป็น component กลาง** (`tailgrids/core/date-range-picker.tsx`) ใช้ใน Dashboard · Activity Log · Audit Logs
 - แหล่งข้อมูล: `sessions/sessions.json` · `customer/customer-sessions.json` · `payments/payments.json` · `floors/floors.json` (อ่านผ่าน store `floors`) · คำนวณใน `dashboard-stats.ts` · Pagination กลางอยู่ที่ `tailgrids/core/pagination.tsx`
 - หมายเหตุ: ตัวเลขทั้งหน้าคำนวณจาก sessions/payments (ไม่มี fixture ตัวเลขตามเฟรม Figma แล้ว)
@@ -578,7 +575,7 @@ Flow: 17 → 17.1 (กรอกทะเบียน + เลือกจัง�
 - หน้าห้าม import JSON ตรง ๆ และห้ามเรียก `localStorage` / `sessionStorage` เอง ให้เรียกผ่านฟังก์ชันกลาง (ข้อยกเว้นเดียวคือ `next-themes` ที่เขียน key `autoparking:v1:theme` เอง) วันที่มี backend จะแก้แค่ฟังก์ชันนั้น ส่วนหน้าไม่ต้องแตะ
 - localStorage ผูกกับ browser และโดเมน · demo 3 ฝั่ง (Admin / Customer / Kiosk) ต้องเปิดใน browser เดียวกัน · `resetStore()` แบบสั่งเองล้างทุกโดเมนกลับ seed · เมื่อ server restart `syncBootId()` เก็บ `floors`, `slot-types`, `parking-lot-types`, `slot-capacities`, `users` ต่อ แต่ reset ข้อมูลสาขา/ค่าจอด, sessions, payments, audit, prefs และ demo อื่นตามเดิม · ย้ายจำนวนช่องรุ่นเก่าก่อน reset แม้เปิดหน้าอื่นก่อน Settings; ถ้าเขียน migration ไม่ได้ จะเก็บ Settings เก่าชั่วคราวและลองใหม่ใน boot sync ครั้งถัดไป · รายละเอียดใน [PARKING-RELIABILITY.md](./PARKING-RELIABILITY.md) · **ข้อจำกัด:** ใช้กับ `next start` process เดียว หลาย instance ยังมี boot id คนละค่า
 - **ขนาดข้อมูลใน localStorage:** หลังสร้างรถ 1 คัน sessions ≈ 369 KB · payments ≈ 185 KB รวมทั้ง origin ≈ 0.56 MB (โควต้า ~5 MB) รถหนึ่งคันพร้อมการชำระ ≈ 0.35 KB จึงต้องสร้างอีกหลายพันคันกว่าจะใกล้เต็ม · **audit เป็น store เดียวที่โตไม่จำกัด** จึงเก็บล่าสุด 1,000 รายการที่แอปเขียน (`AUDIT_MAX_STORED` ใน `src/db/audit/audit.ts` · ไม่รวม seed จาก Figma) ตัดรายการเก่าสุดเมื่อเกิน · ถ้า storage เต็ม `createStore` ตกไปใช้หน่วยความจำ
-- **เวลาคำนวณรายงาน (วัด 18 พ.ย. 2026 ที่ 1,612 sessions / 1,594 payments · Vitest ใน Node):** Dashboard วันนี้ 0.7 ms · 30 วัน 2.1 ms · ช่วงกำหนดเอง 60 วัน 2.1 ms · การ์ดเปรียบเทียบ 60 วัน 1.7 ms · ความเคลื่อนไหวล่าสุด 0.9 ms · Activity (ค่าเริ่มต้น) 0.3 ms · 60 วัน + เรียง 1.7 ms · Heat Map 90 วัน 1.2 ms · Financial เดือน/ปี 2.0 ms · อ่าน sessions จาก storage 0.7 ms (เวลาโตเป็นเส้นตรงตามจำนวนแถว ราว 14 ms ที่ 10,000 sessions) จึงไม่ใช้ memo ในหน้ารายงาน
+- **เวลาคำนวณรายงาน (วัด 18 พ.ย. 2026 ที่ 1,612 sessions / 1,594 payments · Vitest ใน Node):** Dashboard วันนี้ 0.7 ms · 30 วัน 2.1 ms · ช่วงกำหนดเอง 60 วัน 2.1 ms · การ์ดเปรียบเทียบ 60 วัน 1.7 ms · Activity (ค่าเริ่มต้น) 0.3 ms · 60 วัน + เรียง 1.7 ms · Heat Map 90 วัน 1.2 ms · Financial เดือน/ปี 2.0 ms · อ่าน sessions จาก storage 0.7 ms (เวลาโตเป็นเส้นตรงตามจำนวนแถว ราว 14 ms ที่ 10,000 sessions) จึงไม่ใช้ memo ในหน้ารายงาน
 - ผังที่จอด: ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts()` · `freeByType()` · `paymentRows()` · ตัวจัดอันดับ Heat Map) รับ `buildings` เป็น parameter และ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server (`floors.ts` · `reports.ts` · `session-schema.ts` · `heat-map-model.ts` · `page.tsx`) ห้าม import `parking-layout-store.ts` เพราะเป็น client module
 - ห้ามใส่ข้อมูลจริงของคน (ชื่อ, อีเมล, ทะเบียนจริง) ลงใน mock
 - รูปตอนเข้าใช้ภาพตัวอย่างใน `public/mock/entry/` ห้ามใช้รูปรถจริงที่เห็นทะเบียน (โฟลเดอร์นี้ยังไม่มี และทุก session มี `entryImage` เป็น `null` ไปก่อน) · **Customer Web ไม่แสดงรูปตอนเข้า** (ยกเลิก 17.8 เมื่อ 9 พ.ย.) ฟิลด์นี้เหลือใช้ฝั่ง Admin เท่านั้น
