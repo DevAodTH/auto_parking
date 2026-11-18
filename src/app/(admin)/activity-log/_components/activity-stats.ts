@@ -13,8 +13,8 @@ import type { Session, VehicleType } from "@/db/sessions/sessions";
 
 export const PAGE_SIZE = 10;
 
-/** The mock "now" of the seed data (Figma 14 is drawn at 17 Oct 2026, 21:59). Parked cars count their stay up to here. */
-export const REFERENCE_NOW = "2026-10-17 21:59";
+/** The mock "now" of the seed data (Figma 14 is drawn at 21:59 of the seed day, now 16 Nov 2026 after the re-dating). Parked cars count their stay up to here. */
+export const REFERENCE_NOW = "2026-11-16 21:59";
 
 export type TypeFilter = ActivityVehicleType | "all";
 
@@ -136,7 +136,7 @@ const minutesOf = (t: string) => Date.parse(`${t.slice(0, 10)}T${t.slice(11, 16)
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."] as const;
 const dayMonth = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
 
-/** "11 ต.ค. – 17 ต.ค. 2026" (Figma 14 spells out both months); one day is "17 ต.ค. 2026". */
+/** "10 พ.ย. – 16 พ.ย. 2026" (Figma 14 spells out both months); one day is "16 พ.ย. 2026". */
 export function formatPeriod(from: string, to: string): string {
   if (from === to) return `${dayMonth(from)} ${from.slice(0, 4)}`;
   if (from.slice(0, 4) !== to.slice(0, 4)) return `${dayMonth(from)} ${from.slice(0, 4)} – ${dayMonth(to)} ${to.slice(0, 4)}`;

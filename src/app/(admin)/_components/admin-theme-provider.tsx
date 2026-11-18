@@ -22,6 +22,9 @@ export default function AdminThemeProvider({ children }: { children: React.React
       defaultTheme="light"
       storageKey="autoparking:v1:theme"
       disableTransitionOnChange
+      scriptProps={{
+        type: typeof window === "undefined" ? "text/javascript" : "text/plain",
+      }}
     >
       {children}
     </ThemeProvider>

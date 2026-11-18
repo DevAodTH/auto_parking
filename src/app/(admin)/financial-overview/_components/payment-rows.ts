@@ -1,8 +1,8 @@
 import { getBanks } from "@/db/banks/banks";
+import type { Payment } from "@/db/payments/payments";
 import { slotOf, type Building } from "@/db/floors/floors";
-import { getPayments } from "@/db/payments/payments";
 import type { FinancialPeriod } from "@/db/reports/reports";
-import { getSessions } from "@/db/sessions/sessions";
+import type { Session } from "@/db/sessions/session-schema";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
 import { periodKey } from "./period";
@@ -15,6 +15,7 @@ export type PaymentRow = {
   slot: string | null;
   /** Name of the slot's type ("EV"), null when the slot is not on any floor plan. */
   slotType: string | null;
+  slotTypeId: string | null;
   /** "20:41" · "21:56" */
   entryTime: string;
   exitTime: string;
@@ -39,21 +40,20 @@ export function paymentRows(
   period: FinancialPeriod,
   slotTypeList: readonly SlotType[],
   buildings: readonly Building[],
+  payments: readonly Payment[],
+  sessionList: readonly Session[],
 ): PaymentRow[] {
   const key = periodKey(period);
-  const sessions = new Map(getSessions().map((s) => [s.id, s]));
+  const sessions = new Map(sessionList.map((s) => [s.id, s]));
   const banks = new Map(getBanks().map((b) => [b.id, b.name]));
   const typeNames = new Map(slotTypeList.map((t) => [t.id, t.name]));
-  const slotType = (floorId: string, slotId: string | null) => {
-    const slot = slotId ? slotOf(buildings, floorId, slotId) : undefined;
-    return slot ? (typeNames.get(slot.type) ?? null) : null;
-  };
-  return getPayments()
+  return payments
     .filter((p) => p.paidAt.startsWith(key))
     .flatMap((p) => {
       const s = sessions.get(p.sessionId);
-      if (!s || !s.exitAt) return [];
+      if (!s) return [];
       const method = p.method === "qr" ? "PromptPay QR" : `Mobile Banking · ${banks.get(p.bank ?? "") ?? p.bank}`;
+      const slotTypeId = s.floor && s.slot ? slotOf(buildings, s.floor, s.slot)?.type ?? null : null;
       return [
         {
           ref: p.ref,
@@ -61,10 +61,11 @@ export function paymentRows(
           plate: s.plate,
           province: s.province,
           slot: s.slot,
-          slotType: s.floor && s.slot ? slotType(s.floor, s.slot) : null,
+          slotType: slotTypeId ? typeNames.get(slotTypeId) ?? null : null,
+          slotTypeId,
           entryTime: time(s.entryAt),
-          exitTime: time(s.exitAt),
-          duration: formatDuration(s.entryAt, s.exitAt),
+          exitTime: s.exitAt ? time(s.exitAt) : "ยังไม่ออก",
+          duration: formatDuration(s.entryAt, s.exitAt ?? p.paidAt),
           method,
           amount: p.amount,
         },
