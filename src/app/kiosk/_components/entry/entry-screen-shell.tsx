@@ -1,16 +1,13 @@
 "use client";
 
-import {
-  Accessibility,
-  Bike,
-  Camera,
-  CarFront,
-  Crown,
-  SquareParking,
-  Truck,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+/**
+ * เปลือกจอร่วมของ Kiosk ทางเข้า/ทางออกตาม Figma 16.x/18.x และ responsive frames
+ * CameraFeed, RecognitionSummary และ SlotAvailability ประกอบด้านซ้าย; children เป็น panel ด้านขวา
+ * ผัง/ประเภท/Settings อ่านจาก browser stores; สถานะกล้องกับทะเบียนเป็น mock ที่ผู้เรียกส่งมา
+ */
+import "bootstrap/dist/css/bootstrap-grid.min.css";
+import "bootstrap-icons/font/bootstrap-icons.css";
+
 import Image from "next/image";
 import type { ReactNode } from "react";
 
@@ -24,7 +21,9 @@ import { cn } from "@/utils/cn";
 import demoCar from "../../assets/demo-car.png";
 import { useKioskCompactViewport } from "../use-kiosk-compact-viewport";
 
+// state ที่ใช้ในหน้าจอทางเข้า ทั้ง preview และ panel สรุปผลจาก gate shell
 type EntryFrameStatus = "waiting" | "reading" | "detected" | "failed" | "full";
+// ใช้แยกป้าย/ข้อความของกล้องใน component ที่ใช้ร่วมกันระหว่างทางเข้าและทางออก
 type GateMode = "entry" | "exit";
 type GateFrameStatus =
   | EntryFrameStatus
@@ -33,21 +32,24 @@ type GateFrameStatus =
   | "already-paid"
   | "saved";
 
+// ชื่อเดือนและวันภาษาไทยที่ใช้ใน timestamp ของจอ Kiosk
 const MONTHS = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
   "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
 ];
 const WEEKDAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
 
-const TYPE_ICONS: Record<string, LucideIcon> = {
-  car: CarFront,
-  zap: Zap,
-  accessibility: Accessibility,
-  crown: Crown,
-  truck: Truck,
-  bike: Bike,
+// map ค่า icon ID จาก slot-types.json เป็น Bootstrap Icon class สำหรับ Kiosk
+const TYPE_ICONS: Record<string, string> = {
+  car: "bi-car-front",
+  zap: "bi-lightning-charge",
+  accessibility: "bi-universal-access",
+  crown: "bi-award",
+  truck: "bi-truck",
+  bike: "bi-bicycle",
 };
 
+// map color token ที่ slot type เก็บไว้เป็นคลาสข้อความ; fallback อยู่ใน SlotAvailability
 const TYPE_COLORS: Record<string, string> = {
   "type-general": "text-type-general",
   "type-ev": "text-type-ev",
@@ -55,6 +57,7 @@ const TYPE_COLORS: Record<string, string> = {
   "type-vip": "text-type-vip",
 };
 
+// ข้อความ overlay ใน camera mock; key ต้องครอบคลุมสถานะทุกแบบที่ shell รับได้
 const CAMERA_MESSAGES: Record<GateFrameStatus, string> = {
   waiting: "รอรถเข้าจอดหน้าป้าย",
   reading: "กำลังอ่านป้ายทะเบียน...",
@@ -68,28 +71,34 @@ const CAMERA_MESSAGES: Record<GateFrameStatus, string> = {
 };
 
 function pad(value: number): string {
+  // ใช้เติมศูนย์ให้ส่วนวันที่/เวลาเป็นสองหลัก
   return String(value).padStart(2, "0");
 }
 
+// เวลา 24 ชั่วโมงที่ใช้ใน header ของจอ
 function formatClock(date: Date): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// วันที่ภาษาไทยแบบย่อที่ใช้คู่กับเวลาใน header
 function formatDate(date: Date): string {
   return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+// timestamp บนภาพกล้อง mock รวมวินาทีเพื่อเลียนแบบ overlay CCTV
 function formatTimestamp(date: Date): string {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 function PlateScanFrame({ status }: { status: Exclude<GateFrameStatus, "waiting"> }) {
+  // สีของกรอบอ่านป้ายสื่อสถานะที่กำลังประมวลผล; waiting ไม่มีกรอบตาม Figma
   const colorClass =
     status === "failed"
       ? "text-danger"
       : status === "reading" || status === "full"
         ? "text-warning"
         : "text-success";
+  // class พื้นฐานของมุมทั้งสี่; แต่ละ span กำหนดขอบคนละมุม
   const cornerClass = "absolute size-6 border-current";
 
   return (
@@ -119,6 +128,7 @@ function CameraFeed({
   mode: GateMode;
   compact: boolean;
 }) {
+  // ภาพ/ข้อความในกล้องเป็น mock; mode/status กำหนด overlay ส่วน compact จำกัดขนาดตาม viewport
   return (
     <div
       role="img"
@@ -182,6 +192,7 @@ function RecognitionSummary({
   plate?: string;
   compact: boolean;
 }) {
+  // read ใช้แยกสถานะที่มีผลอ่านแล้ว; ค่า label/confidence/progress คำนวณจาก status
   const read =
     status === "detected" ||
     status === "full" ||
@@ -203,16 +214,16 @@ function RecognitionSummary({
 
   return (
     <section className={cn(
-      "grid min-h-24 grid-cols-1 items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 sm:grid-cols-3 sm:gap-6",
-      compact && "min-h-20 gap-2 px-4 py-3 sm:gap-4",
+      "row min-h-24 items-center rounded-2xl border border-line bg-surface px-5 py-4",
+      compact ? "g-2 min-h-20 px-4 py-3" : "g-3",
     )}>
-      <div className="min-w-0">
+      <div className="col-12 col-sm-4 min-w-0">
         <p className="text-control text-fg-3">ทะเบียนที่อ่านได้ (AI)</p>
         <p className={`mt-1 truncate text-title font-semibold tabular-nums ${failed ? "text-danger" : "text-fg"}`}>
           {plateLabel}
         </p>
       </div>
-      <div className="min-w-0">
+      <div className="col-12 col-sm-4 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-control text-fg-3">ความมั่นใจในการอ่าน</p>
           <span className={`text-control font-semibold tabular-nums ${failed ? "text-danger" : "text-fg"}`}>
@@ -223,7 +234,7 @@ function RecognitionSummary({
           <div className={`h-full rounded-full ${progressClass}`} />
         </div>
       </div>
-      <div className="sm:text-right">
+      <div className="col-12 col-sm-4 min-w-0 sm:text-right">
         <p className="text-control text-fg-3">เวลาที่อ่าน</p>
         <p className="mt-1 text-title font-semibold tabular-nums text-fg">
           {read || failed ? formatClock(now) : "ยังไม่เกิด"}
@@ -309,7 +320,7 @@ function SlotAvailability({ status, compact }: { status: EntryFrameStatus; compa
               </div>
               <div className={cn("flex flex-wrap gap-2", compact && "gap-1")}>
                 {parkingLot.types.map((type) => {
-                  const Icon = TYPE_ICONS[type.icon] ?? CarFront;
+                  const iconClass = TYPE_ICONS[type.icon] ?? "bi-car-front";
                   const colorClass = TYPE_COLORS[type.color] ?? "text-fg-2";
 
                   return (
@@ -318,7 +329,7 @@ function SlotAvailability({ status, compact }: { status: EntryFrameStatus; compa
                       className={cn("inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1", compact && "gap-1")}
                     >
                       {status !== "waiting" && (
-                        <Icon size={16} className={colorClass} aria-hidden />
+                        <i className={cn("bi text-control leading-none", iconClass, colorClass)} aria-hidden="true" />
                       )}
                       <span className="text-control text-fg-2">{type.name}</span>
                       <span className="text-control font-semibold tabular-nums text-fg">
@@ -349,6 +360,7 @@ export function EntryScreenShell({
   plate?: string;
   children: ReactNode;
 }) {
+  // isEntry ควบคุมส่วนที่มีเฉพาะทางเข้า; isCompact มาจาก hook ที่ตรวจความสูง viewport
   const isEntry = mode === "entry";
   const isCompact = useKioskCompactViewport();
   return (
@@ -356,7 +368,7 @@ export function EntryScreenShell({
       <header className="flex h-20 shrink-0 items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3 sm:px-8 sm:py-4">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-on-primary sm:size-12">
-            <SquareParking size={28} aria-hidden />
+            <i className="bi bi-p-square-fill text-h2 leading-none" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-h2 font-bold text-fg">{siteConfig.brandName}</h1>
@@ -385,7 +397,7 @@ export function EntryScreenShell({
           isEntry && isCompact && "gap-2 sm:gap-2 xl:gap-2",
         )}>
           <div className="flex items-center gap-2 text-control font-semibold text-fg">
-            <Camera size={18} className="text-fg-3" aria-hidden />
+            <i className="bi bi-camera-video text-title leading-none text-fg-3" aria-hidden="true" />
             กล้อง CCTV · {isEntry ? "ทางเข้า" : "ทางออก"} ประตู 1
             <span className="ml-auto text-control font-normal text-fg-3">วิดีโอสด · 1080p</span>
           </div>

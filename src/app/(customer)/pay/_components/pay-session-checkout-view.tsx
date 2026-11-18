@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * Client boundary ระหว่าง query ที่ Server ตรวจแล้วกับ Customer session stores ใน browser
+ * vehicleId เป็น session ID ไม่ใช่ทะเบียน; sessions มาจาก customer seed + runtime session store
+ * เมื่อพบรถที่ยังจอดอยู่ จะส่งข้อมูลและ URL state ต่อให้ PayCheckoutView
+ */
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 

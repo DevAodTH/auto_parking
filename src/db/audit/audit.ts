@@ -1,3 +1,8 @@
+/**
+ * Audit Log store กลางที่ Settings และ Kiosk ใช้บันทึกการเปลี่ยนแปลงสำคัญ
+ * audit-logs.json เป็น seed อ้างอิง Figma; รายการ runtime บันทึกผ่าน createStore domain "audit"
+ * Customer payment เรียก audit ผ่าน recordMockPayment() ใน payments-store.ts
+ */
 import { useSyncExternalStore } from "react";
 
 import { createStore } from "../store";
@@ -98,9 +103,9 @@ export function shiftSeedDates(log: readonly AuditEntry[], now: Date): readonly 
 export const AUDIT_SEED = shiftSeedDates(FIGMA_AUDIT_SEED, new Date());
 
 const store = createStore<readonly AuditEntry[]>({
-  domain: "audit",
-  seed: [],
-  validate: isAuditLog,
+  domain: "audit", // แยก key ของ Audit Log ใน localStorage ตามกฎ autoparking:v1:<domain>
+  seed: [], // seed จาก Figma ถูกรวมแยกใน AUDIT_SEED ไม่เขียนซ้ำลง store
+  validate: isAuditLog, // ตรวจข้อมูล runtime ก่อนนำไปใช้ในหน้า Audit Logs
 });
 
 // Stored entries come first, then the Figma seed. Memoised per stored snapshot so

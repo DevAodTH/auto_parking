@@ -3,9 +3,12 @@
  * ตัวควบคุมขั้นตอน Customer Checkout
  * รับ session และสถานะจาก PaySessionCheckoutView/URL, อ่าน Settings และ Payments store,
  * แล้วส่งข้อมูลกับ callback ไปยัง views ของรายละเอียด วิธีชำระ QR ธนาคาร และผลสำเร็จ
+ * หน้าจออ้างอิง Figma 17.3 และ 17.5–17.13; การชำระเป็น mock เท่านั้น
+ * ค่าธรรมเนียมใช้ Settings store, ธนาคารใช้ banks.json, การบันทึกธุรกรรมใช้ payments-store
  */
+import "bootstrap-icons/font/bootstrap-icons.css";
+
 import { useRef } from "react";
-import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { siteConfig } from "@/config/site";
 import { getBanks } from "@/db/banks/banks";
@@ -62,6 +65,7 @@ export function PayCheckoutView({
   reference,
   paidAt: rawPaidAt,
 }: CheckoutProps) {
+  // router ใช้เขียน step/method/state กลับ URL เพื่อคง flow เมื่อ refresh หรือกดย้อนกลับ
   const router = useRouter();
 
   // Settings เป็นแหล่งอัตราค่าจอด/ชั่วโมงฟรี/เวลาผ่อนผันที่ใช้คำนวณยอดด้านล่าง
@@ -265,7 +269,7 @@ export function PayCheckoutView({
             aria-label="ย้อนกลับ"
             className="grid size-11 shrink-0 place-items-center rounded-full bg-page text-fg"
           >
-            <ArrowLeft size={22} aria-hidden />
+            <i className="bi bi-arrow-left text-h2 leading-none" aria-hidden="true" />
           </button>
         )}
         <div className="min-w-0">

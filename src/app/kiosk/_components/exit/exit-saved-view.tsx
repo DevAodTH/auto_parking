@@ -1,3 +1,7 @@
+/**
+ * หน้ายืนยันหลัง KioskGateView บันทึกเวลาออกแล้ว
+ * now/wasPaid/plate เป็น snapshot ที่ parent ส่งมา; onReset ล้างเฉพาะฟอร์มก่อนเริ่มรายการใหม่
+ */
 import { EntryScreenShell } from "../entry/entry-screen-shell";
 import { KioskSuccessPanel } from "../kiosk-screen-shell";
 

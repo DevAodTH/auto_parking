@@ -2,6 +2,8 @@
  * แหล่งข้อมูลกลางของค่าตั้งค่า Settings
  * โหลดค่าเริ่มต้นจาก settings.json, เก็บการแก้ไขผ่าน createStore ใน domain settings
  * และเปิด hook/helper ให้หน้า Settings กับ Customer ใช้อ่านราคาและคำนวณค่าจอดร่วมกัน
+ * Kiosk ใช้ useSettings() อ่านอัตราและกติกาออกด้วย; UI ทั้งสามส่วนไม่อ่าน JSON/localStorage โดยตรง
+ * ฟิลด์ราคาแยกอาคารและจำนวนช่องทั้งหมดอ้างอิง ID จาก parking-lot-types/slot-types stores
  */
 import { useSyncExternalStore } from "react";
 

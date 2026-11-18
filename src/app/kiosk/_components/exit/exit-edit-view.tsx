@@ -1,5 +1,9 @@
+/**
+ * ฟอร์มทางออกที่ใช้เฉพาะ mode=operate; รับรายการรถ/ยอด/สถานะจาก KioskGateView
+ * อินพุตและการ submit ส่งค่ากลับ parent; ไฟล์นี้ไม่เรียก DB เพื่อให้ parent คุม validation/persist
+ * QR ที่แสดงเป็นลายจำลองจาก session ID ไม่ใช่ PromptPay QR ที่ใช้จ่ายเงินจริงได้
+ */
 import type { FormEventHandler } from "react";
-import { Clock3 } from "lucide-react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
@@ -8,13 +12,16 @@ import { EntryScreenShell } from "../entry/entry-screen-shell";
 import { KioskBackLink } from "../kiosk-screen-shell";
 
 function QrPattern({ reference }: { reference: string }) {
+  // size เป็นจำนวน cell ของภาพจำลอง; seed จาก reference ทำให้ลายคงที่ต่อ session
   const size = 29;
   const seed = Array.from(reference).reduce(
     (total, character) => total + character.charCodeAt(0),
     0,
   );
+  // cells เก็บพิกัด cell สีเข้มที่ SVG จะวาดเป็นรูป QR mock
   const cells: [number, number][] = [];
   const isFinderCell = (x: number, y: number, left: number, top: number) => {
+    // dx/dy เป็นพิกัดเทียบกับมุม finder pattern; รูปสามตำแหน่งคงที่เหมือน QR
     const dx = x - left;
     const dy = y - top;
     return (
@@ -177,8 +184,8 @@ export function ExitEditView({
           <Button
             type="submit"
             disabled={isSaving || !selectedSession}
-            icon={Clock3}
           >
+            <i className="bi bi-clock text-control leading-none" aria-hidden="true" />
             {isSaving ? "กำลังบันทึก..." : needsPayment ? "ชำระเสร็จสิ้น" : "บันทึกเวลาออก"}
           </Button>
         </div>

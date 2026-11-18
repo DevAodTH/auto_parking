@@ -1,7 +1,11 @@
 "use client";
 
+/**
+ * Customer frame 17.5: QR PromptPay จำลอง, countdown และผลสำเร็จ/หมดเวลา
+ * ภาพ QR อ่านจาก public/assets/qr_code.svg ไม่ได้สร้างธุรกรรมเอง; callbacks แจ้ง PayCheckoutView
+ * มีเพียง parent เรียก payments-store เพื่อ persist ผลชำระ mock
+ */
 import Image from "next/image";
-import { Clock, Download, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/tailgrids/core/button";
 import { formatMoney, PayCountdown } from "@/components/functions";
 import type { Session } from "@/db/sessions/sessions";
@@ -72,7 +76,7 @@ export function PayQrView({
       {failed ? (
         <section className="flex flex-col gap-2 rounded-2xl border border-danger bg-danger-soft p-4.5">
           <div className="flex items-center gap-2.5 text-h3 font-bold text-danger">
-            <TriangleAlert size={24} aria-hidden />
+            <i className="bi bi-exclamation-triangle-fill text-h2 leading-none" aria-hidden="true" />
             ชำระเงินไม่สำเร็จ
           </div>
           <p className="text-lead text-fg-2">
@@ -83,7 +87,7 @@ export function PayQrView({
       ) : (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-warning-soft p-3 text-lead font-medium text-warning">
           <span className="flex items-center gap-2">
-            <Clock size={20} aria-hidden />
+            <i className="bi bi-clock text-h3 leading-none" aria-hidden="true" />
             รอการชำระเงิน · ระบบตรวจสอบอัตโนมัติ
           </span>
           <PayCountdown onExpire={onExpire} />
@@ -93,10 +97,10 @@ export function PayQrView({
         <Button
           size="lg"
           variant="secondary"
-          icon={Download}
           className="w-full"
           onClick={downloadQrAsset}
         >
+          <i className="bi bi-download text-h3 leading-none" aria-hidden="true" />
           บันทึกรูป QR
         </Button>
       )}

@@ -1,3 +1,8 @@
+/**
+ * Customer frame 17.3: รายละเอียด session และยอดก่อนเริ่มชำระ
+ * ทุกค่าคำนวณ/จัดรูปแบบมาจาก PayCheckoutView; component นี้แสดงผลและเรียก onPay/onSearchAgain เท่านั้น
+ * session shape มาจาก sessions/session-schema.ts, ราคาและชั่วโมงฟรีมาจาก settings store
+ */
 import { Button } from "@/components/tailgrids/core/button";
 import type { Session } from "@/db/sessions/sessions";
 import { ParkingDetails } from "@/components/functions";

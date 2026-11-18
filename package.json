@@ -17,6 +17,8 @@
     "@floating-ui/react": "^0.27.20",
     "@internationalized/date": "^3.12.4",
     "@tailgrids/icons": "^2.0.1",
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "fabric": "^7.4.0",

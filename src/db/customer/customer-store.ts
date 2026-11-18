@@ -4,6 +4,7 @@
  * รวมข้อมูลตั้งต้นจาก customer-sessions.json (ผ่าน customer.ts) กับ session ที่เกิดระหว่างใช้งานใน browser
  * PaySearchView ใช้ผลรวมนี้ค้นด้วยทะเบียน/จังหวัด และ PaySessionCheckoutView ใช้ session ID เปิด checkout
  * session ใน seed กับ runtime อาจมี ID ต่างกัน จึงเทียบด้วยข้อมูลการเข้าจอด แล้วให้ runtime ที่ใหม่กว่าทับ seed
+ * ตัว seed เป็นข้อมูลอ่านอย่างเดียว; writes ทำผ่าน sessions-store/payments-store และ createStore
  */
 
 import { useMemo } from "react";

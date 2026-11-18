@@ -1,3 +1,8 @@
+/**
+ * Route สำหรับ checkout ที่เก็บ session ID และขั้นตอนใน query string
+ * Server ตรวจว่ามี session seed ที่ยังจอดหรือเป็น ID runtime ที่ระบบสร้างได้
+ * จากนั้นส่ง query ที่ serialize แล้วให้ Client Component อ่าน runtime store และแสดงหน้า
+ */
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PaySessionCheckoutView } from "../_components/pay-session-checkout-view";

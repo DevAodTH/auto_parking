@@ -1,5 +1,13 @@
 "use client";
 
+/**
+ * หน้าค้นหาทะเบียน/จังหวัดตาม Customer frames 17, 17.1, 17.2 และจังหวัด 17.14–17.15
+ * ตัวเลือกจังหวัดมาจาก THAI_PROVINCES; รถมาจาก customer-store (Customer seed รวม runtime sessions)
+ * Payments/Settings stores ใช้เปิดสถานะจ่ายล่าสุดและแสดงชื่อสาขา/อัตราค่าจอด
+ * ค้นด้วยทะเบียนและจังหวัดที่ตรงกันทั้งคู่ เพื่อไม่เปิดเผยรถคันอื่นที่ทะเบียนคล้ายกัน
+ */
+import "bootstrap-icons/font/bootstrap-icons.css";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -12,16 +20,7 @@ import {
   ListBoxItem,
   Popover,
 } from "react-aria-components";
-import {
-  Check,
-  ChevronDown,
-  Coins,
-  Info,
-  MapPin,
-  Search,
-  SquareParking,
-  TriangleAlert,
-} from "lucide-react";
+import { Search } from "lucide-react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
@@ -41,6 +40,7 @@ import { cn } from "@/utils/cn";
 
 // ทำให้ทะเบียนเทียบกันได้โดยไม่สนช่องว่างหรือรูปแบบตัวพิมพ์
 function normalizePlate(value: string): string {
+  // normalize เดียวกันใช้กับคำค้นและ seed เพื่อให้ช่องว่างไม่เปลี่ยนผลการจับคู่
   return value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
 }
 
@@ -51,7 +51,7 @@ function BrandMark({ logo }: { logo: string | null }) {
       {logo ? (
         <Image src={logo} alt="logo" fill unoptimized sizes="64px" className="object-contain" />
       ) : (
-        <SquareParking size={36} aria-hidden />
+        <i className="bi bi-p-square-fill text-h1 leading-none" aria-hidden="true" />
       )}
     </span>
   );
@@ -92,7 +92,7 @@ function ProvinceCombobox({
             : "border-line focus-within:border-focus focus-within:ring-focus",
         )}
       >
-        <MapPin size={20} className="shrink-0 text-fg-3" aria-hidden />
+        <i className="bi bi-geo-alt shrink-0 text-h3 leading-none text-fg-3" aria-hidden="true" />
         <AriaInput
           id="province"
           aria-label="จังหวัด"
@@ -104,7 +104,7 @@ function ProvinceCombobox({
           aria-label="แสดงรายชื่อจังหวัด"
           className="grid size-8 shrink-0 place-items-center text-fg-3 outline-none"
         >
-          <ChevronDown size={20} aria-hidden />
+          <i className="bi bi-chevron-down text-h3 leading-none" aria-hidden="true" />
         </AriaButton>
       </Group>
       <Popover
@@ -118,7 +118,7 @@ function ProvinceCombobox({
           items={THAI_PROVINCES}
           renderEmptyState={() => (
             <div className="flex min-h-26 flex-col items-center justify-center gap-2 text-fg-3">
-              <Search size={20} aria-hidden />
+              <i className="bi bi-search text-h3 leading-none" aria-hidden="true" />
               <span className="text-control">ไม่พบจังหวัดที่ค้นหา</span>
             </div>
           )}
@@ -141,7 +141,7 @@ function ProvinceCombobox({
               {({ isSelected }) => (
                 <>
                   <span className="flex-1">{item}</span>
-                  {isSelected && <Check size={18} aria-hidden />}
+                  {isSelected && <i className="bi bi-check-lg text-title leading-none" aria-hidden="true" />}
                 </>
               )}
             </ListBoxItem>
@@ -152,6 +152,7 @@ function ProvinceCombobox({
   );
 }
 export function PaySearchView() {
+  // router เปลี่ยนไป checkout โดยพก session ID และ payment state ไว้ใน query string
   const router = useRouter();
   // Settings แสดงชื่อ/โลโก้สาขาและข้อมูลราคาใน footer
   const settings = useSettings(); // ชื่อ/โลโก้สาขาและอัตราค่าจอดจาก Settings
@@ -320,7 +321,7 @@ export function PaySearchView() {
                 role="alert"
                 className="flex items-center gap-1.5 text-control font-medium text-danger"
               >
-                <TriangleAlert size={18} className="shrink-0" aria-hidden />
+                <i className="bi bi-exclamation-triangle-fill shrink-0 text-title leading-none" aria-hidden="true" />
                 ไม่พบรถทะเบียน {plate.trim()} จังหวัด{province} ในที่จอดตอนนี้
               </p>
             )}
@@ -347,13 +348,12 @@ export function PaySearchView() {
           )}
         >
           <div className="flex items-center gap-2.5">
-            <Info
-              size={20}
+            <i
               className={cn(
-                "shrink-0",
+                "bi bi-info-circle shrink-0 text-h3 leading-none",
                 searchAttempted ? "text-warning" : "text-primary",
               )}
-              aria-hidden
+              aria-hidden="true"
             />
             <h3 className="text-h3 font-semibold text-fg">
               {searchAttempted ? "ไม่พบข้อมูลรถ" : "หาไม่เจอหรือมีปัญหา?"}
@@ -369,7 +369,7 @@ export function PaySearchView() {
 
       {/* ราคาและชั่วโมงฟรีอ่านจาก Settings เพื่อให้ลูกค้าเห็นกติกาที่ใช้คิดยอด */}
       <footer className="flex items-center justify-center gap-2 px-5 pb-5 pt-2 text-center text-lead text-fg-3">
-        <Coins size={18} className="shrink-0" aria-hidden />
+        <i className="bi bi-coin shrink-0 text-title leading-none" aria-hidden="true" />
         <span>
           อัตราค่าจอด {formatMoney(settings.pricePerHour, "auto")} บาท/ชม. ·
           {settings.freeParkingHours > 0

@@ -1,12 +1,11 @@
 "use client";
 
-import {
-  Building2,
-  Clock3,
-  Gift,
-  RotateCw,
-  Wallet,
-} from "lucide-react";
+/**
+ * ฟอร์มค่าจอดตาม System Settings เฟรม 10.3 และข้อกำหนดค่าจอดที่อัปเดตภายหลัง
+ * ค่าเริ่มต้น/เงื่อนไขมาจาก settings/settings.json; รายการอาคารมาจาก parking-lot-types.json
+ * Preview ใช้ calculateParkingCharge() ร่วมกับ Customer เพื่อให้กติกาชั่วโมงฟรีตรงกัน
+ * ค่าที่พิมพ์เป็น FeeDraft จนกดบันทึก จึงเขียน Settings store และ Audit Log
+ */
 import { useState } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
@@ -39,8 +38,10 @@ function createDraft(
   settings: Settings,
   parkingLotTypes: readonly ParkingLotType[],
 ): FeeDraft {
+  // แปลง rate map ที่เก็บเป็น number ให้เป็นข้อความสำหรับ controlled input
   const parkingLotRates: Record<string, string> = {};
   parkingLotTypes.forEach(({ id }) => {
+    // ใช้ ID อาคารเป็น key; ช่องว่างหมายถึงยังไม่มีราคาเฉพาะและจะ fallback
     const rate = settings.pricePerHourByParkingLotType[id];
     parkingLotRates[id] = rate === undefined ? "" : String(rate);
   });
@@ -72,12 +73,12 @@ function formatMoney(value: number): string {
 }
 // จัดรูปแบบแถวหัวข้อให้ไอคอน ชื่อ และช่องกรอกของแต่ละค่ามีโครงเดียวกัน
 function SettingRow({
-  icon: Icon,
+  iconClass,
   title,
   required = false,
   children,
 }: {
-  icon: typeof Wallet; // ไอคอนของหัวข้อแถว
+  iconClass: "bi-wallet2" | "bi-building" | "bi-gift" | "bi-clock"; // Bootstrap Icon ของหัวข้อแถว
   title: string; // ชื่อการตั้งค่าที่แสดงด้านบน
   required?: boolean; // true เมื่อค่าด้านในเป็นข้อมูลจำเป็น
   children: React.ReactNode; // เนื้อหา input/คำอธิบายของแถวนั้น
@@ -86,7 +87,7 @@ function SettingRow({
     <div className="flex items-start gap-3 py-5">
 
       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
-        <Icon size={20} aria-hidden />
+        <i className={cn("bi leading-none text-h3", iconClass)} aria-hidden="true" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
 
@@ -112,6 +113,7 @@ export function FeeSettingsTab({
   // settings และ parkingLotTypes เป็นค่าที่บันทึกแล้ว; draft เป็นสำเนาที่ผู้ดูแลแก้ได้ก่อนกดบันทึก
   const settings = useSettings();
   const parkingLotTypes = useParkingLotTypes();
+  // initializer ทำงานตอน mount เพื่อให้ draft เริ่มจาก snapshot ปัจจุบันของทั้งสอง store
   const [draft, setDraft] = useState(() =>
     createDraft(settings, parkingLotTypes),
   );
@@ -125,6 +127,7 @@ export function FeeSettingsTab({
       parkingLotRates: { ...current.parkingLotRates, [id]: value },
     }));
   }
+  // Number() ใช้เฉพาะคำนวณ/validation; draft ยังคง string เพื่อรองรับการพิมพ์ชั่วคราว
   const price = Number(draft.pricePerHour);
   const freeHours = Number(draft.freeParkingHours);
   const graceMinutes = Number(draft.exitGraceMinutes);
@@ -152,11 +155,13 @@ export function FeeSettingsTab({
     if (value === "") return true;
     return isValidRate(value);
   });
+  // ยกเลิกการแก้ไขโดยสร้าง draft ใหม่จากค่าที่บันทึกอยู่ ไม่เขียน store
   function cancel() {
     // ทิ้งค่าที่ยังไม่บันทึก แล้วโหลด draft ใหม่จากค่าปัจจุบันของ stores
     setDraft(createDraft(settings, parkingLotTypes));
     setError("");
   }
+  // จุด commit เดียวของฟอร์ม: validate → แปลงชนิด → persist → Audit → แจ้ง parent
   function save() {
     // ตรวจทุกช่องก่อนแปลงหรือเขียน เพื่อไม่ให้ Settings และหน้าคิดเงินรับค่าผิดรูปแบบ
     if (
@@ -266,7 +271,7 @@ export function FeeSettingsTab({
         <div className="divide-y divide-line px-5">
 
           <SettingRow
-            icon={Wallet}
+            iconClass="bi-wallet2"
             title="ราคาต่อชั่วโมง (ค่าตั้งต้น)"
             required
           >
@@ -301,7 +306,7 @@ export function FeeSettingsTab({
 
 
           {/* ราคา override ผูกด้วย ID อาคาร; เว้นว่างจะ fallback ไปยังราคาตั้งต้น */}
-          <SettingRow icon={Building2} title="ค่าจอดแยกตามประเภทลานจอด">
+          <SettingRow iconClass="bi-building" title="ค่าจอดแยกตามประเภทลานจอด">
             <p className="text-label text-fg-3">
               เว้นว่างเพื่อใช้ราคาตั้งต้น · กำหนดได้เป็นรายประเภทลานจอด
             </p>
@@ -345,7 +350,7 @@ export function FeeSettingsTab({
           </SettingRow>
 
 
-          <SettingRow icon={Gift} title="จำนวนชั่วโมงที่จอดฟรี">
+          <SettingRow iconClass="bi-gift" title="จำนวนชั่วโมงที่จอดฟรี">
             <p className="text-label text-fg-3">
               ฟรีตามจำนวนชั่วโมงแรกของการจอดแต่ละครั้ง
               หลังจากนั้นคิดค่าจอดตามชั่วโมงที่เกิน
@@ -379,7 +384,7 @@ export function FeeSettingsTab({
 
 
           <SettingRow
-            icon={Clock3}
+            iconClass="bi-clock"
             title="เวลาออกจากที่จอดหลังชำระเงิน"
             required
           >
@@ -416,7 +421,7 @@ export function FeeSettingsTab({
 
           <div className="flex items-start gap-3 py-5">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
-              <RotateCw size={20} aria-hidden />
+              <i className="bi bi-arrow-repeat leading-none text-h3" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-fg">

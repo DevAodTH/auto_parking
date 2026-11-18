@@ -1,6 +1,8 @@
 /**
  * ฟังก์ชันคำนวณและจัดรูปแบบเวลาของ Customer Checkout
  * รับ Session, Settings และเวลาจาก PayCheckoutView แล้วคืนข้อมูลที่ใช้แสดงรายละเอียด/ยอดชำระ
+ * กติกาตรงกับ System Settings: ชั่วโมงฟรีนับจากเวลาเข้าเดิม และ overtime เริ่มจากเวลาจ่ายล่าสุด
+ * ไฟล์นี้ไม่มี side effect หรือการเขียน DB; ผลลัพธ์ถูกส่งให้ PayCheckoutView และ child views
  */
 import { calculateParkingCharge } from "@/db/settings/settings";
 import type { Session } from "@/db/sessions/sessions";

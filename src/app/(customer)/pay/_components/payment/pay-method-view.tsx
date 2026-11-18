@@ -1,7 +1,13 @@
 "use client";
 
+/**
+ * Customer frames 17.9–17.10: เลือก QR PromptPay หรือ Mobile Banking mock
+ * Payment method IDs ใช้ค่าจาก URL/Payment.method; ตัวเลือกธนาคารมาจาก banks.json
+ * การนำทางและ handoff อยู่ใน PayCheckoutView เพื่อให้ URL เป็นแหล่งสถานะของ flow
+ */
+import "bootstrap/dist/css/bootstrap-grid.min.css";
+
 import Image from "next/image";
-import { QrCode, Smartphone } from "lucide-react";
 import { Button } from "@/components/tailgrids/core/button";
 import { formatMoney } from "@/components/functions";
 import { type Bank } from "@/db/banks/banks";
@@ -24,13 +30,13 @@ const PAYMENT_METHODS = [
     id: "qr",
     title: "QR PromptPay",
     description: "สแกนด้วยแอปธนาคารใดก็ได้ หรือบันทึกรูปไปสแกนจากอัลบั้ม",
-    Icon: QrCode,
+    iconClass: "bi-qr-code",
   },
   {
     id: "bank",
     title: "Mobile Banking",
     description: "เปิดแอปธนาคารบนมือถือเครื่องนี้ แล้วกดยืนยัน ไม่ต้องสแกน",
-    Icon: Smartphone,
+    iconClass: "bi-phone",
   },
 ] as const;
 
@@ -52,7 +58,7 @@ function BankOptions({
       <legend className="mb-1 text-lead font-medium text-fg-2">
         เลือกแอปธนาคาร
       </legend>
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="row g-2">
         {banks.map((bank) => {
           // ใช้ ID จาก banks.json เทียบธนาคารที่ query string ระบุ
           const selected = bank.id === selectedBank;
@@ -60,7 +66,7 @@ function BankOptions({
             <label
               key={bank.id}
               className={cn(
-                "flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border px-2 py-3",
+                "col-4 flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border px-2 py-3",
                 selected
                   ? "border-2 border-primary bg-primary-soft"
                   : "border-line bg-surface",
@@ -131,7 +137,7 @@ export function PayMethodView({
           วิธีชำระเงิน
         </legend>
         {/* วนรายการคงที่เพื่อแสดงชื่อ คำแนะนำ และไอคอนของแต่ละวิธีชำระ */}
-        {PAYMENT_METHODS.map(({ id, title, description, Icon }) => (
+        {PAYMENT_METHODS.map(({ id, title, description, iconClass }) => (
           <label
             key={id}
             className={cn(
@@ -157,7 +163,7 @@ export function PayMethodView({
                   : "bg-subtle text-fg-2",
               )}
             >
-              <Icon size={24} aria-hidden />
+              <i className={cn("bi text-h2 leading-none", iconClass)} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-title font-semibold text-fg">

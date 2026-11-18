@@ -1,6 +1,10 @@
 "use client";
 
-import { ArrowLeft, Clock, Smartphone, TriangleAlert } from "lucide-react";
+/**
+ * Customer frames 17.11–17.13: รอยืนยัน Mobile Banking mock, ไม่สำเร็จ หรือหมดเวลา
+ * สถานะ/ธนาคาร/ยอดมาจาก PayCheckoutView และ URL; ไม่มี deep link หรือการเชื่อมธนาคารจริง
+ * ปุ่ม retry/change/complete ส่ง callbacks กลับ parent ซึ่งเป็นเจ้าของ navigation และ payments store
+ */
 import { Button } from "@/components/tailgrids/core/button";
 import { formatMoney, PayCountdown } from "@/components/functions";
 import type { Bank } from "@/db/banks/banks";
@@ -51,10 +55,10 @@ export function PayBankWaitView({
     },
   }[status];
   // เลือกไอคอนและสี token ตามสถานะ โดยไม่ใช้สีเป็นสัญญาณเพียงอย่างเดียว
-  const StatusIcon = {
-    expired: Clock,
-    failed: TriangleAlert,
-    pending: Smartphone,
+  const statusIconClass = {
+    expired: "bi-clock",
+    failed: "bi-exclamation-triangle-fill",
+    pending: "bi-phone",
   }[status];
   const statusColor = {
     expired: "bg-warning-soft text-warning",
@@ -70,7 +74,7 @@ export function PayBankWaitView({
       </section>
       <section className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface p-6">
         <span className={cn("grid size-22 place-items-center rounded-full", statusColor)}>
-          <StatusIcon size={40} aria-hidden />
+          <i className={cn("bi leading-none text-kpi", statusIconClass)} aria-hidden="true" />
         </span>
         <p className="text-h2 font-bold text-fg tabular-nums">
           ยอดชำระ ฿{formatMoney(amount, 2)}
@@ -82,16 +86,16 @@ export function PayBankWaitView({
       {expired ? (
         <>
           <div className="flex items-center justify-between rounded-xl bg-warning-soft p-3 text-lead font-semibold text-warning">
-            <Clock size={20} aria-hidden />
+            <i className="bi bi-clock text-h3 leading-none" aria-hidden="true" />
             <span className="tabular-nums">00:00</span>
           </div>
           <Button
             size="lg"
             variant="secondary"
-            icon={ArrowLeft}
             className="w-full"
             onClick={onChangeMethod}
           >
+            <i className="bi bi-arrow-left text-h3 leading-none" aria-hidden="true" />
             กลับไปเลือกวิธีชำระ
           </Button>
         </>
@@ -99,17 +103,17 @@ export function PayBankWaitView({
         <Button
           size="lg"
           variant="secondary"
-          icon={Smartphone}
           className="w-full"
           onClick={onRetry}
         >
+          <i className="bi bi-phone text-h3 leading-none" aria-hidden="true" />
           เปิดแอป{bank.name}อีกครั้ง
         </Button>
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 rounded-xl bg-warning-soft p-3 text-lead font-medium text-warning">
             <span className="flex items-center gap-2">
-              <Clock size={20} aria-hidden />
+              <i className="bi bi-clock text-h3 leading-none" aria-hidden="true" />
               รอยืนยันจากธนาคาร · ตรวจสอบอัตโนมัติ
             </span>
             <PayCountdown onExpire={onExpire} />
@@ -117,10 +121,10 @@ export function PayBankWaitView({
           <Button
             size="lg"
             variant="secondary"
-            icon={Smartphone}
             className="w-full"
             onClick={onRetry}
           >
+            <i className="bi bi-phone text-h3 leading-none" aria-hidden="true" />
             เปิดแอป{bank.name}อีกครั้ง
           </Button>
           <Button size="lg" className="w-full" onClick={onComplete}>

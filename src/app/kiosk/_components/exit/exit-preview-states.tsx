@@ -1,5 +1,9 @@
+/**
+ * ภาพตัวอย่างสถานะทางออกตาม Figma 16.x สำหรับ ExitPreviewView เท่านั้น
+ * เวลา, ทะเบียน, ช่อง, ยอด และผลชำระในไฟล์เป็น mock คงที่/คำนวณจาก preview clock
+ * ไม่อ่าน DB; flow ที่แก้และบันทึกจริงอยู่ใน KioskGateView + ExitEditView
+ */
 import Image from "next/image";
-import { CarFront, CircleCheck, ScanLine } from "lucide-react";
 
 import { cn } from "@/utils/cn";
 
@@ -16,6 +20,7 @@ function formatThaiDate(date: Date): string {
 }
 
 function SessionDetails({ now, compact }: { now: Date; compact: boolean }) {
+  // เวลาจอด 1 ชม. 58 น. เป็นตัวอย่าง Figma; enteredAt จึงถอยจากเวลาจำลอง 118 นาที
   const enteredAt = new Date(now.getTime() - 118 * 60_000);
   return (
     <div className={cn("grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4", compact && "gap-y-2 pt-3")}>
@@ -29,7 +34,7 @@ function SessionDetails({ now, compact }: { now: Date; compact: boolean }) {
       </div>
       <div className={cn("col-span-2 flex items-center justify-between rounded-lg bg-subtle px-4 py-3", compact && "py-2")}>
         <span className="inline-flex items-center gap-2 text-control text-fg-2">
-          <ScanLine size={18} aria-hidden />
+          <i className="bi bi-upc-scan text-body leading-none" aria-hidden="true" />
           เวลาจอดทั้งหมด
         </span>
         <span className="text-title font-semibold tabular-nums text-fg">1 ชม. 58 น.</span>
@@ -66,7 +71,7 @@ function WaitingView({ now }: { now: Date }) {
     <EntryScreenShell now={now} mode="exit" status="waiting">
       <section className="flex min-h-56 items-center gap-5 rounded-2xl border border-line bg-surface p-5 xl:p-6">
         <div className="grid aspect-video w-2/5 shrink-0 place-items-center rounded-xl border-2 border-dashed border-line-strong bg-page text-fg-3">
-          <ScanLine size={32} aria-hidden />
+          <i className="bi bi-upc-scan text-h2 leading-none" aria-hidden="true" />
         </div>
         <div className="min-w-0">
           <h2 className="text-h3 font-bold text-fg">รอรถเข้าจุดอ่านป้าย</h2>
@@ -74,7 +79,7 @@ function WaitingView({ now }: { now: Date }) {
         </div>
       </section>
       <section className="flex min-h-36 items-center gap-5 rounded-2xl border border-line bg-surface p-5 xl:p-6">
-        <CarFront size={40} className="shrink-0 text-fg-3" aria-hidden />
+        <i className="bi bi-car-front text-kiosk-lg shrink-0 leading-none text-fg-3" aria-hidden="true" />
         <div>
           <h2 className="text-h3 font-semibold text-fg-2">ค่าจอดจะแสดงเมื่ออ่านป้ายทะเบียนสำเร็จ</h2>
           <p className="mt-2 text-body text-fg-3">ชำระผ่าน QR PromptPay ได้ที่หน้าจอนี้ หรือชำระล่วงหน้าทางเว็บ</p>
@@ -108,6 +113,7 @@ function ReadingView({ now }: { now: Date }) {
 }
 
 function UnpaidView({ now }: { now: Date }) {
+  // ปรับ spacing ตาม viewport แบบ compact; ตัวเลข ฿40 เป็น mock frame ไม่ใช่การคำนวณ DB
   const compact = useKioskCompactViewport();
 
   return (
@@ -127,7 +133,7 @@ function UnpaidView({ now }: { now: Date }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 text-control">
-          <span className="inline-flex items-center gap-2 text-success"><CircleCheck size={18} aria-hidden />หลังชำระออกจากพื้นที่ได้ภายใน 15 นาที</span>
+          <span className="inline-flex items-center gap-2 text-success"><i className="bi bi-check-circle-fill text-body leading-none" aria-hidden="true" />หลังชำระออกจากพื้นที่ได้ภายใน 15 นาที</span>
           <span className="text-fg-3">สแกนจ่ายด้วยแอปธนาคารใดก็ได้</span>
         </div>
       </section>
@@ -136,6 +142,7 @@ function UnpaidView({ now }: { now: Date }) {
 }
 
 function PaymentSuccessView({ now, alreadyPaid = false }: { now: Date; alreadyPaid?: boolean }) {
+  // compact เป็น layout hint; validUntil/paidAt ใช้ประกอบข้อความตัวอย่างหลังจ่าย
   const compact = useKioskCompactViewport();
   const validUntil = new Date(now.getTime() + 15 * 60_000);
   const paidAt = new Date(now.getTime() - 6 * 60_000);
@@ -143,7 +150,7 @@ function PaymentSuccessView({ now, alreadyPaid = false }: { now: Date; alreadyPa
     <EntryScreenShell now={now} mode="exit" status={alreadyPaid ? "already-paid" : "paid"}>
       <VehicleCard now={now} compact={compact} />
       <section className={cn("flex min-h-72 items-center gap-6 rounded-2xl border border-success bg-success-soft p-6 xl:p-8", compact && "min-h-0 gap-4 p-4 xl:p-4")}>
-        <CircleCheck size={64} className="shrink-0 text-success" aria-hidden />
+        <i className="bi bi-check-circle-fill text-kpi shrink-0 leading-none text-success" aria-hidden="true" />
         <div>
           <h2 className="text-kiosk-lg font-bold text-success">{alreadyPaid ? "ไม่มียอดค้างชำระ" : "ชำระเงินสำเร็จ ฿40"}</h2>
           <p className="mt-3 text-title font-semibold text-fg">
@@ -157,6 +164,7 @@ function PaymentSuccessView({ now, alreadyPaid = false }: { now: Date; alreadyPa
 }
 
 export const ExitPreviewStates = {
+  // API ที่ ExitPreviewView ใช้เลือกหน้า; object นี้เป็น mapping ของ mock component เท่านั้น
   Waiting: WaitingView,
   Reading: ReadingView,
   Unpaid: UnpaidView,

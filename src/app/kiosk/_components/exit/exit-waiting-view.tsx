@@ -1,3 +1,7 @@
+/**
+ * หน้าเริ่มต้นทางออกก่อนเลือก operate flow ตาม Figma 16
+ * ไม่มีรายการรถหรือการอ่าน DB; ปุ่มใน KioskWaitingPanel นำไปหน้าเลือก session ที่ยังจอด
+ */
 import { EntryScreenShell } from "../entry/entry-screen-shell";
 import { KioskWaitingPanel } from "../kiosk-screen-shell";
 

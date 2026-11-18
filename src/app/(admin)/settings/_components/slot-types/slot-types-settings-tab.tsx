@@ -3,17 +3,11 @@
  * หน้าจัดการอาคารและประเภทช่องจอดในแท็บ Settings
  * อ่าน/เขียนผ่าน stores ของ parking-lot-types, slot-types, floors และ settings;
  * การเปลี่ยนแปลงสำคัญส่งต่อไป logSettingsAction เพื่อบันทึก Audit Log
+ * หน้าตามเฟรม Settings 10.1–10.2 และ 10.7–10.22; รายชื่ออาคารมาจาก parking-lot-types
+ * จำนวนที่ใช้จริงนับจากผังที่บันทึก ส่วนจำนวนทั้งหมดมาจาก settings.totalSlotsByType
+ * SlotTypeForm เป็น child สำหรับแก้ draft; dialog/handler ในไฟล์นี้เป็นผู้บันทึกทุก store
  */
-import {
-  Building2,
-  Check,
-  ChevronDown,
-  Info,
-  Pencil,
-  Plus,
-  SquareParking,
-  Trash2,
-} from "lucide-react";
+import { Building2, SquareParking, Trash2 } from "lucide-react";
 import { createElement, useState } from "react";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
@@ -518,11 +512,11 @@ export function SlotTypesSettingsTab({
                 className="flex h-9 min-w-48 cursor-default items-center gap-2 rounded-md border border-line bg-surface pr-2.5 pl-3 text-control text-fg aria-expanded:border-focus aria-expanded:ring-1 aria-expanded:ring-focus data-focus-visible:border-focus data-focus-visible:ring-1 data-focus-visible:ring-focus"
               >
 
-                <Building2 size={16} className="shrink-0 text-fg-2" aria-hidden />
+                <i className="bi bi-building shrink-0 text-control text-fg-2" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-left">
                   {selectedBuilding?.name ?? "เลือกอาคาร"}
                 </span>
-                <ChevronDown size={16} className="shrink-0 text-fg-3" aria-hidden />
+                <i className="bi bi-chevron-down shrink-0 text-control text-fg-3" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 aria-label="เลือกอาคาร"
@@ -540,14 +534,15 @@ export function SlotTypesSettingsTab({
                       onAction={() => selectBuilding(building.id)}
                     >
                       <span className="truncate">{building.name}</span>
-                      {selected && <Check size={16} aria-hidden className="ml-auto shrink-0" />}
+                      {selected && <i className="bi bi-check-lg ml-auto shrink-0 text-control" aria-hidden="true" />}
                     </DropdownMenuItem>
                   );
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Button size="sm" variant="secondary" icon={Plus} aria-label="เพิ่มอาคาร" onClick={openAddBuilding}>
+            <Button size="sm" variant="secondary" aria-label="เพิ่มอาคาร" onClick={openAddBuilding}>
+              <i className="bi bi-plus-lg text-control leading-none" aria-hidden="true" />
               เพิ่ม
             </Button>
 
@@ -555,24 +550,27 @@ export function SlotTypesSettingsTab({
               type="button"
               variant="ghost"
               size="sm"
-              icon={Pencil}
               aria-label={`แก้ไขชื่อ ${selectedBuilding?.name ?? "อาคาร"}`}
               disabled={!selectedBuilding}
               onClick={openEditBuilding}
               className="size-8 p-0"
-            />
+            >
+              <i className="bi bi-pencil text-control leading-none" aria-hidden="true" />
+            </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              icon={Trash2}
               aria-label={`ลบ ${selectedBuilding?.name ?? "อาคาร"}`}
               disabled={!selectedBuilding}
               onClick={openDeleteBuilding}
               className="size-8 p-0"
-            />
+            >
+              <i className="bi bi-trash text-control leading-none" aria-hidden="true" />
+            </Button>
 
-            <Button size="sm" icon={Plus} onClick={openAdd} disabled={!selectedBuilding}>
+            <Button size="sm" onClick={openAdd} disabled={!selectedBuilding}>
+              <i className="bi bi-plus-lg text-control leading-none" aria-hidden="true" />
               เพิ่มประเภท
             </Button>
           </div>
@@ -641,20 +639,22 @@ export function SlotTypesSettingsTab({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          icon={Pencil}
                           aria-label={`แก้ไข ${slotType.name}`}
                           onClick={() => openEdit(slotType)}
                           className="size-8 p-0"
-                        />
+                        >
+                          <i className="bi bi-pencil text-control leading-none" aria-hidden="true" />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          icon={Trash2}
                           aria-label={`ลบ ${slotType.name}`}
                           onClick={() => openDeleteSlotType(slotType)}
                           className="size-8 p-0"
-                        />
+                        >
+                          <i className="bi bi-trash text-control leading-none" aria-hidden="true" />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -665,7 +665,7 @@ export function SlotTypesSettingsTab({
         </div>
 
         <footer className="flex items-start gap-2 border-t border-line bg-subtle px-5 py-3 text-label text-fg-3">
-          <Info size={14} className="mt-0.5 shrink-0" aria-hidden />
+          <i className="bi bi-info-circle mt-0.5 shrink-0 text-label leading-none" aria-hidden="true" />
           ลบประเภทได้ทุกประเภท แม้ยังมีช่องจอดใช้ประเภทนั้นอยู่
         </footer>
       </section>

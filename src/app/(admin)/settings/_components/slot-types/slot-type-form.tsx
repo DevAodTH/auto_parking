@@ -2,6 +2,9 @@
 /**
  * ฟอร์มเพิ่ม/แก้ประเภทช่องจอดของ Settings
  * รับ draft และ callback จาก SlotTypesSettingsTab; แสดงตัวเลือกไอคอน/สีและคืนค่าที่ผู้ใช้แก้
+ * โครงสร้างอิง System Settings เฟรม 10.1–10.2 และการจัดการประเภทใน 10.7–10.22
+ * รายการไอคอน/สีเป็น ID ที่บันทึกใน slot-types store; จำนวนช่องทั้งหมดเป็น Settings field
+ * component นี้ไม่เขียน DB เอง เพื่อให้ parent เป็นเจ้าของ validation, Audit และการบันทึก
  */
 import {
   Accessibility, Bike, CarFront, Crown, Info, SquareParking, Truck, Zap,
