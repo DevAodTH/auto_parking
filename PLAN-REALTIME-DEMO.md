@@ -301,6 +301,10 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · merge �
 | P5-2 | กรณี server ดับ/ช้า: ไม่ reset · ไม่ spam คำขอ (backoff) | เดียวกัน | S | ปิด server แล้วเปิดคืน → ไม่ error ใน console | · **สถานะ 18 พ.ย.: ทำแล้ว** — ล้มครั้งแรกลองซ้ำที่ 5 วินาที แล้วถอย 10 → 20 → 40 → 60 วินาที · ไม่ reset ไม่มี error ใน console
 | P5-3 | คำเตือนใน README ข้อ 1: เดโมต้องรัน `npm run build && npm run start` process เดียว (boot ID ต่อ process) | `README.md` | S | — | · **สถานะ 18 พ.ย.: ทำแล้ว** (README ข้อ 1 + ตาราง restart · AGENTS)
 
+### งานแทรกก่อน Phase 6 — ข้อมูลประวัติ 2 เดือน และรายงานคำนวณจากข้อมูลจริง (PM สั่ง 18 พ.ย.)
+
+PM ต้องการ realtime จริง จึงยกเลิกทางเลือก A (fixture เป็นฐาน) ของ Phase 4 : เพิ่มรถ ~1,500 คัน + การชำระ ช่วง 18 ก.ย. – 18 พ.ย. 2026 แล้วให้รายงานทั้ง 4 หน้าคำนวณจาก sessions/payments ทั้งหมด (seed กับรถสดนับเหมือนกัน) แล้วลบ fixture `activity.json` · `dashboard.json` · `financial.json` · `heat-map.json` · เกณฑ์ "ตรงเฟรม Figma" ถูกยกเลิก · แบ่ง 5 PR: (1) ข้อมูล JSON + test ความสัมพันธ์ (`chore/mock-history-data` · **ทำแล้ว** · รายงานยังใช้ fixture) (2) Financial (3) Dashboard + การ์ดเปรียบเทียบ (4) Activity Log (5) Heat Map + ลบ fixture · Financial: รายวัน = วันนี้ย้อน 14 วัน · รายเดือน = ก.ย./ต.ค./พ.ย. · รายปี = 2026 เท่านั้น
+
 ### Phase 6 — Hardening และ QA (ทุกคน)
 
 | ID | งาน | ขนาด |
