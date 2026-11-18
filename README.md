@@ -428,6 +428,7 @@ Heat Map ยังวาดเองใน `heat-map-canvas.tsx` แต่ใช
 - ☑ ช่วงเวลาหนาแน่น (ตารางสี วัน × ชั่วโมง)
 - ☑ กราฟประเภทรถตามช่วงเวลา (สลับตามชั่วโมง / ตามวัน) + ตารางสรุปตามประเภท
 - ☑ ตารางรายการเข้า–ออก (สถานะมีแค่ **จอดอยู่ / ออกแล้ว**) + แบ่งหน้า
+- คอลัมน์ช่องจอดถูกนำออกจากตารางและ Excel export
 - ☑ กรณีไม่พบผลลัพธ์ (14.8)
 - ☑ Export Excel ตามตัวกรอง · ลง Audit Logs ผ่าน `exportActivityInfo()`
 - แหล่งข้อมูล: `sessions/sessions.json` · คำนวณใน `activity-stats.ts` (`computeSummary`) · ใช้ Date Range Picker และ Pagination กลาง
