@@ -3,7 +3,9 @@
 import { useMemo, useRef, useState } from "react";
 
 import type { Building } from "@/db/floors/floors";
-import { defaultParkingLayoutDraft, getLatestParkingLayout, parkingLayoutChangeError, persistParkingLayout, resolveParkingLayout, useParkingLayout } from "@/db/floors/parking-layout-store";
+import { applyOccupancy } from "@/db/floors/occupancy";
+import { defaultParkingLayoutDraft, getLatestParkingLayout, parkingLayoutChangeError, persistParkingLayout, resolveParkingLayout, useStoredParkingLayout } from "@/db/floors/parking-layout-store";
+import { useSessions } from "@/db/sessions/sessions-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { projectLayout } from "@/db/floors/layout-settings";
@@ -22,7 +24,8 @@ const emptyHistory = (): History => ({ frames: [], cursor: -1, baseline: null, d
 
 /** Edit and Developer Mode share a draft; only explicit Save publishes it to the durable store. */
 export function useParkingEditor({ onPersist, onError, validate }: Options) {
-  const saved = useParkingLayout();
+  const saved = useStoredParkingLayout();
+  const sessions = useSessions();
   const types = useSlotTypes();
   const lots = useParkingLotTypes();
   const [history, setHistory] = useState<History>(emptyHistory);
@@ -34,7 +37,9 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
     return resolveParkingLayout(state.frames[state.cursor] ?? getLatestParkingLayout());
   };
   const draft = history.frames[history.cursor] ?? saved;
-  const buildings = useMemo(() => projectLayout(draft, types, lots), [draft, types, lots]);
+  // `layout` is what the admin can save; `buildings` adds the parked cars as occupied slots and is for display only.
+  const layout = useMemo(() => projectLayout(draft, types, lots), [draft, types, lots]);
+  const buildings = useMemo(() => applyOccupancy(layout, sessions), [layout, sessions]);
   const changed = history.cursor >= 0 && !layoutsEqual(draft, history.baseline);
   const validChange = (before: Layout, after: Layout, restoredDefaults?: Layout) => {
     if (validate && !validate(before, after, restoredDefaults)) return false;
@@ -107,7 +112,7 @@ export function useParkingEditor({ onPersist, onError, validate }: Options) {
   };
 
   return {
-    buildings, changed, developer: history.developer, cursor: history.cursor,
+    buildings, layout, changed, developer: history.developer, cursor: history.cursor,
     canUndo: history.cursor > 0, canRedo: history.cursor >= 0 && history.cursor < history.frames.length - 1,
     begin, apply, save, enableDeveloper, exitDeveloper, restore, current,
     undo: () => travel(-1), redo: () => travel(1),

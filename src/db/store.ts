@@ -1,5 +1,4 @@
 import { isSlotCapacities, LEGACY_SLOT_CAPACITIES, SLOT_CAPACITIES_DOMAIN } from "./slot-capacities/slot-capacities";
-import { clearDemoOccupancy } from "./floors/demo-occupancy";
 
 export const STORE_PREFIX = "autoparking:v1:";
 
@@ -195,17 +194,6 @@ export function createStore<T>(options: {
 /** Reset domains to seed. Explicit dev resets still clear everything by default. */
 export function resetStore(preserveDomains: readonly string[] = []): void {
   const preserved = new Set(preserveDomains);
-  if (preserved.has("floors") && !preserved.has("sessions") && hasWindow()) {
-    // floors อยู่ต่อแต่ sessions หาย: อย่าทิ้งช่อง Demo ค้างเป็น occupied
-    try {
-      const key = STORE_PREFIX + "floors";
-      const raw = localStorage.getItem(key);
-      if (raw !== null) localStorage.setItem(key, JSON.stringify(clearDemoOccupancy(JSON.parse(raw))));
-    } catch { /* เก็บผังเดิมเมื่อ storage ใช้ไม่ได้ */ }
-    registry.forEach((domain, store) => {
-      if (domain === "floors") store.set(clearDemoOccupancy(store.getFresh()));
-    });
-  }
   if (hasWindow()) {
     try {
       const keys: string[] = [];

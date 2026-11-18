@@ -28,7 +28,7 @@
             "width": 3.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "A-03",
@@ -38,7 +38,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "A-04",
@@ -48,7 +48,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "A-05",
@@ -68,7 +68,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "A-07",
@@ -98,7 +98,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "A-10",
@@ -108,7 +108,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "A-11",
@@ -150,7 +150,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "A-15",
@@ -170,7 +170,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "B-02",
@@ -190,7 +190,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "B-04",
@@ -221,7 +221,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "B-07",
@@ -231,7 +231,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "B-08",
@@ -261,7 +261,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "B-11",
@@ -281,7 +281,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "B-13",
@@ -291,7 +291,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "B-14",
@@ -332,7 +332,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "C-02",
@@ -362,7 +362,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "C-05",
@@ -372,7 +372,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "C-06",
@@ -392,7 +392,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "C-08",
@@ -433,7 +433,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "C-12",
@@ -443,7 +443,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "C-13",
@@ -473,7 +473,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "C-16",
@@ -503,7 +503,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "D-03",
@@ -523,7 +523,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "D-05",
@@ -555,7 +555,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "D-08",
@@ -575,7 +575,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "D-10",
@@ -585,7 +585,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "D-11",
@@ -615,7 +615,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "D-14",
@@ -635,7 +635,7 @@
             "width": 2.5,
             "length": 5,
             "rotation": 0,
-            "status": "occupied"
+            "status": "free"
           },
           {
             "id": "D-16",
