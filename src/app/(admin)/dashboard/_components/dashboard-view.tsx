@@ -8,22 +8,21 @@ import { Dialog, Popover } from "react-aria-components";
 
 import { buttonVariants } from "@/components/tailgrids/core/button";
 import { Card, CardBody, CardHeader } from "@/components/tailgrids/core/card";
-import { DateRangePicker, formatDateRange, type DateRange } from "@/components/tailgrids/core/date-range-picker";
+import { DateRangePicker, type DateRange } from "@/components/tailgrids/core/date-range-picker";
 import { KpiCard, KpiDelta } from "@/components/tailgrids/core/kpi-card";
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useDemoNow } from "@/db/clock/use-demo-now";
-import { useLiveDelta } from "@/db/reports/live-store";
-import { getDashboard, type DashboardRange, type DashboardRangeId } from "@/db/reports/reports";
+import { usePayments } from "@/db/payments/payments-store";
 import { useAllSessions } from "@/db/sessions/all-sessions";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { formatBaht, formatInt, formatMinutes } from "@/utils/format";
-import { THAI_MONTHS, datesEndingOn, shortDate } from "@/utils/thai-date";
+import { THAI_MONTHS } from "@/utils/thai-date";
 
 import { AlertsCard } from "./alerts-card";
 import { CompareCard } from "./compare-card";
-import { applyRangeDelta } from "./dashboard-live";
 import { freeByType, recentActivity, slotAlerts, slotCounts } from "./dashboard-data";
+import { buildRange, revenueByDay, type DashboardRangeId, type Kpi } from "./dashboard-stats";
 import { InOutChart, InOutLegend } from "./in-out-chart";
 import { RecentActivityCard } from "./recent-activity-card";
 import { Revenue14DaysCard } from "./revenue-14d-card";
@@ -51,32 +50,13 @@ const KPI_LABEL: Record<DashboardRangeId, { revenue: string; entries: string; st
 
 const CUSTOM_LABEL = { revenue: "รายรับ", entries: "รถเข้า", stay: "เวลาจอดเฉลี่ย" };
 
-const DAYS_OF: Record<"7d" | "30d", number> = { "7d": 7, "30d": 30 };
-
-function RangeKpi({
-  icon,
-  label,
-  value,
-  unit,
-  kpi,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string | null;
-  unit?: string;
-  kpi?: DashboardRange["kpis"]["revenue"];
-}) {
-  // No data for the range (custom): the value is written as words in fg-3, never "-".
-  return value === null || !kpi ? (
-    <KpiCard icon={icon} label={label} value="ไม่มีข้อมูล" valueClassName="text-title font-semibold text-fg-3" />
-  ) : (
-    <KpiCard icon={icon} label={label} value={value} unit={unit} sub={<KpiDelta {...kpi.comparison} />} />
-  );
+function RangeKpi({ icon, label, value, unit, kpi }: { icon: LucideIcon; label: string; value: string; unit?: string; kpi: Kpi }) {
+  return <KpiCard icon={icon} label={label} value={value} unit={unit} sub={<KpiDelta {...kpi.comparison} />} />;
 }
 
-export function DashboardView({ initialRange, initialCustom }: { initialRange: RangeId; initialCustom: DateRange | null }) {
+export function DashboardView({ initialRange, initialCustom }: { initialRange: RangeId; initialCustom: { from: string; to: string } | null }) {
   const [range, setRange] = useState<RangeId>(initialRange);
-  const [custom, setCustom] = useState<DateRange | null>(initialCustom);
+  const [custom, setCustom] = useState<DateRange | null>(() => (initialCustom ? { start: parseDate(initialCustom.from), end: parseDate(initialCustom.to) } : null));
   const [pickerOpen, setPickerOpen] = useState(false);
   const segmentsRef = useRef<HTMLDivElement>(null);
   const buildings = useParkingLayout();
@@ -93,26 +73,31 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
     window.history.replaceState(null, "", `?${params.toString()}`);
   };
 
-  const live = useLiveDelta();
   const now = useDemoNow();
   const todayIso = now.slice(0, 10);
   const today = parseDate(todayIso);
-  const base = range === "custom" ? null : getDashboard(range);
-  const preset = base && range !== "custom" ? applyRangeDelta(base, range, live, todayIso) : null;
   const counts = slotCounts(buildings);
   const alerts = slotAlerts(buildings);
   const sessions = useAllSessions();
+  const payments = usePayments();
   const rows = useMemo(() => recentActivity(sessions), [sessions]);
+  // A range of your own never runs past today, and its start never passes its end.
+  const customRange = useMemo(() => {
+    if (!custom) return null;
+    const to = custom.end.toString() > todayIso ? todayIso : custom.end.toString();
+    const from = custom.start.toString() > to ? to : custom.start.toString();
+    return { from, to };
+  }, [custom, todayIso]);
+  const data = useMemo(() => buildRange(range, customRange, sessions, payments, now), [range, customRange, sessions, payments, now]);
+  const last14 = useMemo(() => revenueByDay(payments, todayIso, 14), [payments, todayIso]);
   const usable = counts.free + counts.occupied;
   const usedPct = usable > 0 ? Math.round((counts.occupied / usable) * 100) : 0;
   const labels = range === "custom" ? CUSTOM_LABEL : KPI_LABEL[range];
 
-  const inOut = preset?.inOut;
-  const chartLabels = !inOut
-    ? []
-    : inOut.unit === "hour"
-      ? Array.from({ length: inOut.compare.values.length }, (_, i) => `${String(i).padStart(2, "0")}:00`)
-      : datesEndingOn(todayIso, DAYS_OF[range as "7d" | "30d"]).map(shortDate);
+  const { inOut, kpis } = data;
+  const points = inOut.compare.values.length;
+  // Recharts tick interval: every third hour, and every day / second / fifth / seventh day as the range gets longer.
+  const xInterval = inOut.unit === "hour" ? 2 : points > 31 ? 6 : points > 14 ? 4 : points > 7 ? 1 : 0;
 
   return (
     <div className="flex min-h-full flex-col gap-4">
@@ -185,42 +170,31 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
             <div className="h-full rounded-full bg-slot-occupied" style={{ width: `${usedPct}%` }} />
           </div>
         </KpiCard>
-        <RangeKpi icon={Wallet} label={labels.revenue} value={preset ? formatBaht(preset.kpis.revenue.value) : null} kpi={preset?.kpis.revenue} />
-        <RangeKpi icon={LogIn} label={labels.entries} value={preset ? formatInt(preset.kpis.entries.value) : null} unit="คัน" kpi={preset?.kpis.entries} />
-        <RangeKpi icon={Clock} label={labels.stay} value={preset ? formatMinutes(preset.kpis.avgStayMin.value) : null} kpi={preset?.kpis.avgStayMin} />
+        <RangeKpi icon={Wallet} label={labels.revenue} value={formatBaht(kpis.revenue.value)} kpi={kpis.revenue} />
+        <RangeKpi icon={LogIn} label={labels.entries} value={formatInt(kpis.entries.value)} unit="คัน" kpi={kpis.entries} />
+        <RangeKpi icon={Clock} label={labels.stay} value={formatMinutes(kpis.avgStayMin.value)} kpi={kpis.avgStayMin} />
       </div>
 
       <div className="grid grid-cols-3 gap-4">
         <Card className="col-span-2">
-          <CardHeader
-            title={inOut?.title ?? "รถเข้า–ออก"}
-            description={inOut?.subtitle ?? (custom ? formatDateRange(custom.start, custom.end) : undefined)}
-            action={inOut && <InOutLegend compareLabel={inOut.compare.label} />}
-          />
+          <CardHeader title={inOut.title} description={inOut.subtitle} action={<InOutLegend compareLabel={inOut.compare.label} />} />
           <CardBody>
-            {inOut ? (
-              <InOutChart
-                labels={chartLabels}
-                entries={inOut.entries}
-                exits={inOut.exits}
-                compare={inOut.compare.values}
-                compareLabel={inOut.compare.label}
-                xInterval={inOut.unit === "hour" ? 2 : range === "30d" ? 4 : 0}
-                ariaLabel={`${inOut.title} ${inOut.subtitle}`}
-              />
-            ) : (
-              <div className="flex h-80 flex-col items-center justify-center gap-1">
-                <p className="text-lead font-semibold text-fg">ไม่มีข้อมูลในช่วงที่เลือก</p>
-                <p className="text-body text-fg-2">ตัวอย่างนี้มีข้อมูลเฉพาะวันนี้ เมื่อวาน 7 วัน และ 30 วัน</p>
-              </div>
-            )}
+            <InOutChart
+              labels={inOut.labels}
+              entries={inOut.entries}
+              exits={inOut.exits}
+              compare={inOut.compare.values}
+              compareLabel={inOut.compare.label}
+              xInterval={xInterval}
+              ariaLabel={`${inOut.title} ${inOut.subtitle}`}
+            />
           </CardBody>
         </Card>
         <SlotStatusCard counts={counts} freeByType={freeByType(buildings, slotTypes)} />
       </div>
 
       <div className="grid grid-cols-3 gap-4">
-        <Revenue14DaysCard today={todayIso} until={now.slice(11, 16)} live={live} />
+        <Revenue14DaysCard days={last14} until={now.slice(11, 16)} />
         <AlertsCard alerts={alerts} />
       </div>
 
