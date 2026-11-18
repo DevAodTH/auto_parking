@@ -1,0 +1,71 @@
+"use client";
+
+import { CheckCircle2 } from "lucide-react";
+
+import { Button } from "@/components/tailgrids/core/button";
+import { DetailRow, formatMoney } from "@/components/functions";
+import type { Session } from "@/db/sessions/sessions";
+
+// หน้ายืนยันการจ่าย; reference/time/ยอดมาจาก payment store และเวลาคำนวณใน checkout
+export function PaymentSuccessView({
+  session,
+  amount,
+  paymentTime,
+  paymentReference,
+  exitDeadline,
+  graceMinutes,
+  showExitReminder,
+  onHome,
+}: {
+  session: Session;
+  amount: number;
+  paymentTime: string;
+  paymentReference: string;
+  exitDeadline: string;
+  graceMinutes: number;
+  showExitReminder: boolean;
+  onHome: () => void;
+}) {
+  return (
+    <main className="flex flex-1 flex-col gap-5 px-5 pb-6 pt-8">
+      <section className="flex flex-col items-center gap-3 text-center">
+        <span className="grid size-22 place-items-center rounded-full bg-success-soft text-success">
+          <CheckCircle2 size={54} aria-hidden />
+        </span>
+        <h2 className="text-h1 font-bold text-success">ชำระเงินเรียบร้อย</h2>
+        {showExitReminder && (
+          <p className="text-h3 font-semibold text-fg">
+            กรุณาออกจากพื้นที่จอดภายใน {graceMinutes} นาทีหลังชำระ
+          </p>
+        )}
+      </section>
+      <dl className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4.5">
+        <DetailRow label="ทะเบียน" value={session.plate} />
+        <DetailRow label="ชำระแล้ว" value={`฿${formatMoney(amount)}`} tabular />
+        <DetailRow label="เวลาชำระ" value={paymentTime} tabular />
+        <DetailRow
+          label="หมายเลขอ้างอิง"
+          value={paymentReference}
+          tabular
+        />
+        {showExitReminder && (
+          <DetailRow label="หมดเวลาออก" value={exitDeadline} tabular />
+        )}
+      </dl>
+      {showExitReminder && (
+        <p className="text-center text-lead text-warning">
+          หากเกิน {graceMinutes} นาที ต้องชำระค่าจอดเพิ่ม
+          โดยคิดใหม่นับจากเวลาที่ชำระครั้งนี้
+        </p>
+      )}
+      <Button
+        size="lg"
+        variant="secondary"
+        className="mt-auto w-full"
+        onClick={onHome}
+      >
+        กลับหน้าแรก
+      </Button>
+    </main>
+  );
+}

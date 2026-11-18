@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-import { THAI_PROVINCES } from "@/components/functions";
 import { audit } from "@/db/audit/audit";
 import { useCustomerSessions } from "@/db/customer/customer-store";
 import {
@@ -18,17 +17,13 @@ import {
 } from "@/db/settings/settings";
 import { GATES, type Session } from "@/db/sessions/sessions";
 import {
-  createSession,
   updateSession,
 } from "@/db/sessions/sessions-store";
 
-import { EntryEditView } from "./entry/entry-edit-view";
-import { EntrySavedView } from "./entry/entry-saved-view";
-import { EntryWaitingView } from "./entry/entry-waiting-view";
 import { ExitEditView } from "./exit/exit-edit-view";
 import { ExitSavedView } from "./exit/exit-saved-view";
 import { ExitWaitingView } from "./exit/exit-waiting-view";
-import type { KioskMode, KioskStep } from "./kiosk-screen-shell";
+import type { KioskStep } from "./kiosk-screen-shell";
 
 function getStep(value: string): KioskStep {
   if (value === "edit" || value === "saved") return value;
@@ -123,11 +118,9 @@ function calculateExitAmount(
 }
 
 export function KioskGateView({
-  mode,
   initialTime,
   initialStep,
 }: {
-  mode: KioskMode;
   initialTime: string;
   initialStep: string;
 }) {
@@ -137,8 +130,6 @@ export function KioskGateView({
   const payments = usePayments();
   const [selectedSessionId, setSelectedSessionId] = useState("");
   const [clock, setClock] = useState(() => new Date(initialTime));
-  const [plate, setPlate] = useState("ผบ 9371");
-  const [province, setProvince] = useState(THAI_PROVINCES[0]);
   const [entryTime, setEntryTime] = useState(() =>
     dateTimeInput(new Date(initialTime)),
   );
@@ -147,9 +138,8 @@ export function KioskGateView({
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [exitWasPaid, setExitWasPaid] = useState(false);
-  const isEntry = mode === "entry";
   const step = getStep(initialStep);
-  const route = `/kiosk/${mode}`;
+  const route = "/kiosk/exit";
 
   const parkedSessions = useMemo(
     () =>
@@ -163,7 +153,7 @@ export function KioskGateView({
     parkedSessions[0] ??
     null;
   const shownEntryTime =
-    !isEntry && selectedSession && entryTimeSessionId !== selectedSession.id
+    selectedSession && entryTimeSessionId !== selectedSession.id
       ? selectedSession.entryAt.replace(" ", "T")
       : entryTime;
 
@@ -208,79 +198,6 @@ export function KioskGateView({
 
   function goToSaved() {
     router.push(`${route}?step=saved`);
-  }
-
-  function saveEntry() {
-    const cleanPlate = plate.trim();
-    const entryStamp = parsedEntryTime ? stamp(parsedEntryTime) : "";
-
-    if (!cleanPlate) {
-      showError("กรุณากรอกทะเบียนรถ");
-      return;
-    }
-    if (!THAI_PROVINCES.includes(province)) {
-      showError("กรุณาเลือกจังหวัดจากรายการ");
-      return;
-    }
-    if (!parsedEntryTime) {
-      showError("กรุณาเลือกเวลาเข้า");
-      return;
-    }
-
-    const normalizePlate = (value: string) =>
-      value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
-    const sameVehicle = sessions.filter(
-      (session) =>
-        normalizePlate(session.plate) === normalizePlate(cleanPlate) &&
-        session.province === province,
-    );
-
-    if (sameVehicle.some((session) => session.exitAt === null)) {
-      showError("รถทะเบียนและจังหวัดนี้ยังไม่ออกจากลานจอด");
-      return;
-    }
-    if (
-      sameVehicle.some(
-        (session) => session.exitAt !== null && session.exitAt > entryStamp,
-      )
-    ) {
-      showError("เวลาเข้าต้องอยู่หลังเวลาออกของรอบก่อน");
-      return;
-    }
-
-    try {
-      setIsSaving(true);
-      const session = createSession({
-        plate: cleanPlate,
-        province,
-        vehicleType: null,
-        floor: null,
-        slot: null,
-        entryAt: entryStamp,
-        exitAt: null,
-        entryGate: GATES[0],
-        exitGate: null,
-        entryImage: null,
-        fee: null,
-      });
-      audit({
-        ip: "127.0.0.1",
-        actor: "ระบบ",
-        role: null,
-        action: "สร้าง",
-        page: "Kiosk ทางเข้า",
-        detail: `บันทึกเวลาเข้ารถทะเบียน ${session.plate}`,
-        target: session.id,
-        device: "CAM-ENTRY-01",
-        result: "สำเร็จ",
-        title: "บันทึกเวลาเข้า",
-      });
-      goToSaved();
-    } catch (saveError) {
-      showError(saveError instanceof Error ? saveError.message : "บันทึกข้อมูลไม่สำเร็จ");
-    } finally {
-      setIsSaving(false);
-    }
   }
 
   function saveExit() {
@@ -363,18 +280,12 @@ export function KioskGateView({
     event.preventDefault();
     setError("");
     setIsSaving(true);
-    if (isEntry) {
-      saveEntry();
-    } else {
-      saveExit();
-    }
+    saveExit();
   }
 
   function resetForm() {
     const now = new Date();
     setSelectedSessionId("");
-    setPlate("");
-    setProvince(THAI_PROVINCES[0]);
     setEntryTime(dateTimeInput(now));
     setEntryTimeSessionId("");
     setExitTime(dateTimeInput(now));
@@ -383,26 +294,11 @@ export function KioskGateView({
   }
 
   if (step === "waiting") {
-    return isEntry
-      ? <EntryWaitingView now={clock} />
-      : <ExitWaitingView now={clock} />;
+    return <ExitWaitingView now={clock} />;
   }
 
   if (step === "edit") {
-    return isEntry ? (
-      <EntryEditView
-        now={clock}
-        plate={plate}
-        onPlateChange={setPlate}
-        province={province}
-        onProvinceChange={setProvince}
-        entryTime={shownEntryTime}
-        onEntryTimeChange={setEntryTime}
-        error={error}
-        isSaving={isSaving}
-        onSubmit={handleSave}
-      />
-    ) : (
+    return (
       <ExitEditView
         now={clock}
         parkedSessions={parkedSessions}
@@ -428,9 +324,5 @@ export function KioskGateView({
     );
   }
 
-  return isEntry ? (
-    <EntrySavedView now={clock} onReset={resetForm} />
-  ) : (
-    <ExitSavedView now={clock} wasPaid={exitWasPaid} onReset={resetForm} />
-  );
+  return <ExitSavedView now={clock} wasPaid={exitWasPaid} onReset={resetForm} />;
 }

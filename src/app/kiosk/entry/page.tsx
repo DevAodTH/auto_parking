@@ -1,33 +1,18 @@
 import { Suspense } from "react";
 import { io } from "next/cache";
 
-import { KioskGateView } from "../_components/kiosk-gate-view";
+import { EntryPreviewView } from "../_components/entry/entry-preview-view";
 
-export default function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ step?: string | string[] }>;
-}) {
+export default function Page() {
   return (
     <Suspense fallback={<div className="min-h-full flex-1 bg-page" />}>
-      <KioskPageContent searchParams={searchParams} />
+      <KioskPageContent />
     </Suspense>
   );
 }
 
-async function KioskPageContent({
-  searchParams,
-}: {
-  searchParams: Promise<{ step?: string | string[] }>;
-}) {
+async function KioskPageContent() {
   await io();
-  const { step } = await searchParams;
 
-  return (
-    <KioskGateView
-      mode="entry"
-      initialTime={new Date().toISOString()}
-      initialStep={Array.isArray(step) ? step[0] ?? "" : step ?? ""}
-    />
-  );
+  return <EntryPreviewView initialTime={new Date().toISOString()} />;
 }
