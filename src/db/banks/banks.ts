@@ -2,6 +2,7 @@
  * รายชื่อธนาคารที่อนุญาตใน Mobile Banking mock ตาม Customer frame 17.10
  * banks.json เก็บ ID และชื่อสำหรับเลือก/บันทึก payment; โลโก้ไฟล์อยู่ใน public/banks
  * PayMethodView ใช้ getBanks() เพื่อสร้างตัวเลือก และ payments schema ตรวจ bank ID จากรายการนี้
+ * รายการธนาคารเป็น seed คงที่ ไม่มี store/localStorage สำหรับแก้รายการระหว่างใช้งาน
  */
 import data from "./banks.json";
 

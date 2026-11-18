@@ -3,7 +3,9 @@
 /**
  * Runtime store ของ session ที่เกิด/แก้ระหว่าง demo ใน Customer และ Kiosk ทางออก
  * ค่าเริ่มต้นมาจาก seed ใน sessions.ts (sessions.json ที่เลื่อนวันแล้ว); Customer seed ถูกรวมไว้ตรวจความถูกต้อง แต่ไม่ได้เขียนทับ seed
- * createStore("sessions") จัดการ localStorage, validation และการ sync ข้ามแท็บ
+ * key autoparking:v1:sessions เก็บรายการใช้งานใน browser; ถ้ายังไม่มี key จะเริ่มจาก seed
+ * createStore() จัดการ localStorage, validation, memory fallback และการ sync ข้ามแท็บ
+ * getters/hooks ในไฟล์นี้เป็นทางเข้าของหน้าต่าง ๆ; ห้าม component อ่าน localStorage เอง
  */
 import { useMemo, useSyncExternalStore } from "react";
 

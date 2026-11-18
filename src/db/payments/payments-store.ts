@@ -4,6 +4,11 @@
  * ที่เก็บรายการชำระของ Customer/Kiosk ใน browser
  * เริ่มจาก payments.json ผ่าน createStore; recordMockPayment บันทึกธุรกรรม,
  * ปรับยอด session และส่งรายการ Audit ผ่านโมดูลกลางที่ import ด้านล่าง
+ *
+ * รายการ runtime อยู่ใน key autoparking:v1:payments; localStorage ถูกอ่าน/เขียนเฉพาะ
+ * createStore() ใน src/db/store.ts และข้อมูลที่ parse แล้วต้องผ่าน isPaymentList()
+ * หาก storage เขียนไม่ได้ createStore ยังเก็บค่าใน memory ของแท็บปัจจุบัน แต่ไม่ใช่
+ * การบันทึกถาวรข้าม refresh; Customer/Kiosk ใช้ usePayments() เพื่อรับการอัปเดต
  */
 
 import { useEffect, useSyncExternalStore } from "react";

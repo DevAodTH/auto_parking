@@ -5,6 +5,10 @@
  * ตัวเลือกจังหวัดมาจาก THAI_PROVINCES; รถมาจาก useSessions() (seed รวม runtime sessions)
  * Payments/Settings stores ใช้เปิดสถานะจ่ายล่าสุดและแสดงชื่อสาขา/อัตราค่าจอด
  * ค้นด้วยทะเบียนและจังหวัดที่ตรงกันทั้งคู่ เพื่อไม่เปิดเผยรถคันอื่นที่ทะเบียนคล้ายกัน
+ * useSessions/usePayments/useSettings อ่านผ่าน domain stores ที่ใช้ key
+ * autoparking:v1:sessions, autoparking:v1:payments และ autoparking:v1:settings;
+ * หน้านี้เป็นผู้ค้น/นำทางเท่านั้น การสร้าง payment หรือเปลี่ยน session ทำผ่าน action ของ DB
+ * และไม่มีการอ่าน localStorage โดยตรงใน component
  */
 import "bootstrap-icons/font/bootstrap-icons.css";
 

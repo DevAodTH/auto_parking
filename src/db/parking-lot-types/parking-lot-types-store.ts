@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * Store ของประเภทลานจอด/อาคารที่ Settings จัดการ
+ * เริ่มจาก PARKING_LOT_TYPES seed; รายการ runtime เก็บใน key
+ * autoparking:v1:parking-lot-types ผ่าน createStore() ใน src/db/store.ts
+ * Settings, ผัง และการคิดค่าจอดอ้างอิง ID ที่คงที่ ไม่อ่าน localStorage โดยตรง
+ */
 import { useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";

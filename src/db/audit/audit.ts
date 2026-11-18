@@ -2,6 +2,8 @@
  * Audit Log store กลางที่ Settings และ Kiosk ใช้บันทึกการเปลี่ยนแปลงสำคัญ
  * audit-logs.json เป็น seed อ้างอิง Figma; รายการ runtime บันทึกผ่าน createStore domain "audit"
  * Customer payment เรียก audit ผ่าน recordMockPayment() ใน payments-store.ts
+ * key ใน browser คือ autoparking:v1:audit; createStore() ตรวจข้อมูลและทำ sync ข้ามแท็บ
+ * ผู้เรียกไม่แตะ localStorage เอง แต่เรียก audit() เพื่อให้ Audit Logs เห็นเหตุการณ์ร่วมกัน
  */
 import { useSyncExternalStore } from "react";
 

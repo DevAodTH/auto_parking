@@ -3,6 +3,9 @@
 /**
  * Flow Kiosk ทางออกสำหรับ mode=operate ตาม Figma 16.1–16.4
  * อ่าน parked sessions, payments และ Settings จาก browser stores; saveExit บันทึก payment/session/Audit
+ * stores ใช้ key autoparking:v1:sessions, autoparking:v1:payments,
+ * autoparking:v1:settings และ autoparking:v1:audit; component เรียก API ของแต่ละโดเมน
+ * ไม่อ่าน/เขียน localStorage เอง และการแก้เวลาในฟอร์มยังเป็น draft จนกดบันทึก
  * initialTime/initialStep มาจาก route server; step ใน URL คืนสถานะ waiting/edit/saved หลัง refresh
  * การอ่านป้าย, QR และการชำระเป็น mock ไม่สั่งกล้องหรือไม้กั้นจริง
  */
