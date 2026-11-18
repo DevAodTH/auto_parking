@@ -17,6 +17,20 @@ import {
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /** ใช้ local getters: toISOString() จะเลื่อนเวลาของ datetime-local เป็น UTC */
+/** The field of a Kiosk Demo form that an error is about, so the form can mark it and move focus there. */
+export type DemoField = "plate" | "province" | "vehicleType" | "entryTime" | "exitSession" | "exitTime";
+
+/** An error with a message for the user and the field to point at. */
+export class DemoFormError extends Error {
+  constructor(
+    message: string,
+    readonly field: DemoField,
+  ) {
+    super(message);
+    this.name = "DemoFormError";
+  }
+}
+
 export function localDateTimeInput(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -43,11 +57,11 @@ export function saveDemoEntry(input: {
   entryTime: string;
 }): SaveResult {
   const plate = formatPlate(input.plate);
-  if (!plate) throw new Error("กรุณากรอกทะเบียนรถ");
-  if (!THAI_PROVINCES.includes(input.province)) throw new Error("กรุณาเลือกจังหวัดจากรายการ");
-  if (!VEHICLE_TYPES.includes(input.vehicleType)) throw new Error("กรุณาเลือกประเภทรถ");
+  if (!plate) throw new DemoFormError("กรุณากรอกทะเบียนรถ", "plate");
+  if (!THAI_PROVINCES.includes(input.province)) throw new DemoFormError("กรุณาเลือกจังหวัดจากรายการ", "province");
+  if (!VEHICLE_TYPES.includes(input.vehicleType)) throw new DemoFormError("กรุณาเลือกประเภทรถ", "vehicleType");
   const entryAt = sessionTimeFromInput(input.entryTime);
-  if (!entryAt) throw new Error("กรุณาระบุเวลาเข้าให้ถูกต้อง");
+  if (!entryAt) throw new DemoFormError("กรุณาระบุเวลาเข้าให้ถูกต้อง", "entryTime");
 
   // Refresh cache ก่อน createSession; store ตรวจ schema/timeline กับทั้ง runtime และ Customer seed
   getFreshStoredSessions();
@@ -71,7 +85,7 @@ export function saveDemoEntry(input: {
   } catch (error) {
     releaseDemoParkingSlot(claim);
     if (error instanceof Error && error.message !== "Cannot create an invalid parking session") throw error;
-    throw new Error("บันทึกไม่สำเร็จ: ทะเบียนและจังหวัดนี้มีรอบจอดทับซ้อนกัน กรุณาตรวจสอบเวลาเข้าและรอบจอดเดิม");
+    throw new DemoFormError("บันทึกไม่สำเร็จ: ทะเบียนและจังหวัดนี้มีรอบจอดทับซ้อนกัน กรุณาตรวจสอบเวลาเข้าและรอบจอดเดิม", "plate");
   }
   return { session };
 }
@@ -79,8 +93,8 @@ export function saveDemoEntry(input: {
 function openSession(sessionId: string): Session {
   // ใช้ข้อมูลสดแทน session จาก render เพื่อกันบันทึกซ้ำหลังอีกแท็บเพิ่งบันทึกออก
   const current = getFreshStoredSessions().find((session) => session.id === sessionId);
-  if (!current) throw new Error("ไม่พบรายการรถ กรุณาเลือกรถอีกครั้ง");
-  if (current.exitAt !== null) throw new Error("รถคันนี้ออกจากลานจอดแล้ว กรุณาเลือกรถอีกครั้ง");
+  if (!current) throw new DemoFormError("ไม่พบรายการรถ กรุณาเลือกรถอีกครั้ง", "exitSession");
+  if (current.exitAt !== null) throw new DemoFormError("รถคันนี้ออกจากลานจอดแล้ว กรุณาเลือกรถอีกครั้ง", "exitSession");
   return current;
 }
 
@@ -100,7 +114,7 @@ export function amountDueFor(
 export function demoAmountDue(sessionId: string, exitTime: string): number {
   const current = openSession(sessionId);
   const exitStamp = sessionTimeFromInput(exitTime);
-  if (!exitStamp) throw new Error("กรุณาระบุเวลาออกให้ถูกต้อง");
+  if (!exitStamp) throw new DemoFormError("กรุณาระบุเวลาออกให้ถูกต้อง", "exitTime");
   return amountDueFor(current, getFreshStoredPayments(), getStoredSettings(), exitStamp);
 }
 
@@ -121,8 +135,8 @@ export function payDemoExit(sessionId: string, exitTime: string): Payment {
 export function saveDemoExit(sessionId: string, exitTime: string): SaveResult {
   const current = openSession(sessionId);
   const exitAt = sessionTimeFromInput(exitTime);
-  if (!exitAt) throw new Error("กรุณาระบุเวลาออกให้ถูกต้อง");
-  if (exitAt < current.entryAt) throw new Error("เวลาออกต้องไม่ก่อนเวลาเข้า");
+  if (!exitAt) throw new DemoFormError("กรุณาระบุเวลาออกให้ถูกต้อง", "exitTime");
+  if (exitAt < current.entryAt) throw new DemoFormError("เวลาออกต้องไม่ก่อนเวลาเข้า", "exitTime");
   const due = demoAmountDue(sessionId, exitTime);
   if (due > 0) throw new Error(`ยังไม่ชำระค่าจอด ${due} บาท กรุณาชำระก่อนบันทึกเวลาออก`);
 
