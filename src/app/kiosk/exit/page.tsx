@@ -25,7 +25,6 @@ async function KioskPageContent({
 
   return (
     <KioskGateView
-      mode="exit"
       initialTime={new Date().toISOString()}
       initialStep={Array.isArray(step) ? step[0] ?? "" : step ?? ""}
     />

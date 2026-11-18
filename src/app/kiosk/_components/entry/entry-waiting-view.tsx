@@ -1,10 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
 import {
   Accessibility,
-  ArrowRight,
   Bike,
   Camera,
   CarFront,
@@ -17,7 +15,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { buttonVariants } from "@/components/tailgrids/core/button";
 import { siteConfig } from "@/config/site";
 import { useSettings } from "@/db/settings/settings";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
@@ -179,7 +176,7 @@ export function EntryWaitingView({ now }: { now: Date }) {
       .find((floor) => floor.slots.length > 0)?.name ?? "—";
 
   return (
-    <div className="min-h-full flex-1 bg-page text-fg">
+    <div className="flex min-h-full flex-1 flex-col bg-page text-fg">
       <header className="flex min-h-20 items-center justify-between gap-4 border-b border-line bg-surface px-8 py-4">
         <div className="flex min-w-0 items-center gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary text-on-primary">
@@ -252,16 +249,9 @@ export function EntryWaitingView({ now }: { now: Date }) {
                 <p className="mt-1 text-control text-fg-3">
                   กรุณาหยุดรถก่อนเส้นหยุด
                   <br />
-                  ระบบจะอ่านป้ายและบันทึกเวลาเข้าอัตโนมัติ
+                  ระบบจะอ่านป้ายทะเบียนเมื่อรถเข้ามา
                 </p>
               </div>
-              <Link
-                href="/kiosk/entry?step=edit"
-                aria-label="จำลองรถเข้าและกรอกข้อมูล"
-                className={cn(buttonVariants({ variant: "secondary", size: "md" }), "size-10 shrink-0 p-0")}
-              >
-                <ArrowRight size={20} aria-hidden />
-              </Link>
             </div>
             <div className="my-4 border-t border-line" />
             <div className="grid grid-cols-2 gap-4">

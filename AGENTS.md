@@ -61,7 +61,7 @@ src/
 │  ├─ (auth)/    layout.tsx + _components/ + login · forgot-password · set-password
 │  ├─ (customer)/pay/   layout.tsx · page.tsx (ค้นทะเบียน + จังหวัด) · _components/ (pay-search-view · pay-checkout-view · pay-session-checkout-view · pay-session-detail-view · pay-method-view · pay-qr-view · pay-bank-wait-view · pay-status-views)
 │  │                    checkout/ → route คงที่ ไม่มี [sessionId] · รายละเอียด / method / QR / Mobile Banking / success · failed · expired อยู่ใน query (`vehicle` `step` `method` `bank` `state` `ref` `paidAt`)
-│  └─ kiosk/     layout.tsx · entry · exit · _components/ (kiosk-gate-view = state + การบันทึกร่วมกัน · kiosk-screen-shell · entry/ และ exit/ ฝั่งละ waiting · edit · saved)
+│  └─ kiosk/     layout.tsx · entry · exit · _components/ (kiosk-gate-view = state + การบันทึกร่วมกัน · kiosk-screen-shell · entry/ = waiting · detected · failed · preview (ตัวอย่างอย่างเดียว) · exit/ = waiting · edit · saved)
 ├─ components/
 │  ├─ tailgrids/core/   component ที่ใช้หลายหน้า (ดึงจาก TailGrids แล้วแปลงเป็น token ของเรา)
 │  ├─ admin-nav.ts      รายการเมนูของ Admin
