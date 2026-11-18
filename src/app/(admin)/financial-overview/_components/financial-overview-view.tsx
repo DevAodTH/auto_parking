@@ -19,7 +19,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardBody, CardHeader } from "@/components/tailgrids/core/card";
@@ -36,7 +36,6 @@ import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportFinancialInfo } from "@/db/audit/audit-actions";
 import { useDemoNow } from "@/db/clock/use-demo-now";
-import { useLiveDelta } from "@/db/reports/live-store";
 import { usePayments } from "@/db/payments/payments-store";
 import {
   FINANCIAL_SLOT_TYPES,
@@ -51,7 +50,7 @@ import { formatBaht, formatInt } from "@/utils/format";
 
 import { BreakdownList, type BreakdownRow } from "./breakdown-card";
 import { downloadFinancialXlsx, exportFileName } from "./financial-export";
-import { buildFinancialData, financialInputs } from "./financial-live-data";
+import { buildFinancialData } from "./financial-live-data";
 import { paymentRows } from "./payment-rows";
 import { PaymentsTable } from "./payments-table";
 import {
@@ -86,13 +85,14 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   const buildings = useParkingLayout();
   const paymentsData = usePayments();
   const sessionList = useAllSessions();
-  const live = useLiveDelta();
-  const today = useDemoNow().slice(0, 10);
-  const [state, setState] = useState<{ view: View; period: FinancialPeriod }>(() => ({
-    view: initialView,
-    period: resolvePeriod(initialView, initialKey),
-  }));
-  const { view, period } = state;
+  const now = useDemoNow();
+  const today = now.slice(0, 10);
+  // The day of the first payment bounds the periods (and the first slice of a month or a year).
+  const first = useMemo(() => paymentsData.reduce((min, p) => (p.paidAt < min ? p.paidAt : min), `${today} 00:00`).slice(0, 10), [paymentsData, today]);
+  // The key is what the URL says; with none, the page follows the clock (today, this month, this year).
+  const [state, setState] = useState<{ view: View; key: string | undefined }>({ view: initialView, key: initialKey });
+  const { view } = state;
+  const period = resolvePeriod(view, state.key, today, first);
   const paymentList = paymentRows(period, slotTypes, buildings, paymentsData, sessionList);
 
   const [exportToast, setExportToast] = useState({ open: false, done: false, description: "" });
@@ -101,21 +101,19 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
 
   // The view and period live in the URL (?view=month&period=2026-10) so a refresh or a shared link keeps them.
   const go = (nextView: View, next: FinancialPeriod) => {
-    setState({ view: nextView, period: next });
+    setState({ view: nextView, key: periodKey(next) });
     const params = new URLSearchParams({ view: nextView, period: periodKey(next) });
     window.history.replaceState(null, "", `?${params.toString()}`);
   };
-  const changeView = (nextView: View) => go(nextView, resolvePeriod(nextView, periodKey(period)));
+  const changeView = (nextView: View) => go(nextView, resolvePeriod(nextView, periodKey(period), today, first));
 
-  const list = periodsOf(view, today);
+  const list = periodsOf(view, today, first);
   const index = list.findIndex((p) => periodKey(p) === periodKey(period));
-  const older = list[index + 1];
-  const newer = index > 0 ? list[index - 1] : undefined;
+  // A day older than the listed ones (opened from the URL) has the oldest listed day as its newer neighbour.
+  const older = index < 0 ? undefined : list[index + 1];
+  const newer = index < 0 ? list.at(-1) : index > 0 ? list[index - 1] : undefined;
 
-  // The Figma numbers plus the live payments; a day after the seed days (today) has no frame and is built from the payments.
-  const inputs = financialInputs(period, paymentsData, live);
-  if (!inputs) return null;
-  const data = buildFinancialData(inputs, view, sessionList, buildings);
+  const data = buildFinancialData(period, view, paymentsData, sessionList, buildings, now, first);
   const { kpis } = data;
 
   const slotNames = new Map(slotTypes.map((t) => [t.id, t.name]));
