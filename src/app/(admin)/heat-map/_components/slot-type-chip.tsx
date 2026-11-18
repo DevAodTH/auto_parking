@@ -1,4 +1,4 @@
-import { Accessibility, Bike, Car, Crown, SquareParking, Truck, Zap, type LucideIcon } from "lucide-react";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
 
 import { getSlotTypes } from "@/db/slot-types/slot-types";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
@@ -6,15 +6,6 @@ import type { SlotType } from "@/db/slot-types/slot-types";
 import { cn } from "@/utils/cn";
 
 // Class names are written out in full so Tailwind can see them (a template string would be purged).
-const ICONS: Record<string, LucideIcon> = {
-  car: Car,
-  zap: Zap,
-  accessibility: Accessibility,
-  crown: Crown,
-  truck: Truck,
-  bike: Bike,
-  parking: SquareParking,
-};
 
 const COLORS: Record<string, string> = {
   "type-general": "text-type-general",
@@ -36,8 +27,7 @@ export function SlotTypeIcon({ typeId, size = 14, className }: { typeId: string;
   const slotTypes = useSlotTypes();
   const type = slotTypeOf(typeId, slotTypes);
   if (!type) return null;
-  const Icon = ICONS[type.icon] ?? Car;
-  return <Icon size={size} aria-hidden className={cn(COLORS[type.color] ?? "text-fg-2", className)} />;
+  return <SlotIcon icon={type.icon} size={size} aria-hidden className={cn(COLORS[type.color] ?? "text-fg-2", className)} />;
 }
 
 /** Type chip: the type icon (in the type colour, icons only) + the type name. */

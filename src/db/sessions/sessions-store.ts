@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * Runtime store ของ session ที่เกิด/แก้ระหว่าง demo ใน Customer และ Kiosk ทางออก
+ * ค่าเริ่มต้นมาจาก sessions.json; Customer seed ถูกรวมไว้ตรวจความถูกต้อง แต่ไม่ได้เขียนทับ seed
+ * createStore("sessions") จัดการ localStorage, validation และการ sync ข้ามแท็บ
+ */
 import { useMemo, useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
@@ -10,16 +15,19 @@ import { getParkingLayout } from "@/db/floors/parking-layout-store";
 import data from "./sessions.json";
 import { createSessionListValidator, loadSessions } from "./session-schema";
 import type { Session } from "./session-schema";
+import { releaseDemoParkingSlot } from "@/db/floors/demo-parking-store";
 
 // A stored session may point at a slot that was later deleted from the edited layout, or at one
 // that only the edited layout has. Accept both, so editing the layout never resets the sessions.
 const validateStoredSessions = createSessionListValidator(
+  // รับช่องที่มีทั้งใน seed และผังล่าสุด เพื่อไม่ reset session เมื่อผู้ดูแลแก้ผัง
   (floor, slot) =>
     hasSlot(getFloors(), floor, slot) || hasSlot(getParkingLayout(), floor, slot),
 );
 
 function isStoredSessionList(value: unknown): value is readonly Session[] {
   if (!validateStoredSessions(value)) return false;
+  // IDs ใน runtime ถูกนำออกก่อนรวม customer seed เพื่อไม่ปฏิเสธ seed ที่มี ID ซ้ำ
   const storedIds = new Set(value.map((session) => session.id));
   const customerSeed = getCustomerSessions().filter(
     (session) => !storedIds.has(session.id),
@@ -28,6 +36,7 @@ function isStoredSessionList(value: unknown): value is readonly Session[] {
 }
 
 const SEED = loadSessions(data);
+// ใช้แยก seed ออกจาก runtime ใน useRuntimeSessions() โดยไม่แก้ seed ที่เก็บใน store
 const SEED_SESSION_IDS = new Set(SEED.map((session) => session.id));
 const store = createStore<readonly Session[]>({
   domain: "sessions",
@@ -39,7 +48,13 @@ export function getStoredSessions(): readonly Session[] {
   return store.get();
 }
 
+/** อ่าน storage ล่าสุดก่อนคำสั่ง Demo เผื่อ event จากอีกแท็บยังมาไม่ถึง */
+export function getFreshStoredSessions(): readonly Session[] {
+  return store.getFresh();
+}
+
 export function ensureCustomerSession(sessionId: string): Session {
+  // คืน runtime ที่มีอยู่ก่อน; ป้องกันเพิ่ม seed ซ้ำเมื่อหลาย flow อ้าง session เดียวกัน
   const existing = store.get().find((session) => session.id === sessionId);
   if (existing) return existing;
 
@@ -61,6 +76,7 @@ export function useSessions(): readonly Session[] {
 }
 
 export function useRuntimeSessions(): readonly Session[] {
+  // Customer seed มี API ของตัวเอง; hook นี้คืนเฉพาะรายการที่สร้างใหม่ระหว่าง demo
   const sessions = useSessions();
   return useMemo(
     () => sessions.filter((session) => !SEED_SESSION_IDS.has(session.id)),
@@ -69,10 +85,13 @@ export function useRuntimeSessions(): readonly Session[] {
 }
 
 export function createSession(input: Omit<Session, "id">): Session {
+  // ID สุ่มถูกสร้างใน store action (ไม่ใช่ระหว่าง React render)
   const session: Session = Object.freeze({ ...input, id: newSessionId() });
   const next = [...store.get(), session];
   if (!isStoredSessionList(next)) throw new Error("Cannot create an invalid parking session");
-  store.set(next);
+  if (session.demoParking) {
+    if (!store.setPersisted(next)) throw new Error("บันทึก Session ลง Browser Storage ไม่สำเร็จ");
+  } else store.set(next);
   return session;
 }
 
@@ -89,6 +108,13 @@ export function updateSession(
     currentIndex === index ? updated : session,
   );
   if (!isStoredSessionList(next)) throw new Error("Cannot save an invalid parking session");
-  store.set(next);
+  const closesDemo = sessions[index].exitAt === null && updated.exitAt !== null && updated.demoParking;
+  if (closesDemo) {
+    if (!store.setPersisted(next)) throw new Error("บันทึก Session ลง Browser Storage ไม่สำเร็จ");
+  } else store.set(next);
+  if (closesDemo && updated.demoParking) {
+    try { releaseDemoParkingSlot(updated.demoParking); }
+    catch (error) { store.set(sessions); throw error; }
+  }
   return updated;
 }

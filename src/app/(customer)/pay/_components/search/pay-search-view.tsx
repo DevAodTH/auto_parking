@@ -1,5 +1,13 @@
 "use client";
 
+/**
+ * หน้าค้นหาทะเบียน/จังหวัดตาม Customer frames 17, 17.1, 17.2 และจังหวัด 17.14–17.15
+ * ตัวเลือกจังหวัดมาจาก THAI_PROVINCES; รถมาจาก customer-store (Customer seed รวม runtime sessions)
+ * Payments/Settings stores ใช้เปิดสถานะจ่ายล่าสุดและแสดงชื่อสาขา/อัตราค่าจอด
+ * ค้นด้วยทะเบียนและจังหวัดที่ตรงกันทั้งคู่ เพื่อไม่เปิดเผยรถคันอื่นที่ทะเบียนคล้ายกัน
+ */
+import "bootstrap-icons/font/bootstrap-icons.css";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -12,16 +20,7 @@ import {
   ListBoxItem,
   Popover,
 } from "react-aria-components";
-import {
-  Check,
-  ChevronDown,
-  Coins,
-  Info,
-  MapPin,
-  Search,
-  SquareParking,
-  TriangleAlert,
-} from "lucide-react";
+import { Search } from "lucide-react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
@@ -39,25 +38,26 @@ import { useSettings } from "@/db/settings/settings";
 import { isParked, type Session } from "@/db/sessions/sessions";
 import { cn } from "@/utils/cn";
 
-// ทำให้ทะเบียนที่ลูกค้ากรอกเทียบกับทะเบียนใน session ได้ แม้เว้นวรรคต่างกัน
+// ทำให้ทะเบียนเทียบกันได้โดยไม่สนช่องว่างหรือรูปแบบตัวพิมพ์
 function normalizePlate(value: string): string {
+  // normalize เดียวกันใช้กับคำค้นและ seed เพื่อให้ช่องว่างไม่เปลี่ยนผลการจับคู่
   return value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
 }
 
-// แสดงโลโก้สาขาจาก Settings; ถ้าไม่มีโลโก้ให้ใช้ไอคอนจอดรถแทน
+// แสดงโลโก้สาขาจาก Settings; ถ้าไม่มีไฟล์โลโก้ ใช้สัญลักษณ์จอดรถแทน
 function BrandMark({ logo }: { logo: string | null }) {
   return (
     <span className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary text-on-primary">
       {logo ? (
         <Image src={logo} alt="logo" fill unoptimized sizes="64px" className="object-contain" />
       ) : (
-        <SquareParking size={36} aria-hidden />
+        <i className="bi bi-p-square-fill text-h1 leading-none" aria-hidden="true" />
       )}
     </span>
   );
 }
 
-// Combobox ควบคุมค่าจาก PaySearchView และใช้รายชื่อจังหวัดที่กำหนดไว้เท่านั้น
+// ComboBox ใช้รายการจังหวัดคงที่; ข้อความที่พิมพ์เป็นตัวกรอง ไม่ถือเป็นจังหวัดจนกว่าจะเลือก
 function ProvinceCombobox({
   province,
   inputValue,
@@ -71,6 +71,7 @@ function ProvinceCombobox({
   onInputChange: (value: string) => void; // แจ้ง parent เมื่อเริ่มพิมพ์ค้นหาจังหวัด
   onSelectionChange: (value: string) => void; // แจ้ง parent เมื่อเลือกจังหวัดจากรายการ
 }) {
+  // ส่งค่าที่เลือกจริงเท่านั้นให้ parent; ค่าที่พิมพ์เองยังไม่ผ่านการเลือกจากรายการ
   return (
     <ComboBox
       aria-label="จังหวัด"
@@ -91,7 +92,7 @@ function ProvinceCombobox({
             : "border-line focus-within:border-focus focus-within:ring-focus",
         )}
       >
-        <MapPin size={20} className="shrink-0 text-fg-3" aria-hidden />
+        <i className="bi bi-geo-alt shrink-0 text-h3 leading-none text-fg-3" aria-hidden="true" />
         <AriaInput
           id="province"
           aria-label="จังหวัด"
@@ -103,7 +104,7 @@ function ProvinceCombobox({
           aria-label="แสดงรายชื่อจังหวัด"
           className="grid size-8 shrink-0 place-items-center text-fg-3 outline-none"
         >
-          <ChevronDown size={20} aria-hidden />
+          <i className="bi bi-chevron-down text-h3 leading-none" aria-hidden="true" />
         </AriaButton>
       </Group>
       <Popover
@@ -117,7 +118,7 @@ function ProvinceCombobox({
           items={THAI_PROVINCES}
           renderEmptyState={() => (
             <div className="flex min-h-26 flex-col items-center justify-center gap-2 text-fg-3">
-              <Search size={20} aria-hidden />
+              <i className="bi bi-search text-h3 leading-none" aria-hidden="true" />
               <span className="text-control">ไม่พบจังหวัดที่ค้นหา</span>
             </div>
           )}
@@ -140,7 +141,7 @@ function ProvinceCombobox({
               {({ isSelected }) => (
                 <>
                   <span className="flex-1">{item}</span>
-                  {isSelected && <Check size={18} aria-hidden />}
+                  {isSelected && <i className="bi bi-check-lg text-title leading-none" aria-hidden="true" />}
                 </>
               )}
             </ListBoxItem>
@@ -150,20 +151,25 @@ function ProvinceCombobox({
     </ComboBox>
   );
 }
-
-// หน้าค้นหาใช้ session รถ, payment และ Settings จาก hooks ฝั่ง client
 export function PaySearchView() {
+  // router เปลี่ยนไป checkout โดยพก session ID และ payment state ไว้ใน query string
   const router = useRouter();
+  // Settings แสดงชื่อ/โลโก้สาขาและข้อมูลราคาใน footer
   const settings = useSettings(); // ชื่อ/โลโก้สาขาและอัตราค่าจอดจาก Settings
+  // session รวม Customer seed กับรายการที่สร้างใน browser ระหว่าง demo
   const sessions = useCustomerSessions(); // seed รถลูกค้ารวมกับ session ที่สร้างระหว่างใช้งาน
+  // ใช้ payment ล่าสุดของ session ที่พบ เพื่อเปิดหน้า checkout ในสถานะที่ถูกต้อง
   const payments = usePayments(); // รายการชำระจาก seed และ payment store ใน browser
+  // เวลาแถบหัวหน้าแสดงจากนาฬิกา client
   const { time } = useCurrentDateTime(); // เวลาปัจจุบันสำหรับแถบหัวหน้า
+  // plate/province เป็นค่าค้นหา; province แยกจาก provinceInput เพื่อรับเฉพาะตัวเลือกที่ถูกต้อง
   const [plate, setPlate] = useState(""); // ทะเบียนที่ลูกค้ากรอก
   const [province, setProvince] = useState(""); // จังหวัดที่เลือกจริง; ว่างจนกว่าจะเลือกรายการ
   const [provinceInput, setProvinceInput] = useState(""); // ข้อความชั่วคราวที่ใช้ค้นหารายชื่อจังหวัด
+  // แสดงข้อผิดพลาดหลัง submit ที่มีข้อมูลครบแต่ไม่พบรถเท่านั้น
   const [searchAttempted, setSearchAttempted] = useState(false); // true เฉพาะเมื่อค้นแล้วไม่พบรถ
 
-  // ส่ง ID รถและ step ไป route คงที่; ถ้าจ่ายแล้วจะพาไปสถานะชำระแล้วพร้อมเวลาจ่ายล่าสุด
+  // เปิด checkout ด้วย session ID; ถ้ามี payment ให้แนบ reference และเวลาจ่ายล่าสุดไปใน URL
   function startCheckout(
     session: Session,
     payment?: Pick<Payment, "ref" | "paidAt">,
@@ -177,15 +183,14 @@ export function PaySearchView() {
       params.set("ref", payment.ref);
       params.set("paidAt", payment.paidAt.replace(" ", "T"));
     }
+    // เก็บทะเบียนไว้ใน URL ไม่ได้; ใช้ ID session เพื่อไม่เปิดเผยทะเบียนเป็น path identifier
     router.push(`/pay/checkout?${params.toString()}`);
   }
 
-  // ค้นรถที่ยังจอดด้วยทะเบียน/จังหวัดตรงกัน; รถที่จ่ายแล้วเปิดรายละเอียดสถานะชำระได้
+  // ค้นหาเฉพาะรถที่ยังจอดอยู่ โดยทะเบียนและจังหวัดต้องตรงกันทั้งคู่
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // ตัดช่องว่างจากทะเบียนก่อนเทียบกับทะเบียนใน session
     const normalizedPlate = normalizePlate(plate);
-    // ป้องกันการค้นหาจากการ submit โดยตรงเมื่อช่องข้อมูลยังไม่ครบ
     if (!normalizedPlate || !province) return;
 
     const matchingSession = sessions.find(
@@ -197,49 +202,53 @@ export function PaySearchView() {
     );
 
     if (matchingSession) {
-      // เลือกรายการจ่ายล่าสุด เพื่อให้หน้า checkout แสดงเวลาออกจากเวลาชำระที่ถูกต้อง
-      const latestPayment = payments
-        .filter((payment) => payment.sessionId === matchingSession.id)
-        .sort(
-          (a, b) =>
-            b.paidAt.localeCompare(a.paidAt) || b.ref.localeCompare(a.ref),
-        )[0];
+      // หา payment ล่าสุดของรถคันนี้; เวลาเป็นตัวหลักและ reference ใช้ตัดสินกรณีเวลาเท่ากัน
+      let latestPayment: Pick<Payment, "ref" | "paidAt"> | undefined;
+      for (const payment of payments) {
+        if (payment.sessionId !== matchingSession.id) continue;
 
-      // พบรถที่ตรงกันเพียงรายการเดียว; ถ้าจ่ายแล้วไปแสดงสถานะเดิมแทนข้อความไม่พบรถ
+        const isLater =
+          !latestPayment ||
+          payment.paidAt.localeCompare(latestPayment.paidAt) > 0 ||
+          (payment.paidAt === latestPayment.paidAt &&
+            payment.ref.localeCompare(latestPayment.ref) > 0);
+
+        if (isLater) latestPayment = payment;
+      }
       startCheckout(matchingSession, latestPayment);
       return;
     }
-
-    // เก็บเฉพาะสถานะไม่พบ โดยไม่แสดงข้อมูลรถคันอื่นที่ทะเบียนใกล้เคียง
+    // แจ้งเพียงว่าไม่พบค่าที่ผู้ใช้กรอก ไม่เปิดเผยว่ามีทะเบียนคล้ายกันหรือรถคันอื่นหรือไม่
     setSearchAttempted(true);
   }
 
-  // การแก้ทะเบียนทำให้ผล "ไม่พบ" จากคำค้นก่อนหน้าไม่เกี่ยวข้องแล้ว
+  // เมื่อแก้ทะเบียน ให้ล้าง error จากผลค้นหารอบก่อน
   function updatePlate(value: string) {
     setPlate(value);
     setSearchAttempted(false);
   }
 
-  // การพิมพ์จังหวัดยังไม่ถือว่าเลือกจังหวัด จึงล้างค่าที่เลือกไว้ก่อน
+  // การพิมพ์จังหวัดทำให้ค่าที่เลือกเดิมใช้ไม่ได้ จึงบังคับให้เลือกจากรายการใหม่
   function updateProvinceInput(value: string) {
     setProvinceInput(value);
     setProvince("");
     setSearchAttempted(false);
   }
 
-  // บันทึกเฉพาะจังหวัดที่ผู้ใช้เลือกจากรายการที่กำหนดไว้
+  // เมื่อเลือกจากผลลัพธ์ ให้บันทึกทั้งค่าจังหวัดที่ใช้ค้นหาและข้อความในช่อง
   function selectProvince(value: string) {
     setProvince(value);
     setProvinceInput(value);
     setSearchAttempted(false);
   }
 
-  // ปิดปุ่มค้นหาจนกว่าจะมีทะเบียนและจังหวัดที่เลือกครบ
+  // ปุ่มค้นหาเปิดใช้งานเมื่อมีทะเบียนและเลือกจังหวัดจากรายการแล้วเท่านั้น
   const canSearch = Boolean(plate.trim() && province);
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[480px] flex-1 flex-col bg-page">
-      {/* Header ใช้แบรนด์จาก config, โลโก้/ชื่อสาขาจาก Settings และเวลาปัจจุบัน */}
+
+      {/* Header อ่านชื่อ/โลโก้จาก Settings ส่วนชื่อแบรนด์มาจาก site config */}
       <header className="shrink-0 border-b border-line bg-surface px-5">
         <div className="flex h-11 items-center justify-between text-control">
           <span className="font-semibold tabular-nums text-fg">{time.slice(0, 5)}</span>
@@ -258,10 +267,10 @@ export function PaySearchView() {
         </div>
       </header>
 
-      {/* แสดงลำดับขั้นตอนของ Customer โดยเน้นขั้นค้นหาซึ่งเป็นหน้าปัจจุบัน */}
+
       <PayPaymentStepper current={1} showCompletedChecks={false} />
 
-      {/* เนื้อหาหลักประกอบด้วยคำอธิบาย ฟอร์มค้นหา และคำแนะนำเมื่อค้นหาไม่พบ */}
+
       <main className="flex flex-1 flex-col gap-5 px-5 pb-6 pt-5">
         <section className="flex flex-col gap-4">
           <h2 className="text-h2 font-bold text-fg">ชำระค่าจอดรถ</h2>
@@ -270,6 +279,7 @@ export function PaySearchView() {
           </p>
         </section>
 
+        {/* ฟอร์มรับทะเบียนกับจังหวัด; search เป็นจุดเดียวที่ค้น session และนำทาง */}
         <form onSubmit={search} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="plate" className="text-body font-medium text-fg">
@@ -311,7 +321,7 @@ export function PaySearchView() {
                 role="alert"
                 className="flex items-center gap-1.5 text-control font-medium text-danger"
               >
-                <TriangleAlert size={18} className="shrink-0" aria-hidden />
+                <i className="bi bi-exclamation-triangle-fill shrink-0 text-title leading-none" aria-hidden="true" />
                 ไม่พบรถทะเบียน {plate.trim()} จังหวัด{province} ในที่จอดตอนนี้
               </p>
             )}
@@ -328,6 +338,7 @@ export function PaySearchView() {
           </Button>
         </form>
 
+        {/* ข้อความผิดพลาดไม่บอกข้อมูลรถอื่น เพื่อรักษาความเป็นส่วนตัว */}
         <aside
           className={cn(
             "flex flex-col gap-2 rounded-2xl border p-4.5",
@@ -337,13 +348,12 @@ export function PaySearchView() {
           )}
         >
           <div className="flex items-center gap-2.5">
-            <Info
-              size={20}
+            <i
               className={cn(
-                "shrink-0",
+                "bi bi-info-circle shrink-0 text-h3 leading-none",
                 searchAttempted ? "text-warning" : "text-primary",
               )}
-              aria-hidden
+              aria-hidden="true"
             />
             <h3 className="text-h3 font-semibold text-fg">
               {searchAttempted ? "ไม่พบข้อมูลรถ" : "หาไม่เจอหรือมีปัญหา?"}
@@ -356,9 +366,10 @@ export function PaySearchView() {
         </aside>
       </main>
 
-      {/* อัตราค่าจอดและชั่วโมงฟรีอ่านจาก Settings; ไม่แสดงส่วนชั่วโมงฟรีเมื่อเป็นศูนย์ */}
+
+      {/* ราคาและชั่วโมงฟรีอ่านจาก Settings เพื่อให้ลูกค้าเห็นกติกาที่ใช้คิดยอด */}
       <footer className="flex items-center justify-center gap-2 px-5 pb-5 pt-2 text-center text-lead text-fg-3">
-        <Coins size={18} className="shrink-0" aria-hidden />
+        <i className="bi bi-coin shrink-0 text-title leading-none" aria-hidden="true" />
         <span>
           อัตราค่าจอด {formatMoney(settings.pricePerHour, "auto")} บาท/ชม. ·
           {settings.freeParkingHours > 0

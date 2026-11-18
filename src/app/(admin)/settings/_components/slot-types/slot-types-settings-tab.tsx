@@ -1,23 +1,11 @@
 "use client";
 
-import {
-  Accessibility,
-  Bike,
-  Building2,
-  CarFront,
-  Check,
-  ChevronDown,
-  Crown,
-  Info,
-  Pencil,
-  Plus,
-  SquareParking,
-  Trash2,
-  Truck,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
-import { createElement, useEffect, useMemo, useState } from "react";
+import { Building2, SquareParking, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
+import { BUILTIN_SLOT_ICONS } from "@/db/slot-icons/slot-icons";
+import { getCustomSlotIcons } from "@/db/slot-icons/slot-icons-store";
+import { SlotIconLibrary, type IconEditorTarget } from "./slot-icon-library";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
 import {
@@ -46,84 +34,30 @@ import {
   useSlotTypes,
 } from "@/db/slot-types/slot-types-store";
 import type { SlotType } from "@/db/slot-types/slot-types";
-import { cn } from "@/utils/cn";
+import {
+  EMPTY_DRAFT,
+  getColor,
+  SlotTypeForm,
+  type SlotTypeDraft,
+  typeToDraft,
+} from "./slot-type-form";
 import {
   logSettingsAction,
   type SettingsAuditChange as AuditChange,
 } from "../setting-functions";
-
-// ระบุว่า dialog ประเภทช่องจอดกำลังเพิ่มรายการใหม่หรือแก้รายการเดิม
 type SlotTypeDialogState =
   | { mode: "add" } // ไม่มีรายการเดิมให้แก้
   | { mode: "edit"; slotType: SlotType }; // เก็บรายการเดิมไว้ใช้เติมฟอร์มและทำ Audit
-
-// สถานะแยกสำหรับ dialog เพิ่ม/แก้ชื่ออาคาร
 type BuildingDialogState =
   | { mode: "add" } // เปิดฟอร์มด้วยชื่อว่าง
   | { mode: "edit"; building: ParkingLotType }; // จำอาคารเป้าหมายระหว่างแก้ชื่อ
 
-// รายการตัวเลือกที่ฟอร์มใช้จับคู่ ID กับไอคอน lucide และข้อความให้ผู้ใช้เห็น
-const ICONS: readonly { id: string; icon: LucideIcon; label: string }[] = [
-  { id: "car", icon: CarFront, label: "รถยนต์ทั่วไป" },
-  { id: "zap", icon: Zap, label: "EV" },
-  { id: "accessibility", icon: Accessibility, label: "ผู้พิการ" },
-  { id: "crown", icon: Crown, label: "VIP" },
-  { id: "truck", icon: Truck, label: "รถตู้ / รถใหญ่" },
-  { id: "bike", icon: Bike, label: "มอเตอร์ไซค์" },
-  { id: "parking", icon: SquareParking, label: "ที่จอดรถ" },
-];
-
-// สีต้องเป็น token ที่กำหนดไว้ใน DESIGN-STYLE.md; id ใช้บันทึก ส่วน dot/text ใช้วาดตัวอย่าง
-const COLORS = [
-  { id: "type-general", label: "เทา", dot: "bg-type-general", text: "text-type-general" },
-  { id: "type-ev", label: "ฟ้า", dot: "bg-type-ev", text: "text-type-ev" },
-  { id: "type-accessible", label: "ม่วง", dot: "bg-type-accessible", text: "text-type-accessible" },
-  { id: "type-vip", label: "ส้ม", dot: "bg-type-vip", text: "text-type-vip" },
-  { id: "success", label: "เขียว", dot: "bg-success", text: "text-success" },
-  { id: "danger", label: "แดง", dot: "bg-danger", text: "text-danger" },
-  { id: "warning", label: "น้ำตาลส้ม", dot: "bg-warning", text: "text-warning" },
-  { id: "primary", label: "น้ำเงิน", dot: "bg-primary", text: "text-primary" },
-] as const;
-
-type SlotTypeDraft = {
-  name: string; // ชื่อประเภทที่กำลังแก้
-  icon: string; // ID ไอคอนที่เลือกจาก ICONS
-  color: string; // ID token สีที่เลือกจาก COLORS
-  width: string; // ความกว้างเก็บเป็น string เพื่อรับค่าระหว่างพิมพ์
-  length: string; // ความยาวเก็บเป็น string ด้วยเหตุผลเดียวกัน
-  totalSlots: string; // จำนวนช่องทั้งหมดก่อนแปลงเป็น number ตอน save
-};
-
-// ค่าเริ่มต้นสำหรับการเพิ่มประเภทใหม่
-const EMPTY_DRAFT: SlotTypeDraft = {
-  name: "",
-  icon: "car",
-  color: "type-general",
-  width: "2.5",
-  length: "5.0",
-  totalSlots: "0",
-};
-
-// ใช้ไอคอนทั่วไปแทนเมื่อข้อมูลเก่ามีชื่อไอคอนที่ไม่มีในรายการปัจจุบัน
-function getIcon(id: string): LucideIcon {
-  // ใช้ไอคอนตาม ID; หากเจอข้อมูลเก่าที่ไม่มีในตัวเลือกให้แสดงไอคอนทั่วไปแทน
-  return ICONS.find((item) => item.id === id)?.icon ?? SquareParking;
-}
-
-function getColor(id: string) {
-  // คืน token สีตาม ID หรือสีเทาเริ่มต้นหากข้อมูลเก่าไม่รู้จักสีนี้
-  return COLORS.find((item) => item.id === id) ?? COLORS[0];
-}
-
-// นับจำนวนช่องในผังตาม ID ประเภท เพื่อแสดงจำนวนที่กำลังถูกใช้งานในตาราง Settings
+// นับจำนวนช่องใช้งานจากผังปัจจุบัน ไม่ใช่จากยอดที่ผู้ดูแลกำหนดไว้ใน Settings
 function getUsageCounts(buildings: readonly Building[]): ReadonlyMap<string, number> {
-  // key คือ ID ประเภทช่องจอด และ value คือจำนวนช่องในผังที่ใช้งานประเภทนั้น
   const counts = new Map<string, number>();
-  // ไล่ดูทุกอาคารในผัง
+  // เดินผังทุกอาคาร/ชั้น/ช่อง แล้วสะสมตาม slot.type ซึ่งเป็น ID ของประเภทช่อง
   for (const building of buildings) {
-    // ภายในอาคารอาจมีหลายชั้น
     for (const floor of building.floors) {
-      // นับช่องทุกช่องตาม type ที่ระบุในข้อมูลผัง
       for (const slot of floor.slots) {
         counts.set(slot.type, (counts.get(slot.type) ?? 0) + 1);
       }
@@ -132,23 +66,23 @@ function getUsageCounts(buildings: readonly Building[]): ReadonlyMap<string, num
   return counts;
 }
 
-// ประเภทที่ไม่มี parkingLotTypeId มาจากข้อมูลเวอร์ชันก่อน จัดให้อยู่กับอาคารแรกเพื่อไม่ให้หายจากหน้าจอ
+// เลือกประเภทของอาคารที่กำลังเปิด; ข้อมูลเก่าที่ไม่มี building ID ถือว่าอยู่กับอาคารแรก
 function getTypesForBuilding(
   types: readonly SlotType[],
   buildingId: string | undefined,
   defaultBuildingId: string | undefined,
 ): readonly SlotType[] {
-  // ไม่มีอาคารที่เลือกก็ไม่มีรายการประเภทให้แสดง
+  // ไม่มีอาคารที่เลือกก็ไม่มีรายการให้กรอง; caller จะแสดงสถานะว่างแทน
   if (!buildingId) return [];
-  // แสดงประเภทที่ผูกกับอาคารนี้ รวมถึงข้อมูล legacy ที่ยังไม่มี building ID ในอาคารแรก
   return types.filter(
+    // รองรับข้อมูลใหม่ที่มี parkingLotTypeId และ seed เก่าที่ผูกกับอาคารแรกโดยปริยาย
     (type) =>
       type.parkingLotTypeId === buildingId ||
       (type.parkingLotTypeId === undefined && buildingId === defaultBuildingId),
   );
 }
 
-// ใช้ค่าที่ตั้งจำนวนช่องไว้ก่อน ถ้ายังไม่ตั้งจึงแสดงจำนวนช่องที่พบในผัง
+// ค่าจำนวนทั้งหมดที่ผู้ดูแลกำหนดมาก่อนมีลำดับแรก; ถ้าไม่มี ใช้จำนวนช่องในผังเป็น fallback
 function getTotalSlots(
   slotTypeId: string,
   settingsTotals: Readonly<Record<string, number>>,
@@ -159,7 +93,7 @@ function getTotalSlots(
   return slotCapacity(settingsTotals, slotTypeId);
 }
 
-// สร้างรายการเปลี่ยนแปลงสำหรับ Audit Log โดยเทียบค่าก่อนแก้กับค่าที่กำลังบันทึก
+// สร้างรายการ field ที่เปลี่ยนระหว่างก่อน/หลัง เพื่อส่งต่อให้ Audit Log
 function getSlotTypeChanges(
   before: SlotType,
   after: Omit<SlotType, "id">,
@@ -168,21 +102,17 @@ function getSlotTypeChanges(
   beforeBuildingName: string,
   afterBuildingName: string,
 ): AuditChange[] {
-  // เริ่มรายการว่าง แล้วเพิ่มเฉพาะฟิลด์ที่ค่าเก่าและค่าใหม่ไม่ตรงกัน
   const changes: AuditChange[] = [];
-  // เปรียบเทียบชื่อประเภท
+  // ตรวจทีละฟิลด์ เพื่อให้ log แสดงเฉพาะสิ่งที่ผู้ดูแลแก้จริง
   if (before.name !== after.name) {
     changes.push({ field: "ชื่อประเภท", before: before.name, after: after.name });
   }
-  // เปรียบเทียบไอคอน
   if (before.icon !== after.icon) {
     changes.push({ field: "ไอคอน", before: before.icon, after: after.icon });
   }
-  // เปรียบเทียบ token สี
   if (before.color !== after.color) {
     changes.push({ field: "สี", before: before.color, after: after.color });
   }
-  // เปรียบเทียบความกว้าง พร้อมใส่หน่วยเมตรใน log
   if (before.width !== after.width) {
     changes.push({
       field: "ความกว้าง",
@@ -190,7 +120,6 @@ function getSlotTypeChanges(
       after: `${after.width} ม.`,
     });
   }
-  // เปรียบเทียบความยาว พร้อมใส่หน่วยเมตรใน log
   if (before.length !== after.length) {
     changes.push({
       field: "ความยาว",
@@ -198,7 +127,6 @@ function getSlotTypeChanges(
       after: `${after.length} ม.`,
     });
   }
-  // เปรียบเทียบอาคารที่สังกัด
   if (before.parkingLotTypeId !== after.parkingLotTypeId) {
     changes.push({
       field: "อาคาร",
@@ -206,7 +134,6 @@ function getSlotTypeChanges(
       after: afterBuildingName,
     });
   }
-  // เปรียบเทียบจำนวนช่องทั้งหมดที่ตั้งไว้
   if (beforeTotal !== afterTotal) {
     changes.push({
       field: "จำนวนช่องทั้งหมด",
@@ -214,157 +141,7 @@ function getSlotTypeChanges(
       after: `${afterTotal} ช่อง`,
     });
   }
-  // คืนเฉพาะรายการที่เปลี่ยนให้ caller แนบไปกับ Audit Log
   return changes;
-}
-
-// แปลงข้อมูลประเภทช่องจอดและจำนวนช่องให้เป็นข้อความที่ฟอร์ม input ใช้แก้ไขได้
-function typeToDraft(slotType: SlotType, totalSlots: number): SlotTypeDraft {
-  // แปลงตัวเลขเป็น string เพราะ input type=number ต้องเก็บสถานะการพิมพ์ในรูปข้อความ
-  return {
-    name: slotType.name,
-    icon: slotType.icon,
-    color: slotType.color,
-    width: String(slotType.width),
-    length: String(slotType.length),
-    totalSlots: String(totalSlots),
-  };
-}
-
-function SlotTypeForm({
-  draft,
-  onChange,
-  error,
-}: {
-  draft: SlotTypeDraft; // ค่าปัจจุบันของทุกช่องในฟอร์ม
-  onChange: (draft: SlotTypeDraft) => void; // ส่ง draft ใหม่กลับไปเก็บใน parent
-  error: string; // ข้อความ validation ที่ parent ตรวจพบ
-}) {
-  // หาข้อมูล token สีครั้งเดียว เพื่อนำสีเดียวกันไปใช้ทั้งปุ่มเลือกและตัวอย่าง
-  const color = getColor(draft.color);
-  // ทุก input เป็น controlled input; การแก้แต่ละช่องส่ง draft ชุดใหม่ขึ้น parent
-  return (
-    <div className="mt-4 flex flex-col gap-4">
-      {/* ช่องชื่อประเภทมีความยาวสูงสุด 32 ตัวอักษร */}
-      <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
-        ชื่อประเภท <span className="text-danger">*</span>
-        <Input
-          aria-label="ชื่อประเภท"
-          value={draft.name}
-          maxLength={32}
-          onChange={(event) => onChange({ ...draft, name: event.target.value })}
-          placeholder="เช่น รถบรรทุก"
-        />
-      </label>
-
-      {/* เลือกไอคอนจากรายการคงที่ ไม่รับชื่อไอคอนที่พิมพ์อิสระ */}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-body font-medium text-fg">ไอคอน <span className="text-danger">*</span></legend>
-        <div className="flex flex-wrap gap-2">
-          {/* วาดปุ่มต่อไอคอน พร้อมทำเครื่องหมายปุ่มที่เลือกอยู่ */}
-          {ICONS.map(({ id, icon: OptionIcon, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-label={label}
-              aria-pressed={draft.icon === id}
-              onClick={() => onChange({ ...draft, icon: id })}
-              className={cn(
-                "grid size-9 place-items-center rounded-lg border",
-                draft.icon === id ? "border-primary bg-primary-soft text-primary" : "border-line text-fg-2",
-              )}
-            >
-              <OptionIcon size={18} aria-hidden />
-            </button>
-          ))}
-        </div>
-        <p className="text-nano text-fg-3">เลือกจากไอคอน lucide</p>
-      </fieldset>
-
-      {/* เลือกสีจาก token ของ Design System */}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-body font-medium text-fg">สีไอคอน <span className="text-danger">*</span></legend>
-        <div className="flex flex-wrap gap-2.5">
-          {/* aria-pressed บอกสถานะสีที่เลือกให้เทคโนโลยีช่วยเหลือ */}
-          {COLORS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-label={`สี${item.label}`}
-              aria-pressed={draft.color === item.id}
-              onClick={() => onChange({ ...draft, color: item.id })}
-              className={cn(
-                "grid size-7 place-items-center rounded-full",
-                draft.color === item.id && "ring-2 ring-primary ring-offset-2 ring-offset-surface",
-              )}
-            >
-              <span className={cn("size-5 rounded-full", item.dot)} />
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      {/* กำหนดขนาดตั้งต้นซึ่งใช้กับช่องที่สร้างใหม่ในอนาคต */}
-      <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
-        ขนาดตั้งต้น (กว้าง × ยาว) <span className="text-danger">*</span>
-        <div className="flex min-w-0 items-center gap-2">
-          {/* ความกว้างต้องมากกว่า 0; step กำหนดช่วงการเพิ่มค่าด้วยปุ่ม spinner */}
-          <Input
-            aria-label="ความกว้างตั้งต้น"
-            type="number"
-            min="0.1"
-            step="0.1"
-            value={draft.width}
-            onChange={(event) => onChange({ ...draft, width: event.target.value })}
-            className="min-w-0 flex-1"
-          />
-          <span className="shrink-0 text-fg-3">×</span>
-          {/* ความยาวใช้เงื่อนไขเดียวกับความกว้าง */}
-          <Input
-            aria-label="ความยาวตั้งต้น"
-            type="number"
-            min="0.1"
-            step="0.1"
-            value={draft.length}
-            onChange={(event) => onChange({ ...draft, length: event.target.value })}
-            className="min-w-0 flex-1"
-          />
-          <span className="shrink-0 whitespace-nowrap text-label text-fg-3">เมตร</span>
-        </div>
-        <span className="text-label font-normal text-fg-3">ใช้กับช่องที่สร้างใหม่ ขนาดเปลี่ยนแปลงภายหลังได้</span>
-      </label>
-
-      {/* ตั้งจำนวนช่องทั้งหมดที่ผู้ดูแลกำหนดสำหรับประเภทนี้ */}
-      <label className="flex flex-col gap-1.5 text-body font-medium text-fg">
-        จำนวนช่องทั้งหมด
-        {/* จำนวนช่องเป็นจำนวนเต็มตั้งแต่ศูนย์; ค่าจะถูกตรวจซ้ำใน saveType */}
-        <Input
-          aria-label="จำนวนช่องทั้งหมด"
-          type="number"
-          min="0"
-          step="1"
-          value={draft.totalSlots}
-          onChange={(event) => onChange({ ...draft, totalSlots: event.target.value })}
-        />
-        <span className="text-label font-normal text-fg-3">จำนวนช่องทั้งหมดที่กำหนดสำหรับประเภทนี้</span>
-      </label>
-
-      {/* Preview เปลี่ยนตามไอคอน สี ชื่อ และขนาดที่กำลังกรอก */}
-      <div className="flex items-center gap-3 rounded-lg bg-primary-soft px-3 py-2.5 text-label text-fg-2">
-        <Info size={16} className="shrink-0 text-primary" aria-hidden />
-        <span className="min-w-0 flex-1">
-          ตัวอย่างบนผัง
-          <span className="ml-2 inline-flex items-center gap-1 rounded border border-success bg-success-soft px-2 py-1">
-            {createElement(getIcon(draft.icon), { size: 14, className: color.text, "aria-hidden": true })}
-            <span className="text-fg">{draft.name || "ประเภทรถ"}</span>
-          </span>
-        </span>
-        <span className="text-label tabular-nums text-fg-3">{draft.width || "0"} × {draft.length || "0"} ม.</span>
-      </div>
-      {/* แสดง validation error จาก parent ใต้ฟอร์ม */}
-      {error && <p role="alert" className="text-label text-danger">{error}</p>}
-    </div>
-  );
 }
 
 export function SlotTypesSettingsTab({
@@ -376,14 +153,10 @@ export function SlotTypesSettingsTab({
   role: "Superadmin" | "Admin"; // Role ของผู้ที่ทำรายการ
   onSaved: (message: string) => void; // แจ้ง parent ให้แสดง toast หลังบันทึก
 }) {
-  // อ่านข้อมูลจาก store กลาง แล้วใช้ผังปัจจุบันนับจำนวนช่องของแต่ละประเภท
-  // รายการประเภททั้งหมดใช้สำหรับกรองประเภทของอาคารที่เลือก
+  // แหล่งข้อมูลที่สังเกตการเปลี่ยนแปลงจาก browser stores
   const allTypes = useSlotTypes();
-  // อาคารที่สร้าง/แก้ไข/ลบได้จาก dropdown ของแท็บนี้
   const parkingLotTypes = useParkingLotTypes();
-  // ผังปัจจุบันใช้คำนวณจำนวนช่องที่กำลังอ้างอิงแต่ละประเภท
   const buildings = useParkingLayout();
-  // Settings เก็บจำนวนช่องที่ผู้ดูแลกำหนดและราคาแยกตามอาคาร
   const settings = useSettings();
   // คำนวณจำนวนครั้งเดียวแล้วใช้ทั้งตาราง ฟอร์ม และรายละเอียดลบ
   const usageCounts = useMemo(() => getUsageCounts(buildings), [buildings]);
@@ -394,105 +167,78 @@ export function SlotTypesSettingsTab({
   // ถ้ายังไม่ได้เลือกอาคาร ให้แสดงอาคารแรกในรายการเป็นค่าเริ่มต้น
   // ค่าเริ่มต้นว่างช่วยให้ selectedBuilding fallback ไปยังอาคารแรก
   const [buildingId, setBuildingId] = useState("");
-  // หาอาคารจาก ID ที่เลือก; ถ้าหาไม่เจอให้ใช้รายการแรก หรือ undefined เมื่อไม่มีอาคาร
   const selectedBuilding =
     parkingLotTypes.find((building) => building.id === buildingId) ??
     parkingLotTypes[0];
-  // ตารางและฟอร์มจะแสดงเฉพาะประเภทของอาคารที่เลือก
   const types = getTypesForBuilding(
     allTypes,
     selectedBuilding?.id,
     parkingLotTypes[0]?.id,
   );
-
-  // เก็บค่าฟอร์มและรายการที่กำลังเปิด dialog แยกกัน เพื่อไม่ให้สถานะของ dialog ซ้ำซ้อน
-  // draft ใช้แก้ประเภทช่องจอดก่อนกดบันทึก
+  // draft/error ใช้เฉพาะ dialog ประเภทช่องจอด; ค่าจะยังไม่เปลี่ยนใน store จน saveType
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
-  // error แสดงข้อความตรวจฟอร์มประเภทช่องจอด
   const [error, setError] = useState("");
-  // รายการประเภทที่ผู้ใช้กำลังยืนยันลบ; null คือไม่เปิด confirm
+  const [iconEditing, setIconEditing] = useState<IconEditorTarget>(null);
+  const [returnToType, setReturnToType] = useState<SlotTypeDialogState | null>(null);
+  // targets เก็บรายการที่ผู้ใช้ยืนยันจะลบ เพื่อให้ dialog แสดงชื่อและรอการยืนยัน
   const [deleteTarget, setDeleteTarget] = useState<SlotType | null>(null);
-  // ระบุโหมดและข้อมูลรายการสำหรับ dialog ประเภทช่องจอด
   const [slotTypeDialog, setSlotTypeDialog] =
     useState<SlotTypeDialogState | null>(null);
-  // ระบุโหมดและข้อมูลรายการสำหรับ dialog อาคาร
   const [buildingDialog, setBuildingDialog] =
     useState<BuildingDialogState | null>(null);
-  // อาคารที่รอการยืนยันลบ
+  // dialog ลบอาคาร/ช่องจอดเก็บ target แยกกัน เพื่อยืนยันผลกระทบของแต่ละรายการ
   const [deleteBuildingTarget, setDeleteBuildingTarget] = useState<ParkingLotType | null>(null);
-  // ข้อความในช่องชื่ออาคารของ dialog
+  // draft ชื่อและ error ของ dialog อาคาร แยกจาก draft ประเภทช่องจอด
   const [buildingName, setBuildingName] = useState("");
-  // error สำหรับชื่ออาคาร แยกจาก error ของประเภทช่องจอด
   const [buildingError, setBuildingError] = useState("");
-  // สร้างค่า editing จาก dialog state เพื่อให้ JSX ไม่ต้องตรวจ mode ซ้ำ
+  // ค่าที่กำลังแก้จาก union state ทำให้ dialog ใช้ร่วมกันระหว่างเพิ่มและแก้ไขได้
   const editing =
     slotTypeDialog?.mode === "edit" ? slotTypeDialog.slotType : null;
-  // สร้างค่า editingBuilding จาก dialog state แบบเดียวกัน
   const editingBuilding =
     buildingDialog?.mode === "edit" ? buildingDialog.building : null;
-
-  // เปิดฟอร์มเพิ่มหรือแก้ไขประเภท โดยใช้ state เดียวระบุทั้ง dialog และรายการที่เลือก
   function openAdd() {
-    // หากไม่มีอาคาร ห้ามเปิดฟอร์มประเภทเพราะประเภทต้องสังกัดอาคาร
+    // ประเภทช่องจอดต้องสังกัดอาคาร; ไม่มีอาคารจึงยังเปิดฟอร์มเพิ่มไม่ได้
     if (!selectedBuilding) {
       setError("กรุณาเพิ่มอาคารก่อนเพิ่มประเภทช่องจอด");
       return;
     }
-    // ล้างข้อมูลฟอร์มเก่าก่อนเพิ่มรายการใหม่
+    // เริ่มจากค่าเริ่มต้นใหม่เสมอ ไม่ใช้ draft ที่ค้างจาก dialog ก่อนหน้า
     setDraft(EMPTY_DRAFT);
-    // ล้าง error เดิมจากการเพิ่ม/แก้ไขครั้งก่อน
     setError("");
-    // ตั้ง dialog เป็นโหมดเพิ่ม
     setSlotTypeDialog({ mode: "add" });
   }
-
-  // เติมค่าจากประเภทเดิมและจำนวนช่องปัจจุบันก่อนเปิด dialog แก้ไข
   function openEdit(slotType: SlotType) {
-    // จำนวนช่องใช้ค่าที่ตั้งไว้ก่อน; ถ้าไม่มีให้คำนวณจากผัง
+    // เติมฟอร์มด้วยค่าที่บันทึกแล้วและจำนวนรวมจาก Settings/ผังปัจจุบัน
     const totalSlots = getTotalSlots(
       slotType.id,
       settings.totalSlotsByType,
       usageCounts,
     );
-    // แปลงข้อมูลเดิมเป็นค่าข้อความที่ input ใช้ได้
+    // typeToDraft แปลง number เป็นข้อความให้ input ควบคุมค่าได้ขณะพิมพ์
     setDraft(typeToDraft(slotType, totalSlots));
-    // ล้าง error ก่อนเริ่มแก้ไข
     setError("");
-    // เก็บรายการเดิมใน dialog state เพื่อเทียบและบันทึกต่อ
     setSlotTypeDialog({ mode: "edit", slotType });
   }
-
-  // เปิด dialog เพิ่มอาคารหรือเตรียมชื่อปัจจุบันไว้สำหรับแก้ไข
   function openAddBuilding() {
-    // ตั้ง dialog เป็นโหมดเพิ่มอาคาร
+    // เริ่มรายการใหม่ด้วยชื่อว่างและล้าง validation ของ dialog รอบก่อน
     setBuildingDialog({ mode: "add" });
-    // เริ่มต้นชื่อว่าง ไม่ใช้ค่าที่แก้จากครั้งก่อน
     setBuildingName("");
-    // ล้าง error ของ dialog ก่อนหน้า
     setBuildingError("");
   }
-
-  // เปิด dialog แก้ชื่ออาคารที่เลือกอยู่
   function openEditBuilding() {
-    // ไม่มีอาคารให้แก้จึงไม่เปิด dialog
+    // จำอาคารปัจจุบันทั้งตัวและชื่อเดิม เพื่อบันทึกการเปลี่ยนชื่อและ Audit
     if (!selectedBuilding) return;
-    // เก็บอาคารเป้าหมายและนำชื่อเดิมมาใส่ใน input
     setBuildingDialog({ mode: "edit", building: selectedBuilding });
     setBuildingName(selectedBuilding.name);
-    // ล้าง error เก่า
     setBuildingError("");
   }
-
-  // ตรวจชื่อว่างหรือชื่อซ้ำก่อนบันทึก แล้วแยกการเพิ่มกับแก้ไขเพื่อบันทึก Audit ให้ตรงเหตุการณ์
   function saveBuilding() {
-    // ตัดช่องว่างหัวท้ายก่อนตรวจและบันทึก
+    // ตรวจชื่อก่อนเรียก store; ป้องกันชื่อว่างและชื่อซ้ำโดยไม่สนตัวพิมพ์
     const name = buildingName.trim();
-    // ไม่ให้เพิ่มหรือแก้เป็นชื่อว่าง
     if (!name) {
       setBuildingError("กรุณากรอกชื่ออาคาร");
       return;
     }
-    // เช็กชื่อซ้ำแบบไม่สนตัวพิมพ์; ยกเว้นอาคารเดิมขณะแก้ชื่อ
     if (
       parkingLotTypes.some(
         (building) =>
@@ -505,15 +251,13 @@ export function SlotTypesSettingsTab({
     }
 
     if (editingBuilding) {
-      // ไม่ต้องเขียน store หรือสร้าง Audit ถ้าชื่อไม่ได้เปลี่ยน
+      // การแก้ชื่อคง ID เดิม ทำให้ราคาและประเภทช่องจอดยังอ้างอาคารเดิมได้
       if (editingBuilding.name === name) {
         setBuildingDialog(null);
         return;
       }
-
-      // เปลี่ยนชื่อโดยคง ID เดิม เพื่อไม่ให้ประเภทและราคาแยกอาคารหลุดการเชื่อมโยง
       updateParkingLotType(editingBuilding.id, name);
-      // บันทึกเฉพาะค่าเดิมและค่าใหม่ของชื่ออาคาร
+      // บันทึกทั้งผู้กระทำและค่าเดิม/ใหม่ เพื่อให้ตรวจสอบย้อนหลังใน Audit Logs
       logSettingsAction({
         actor,
         role,
@@ -523,12 +267,10 @@ export function SlotTypesSettingsTab({
         title: "แก้ไขชื่ออาคารแล้ว",
         changes: [{ field: "ชื่ออาคาร", before: editingBuilding.name, after: name }],
       });
-      // แจ้ง parent ว่าการแก้ชื่อสำเร็จ
       onSaved("แก้ไขชื่ออาคารแล้ว");
     } else {
-      // เพิ่มอาคารใหม่และรับ ID ที่ store สร้างกลับมา
+      // store สร้าง ID ใหม่และคืน record เพื่อเลือกอาคารที่เพิ่งเพิ่มเป็นรายการปัจจุบัน
       const created = addParkingLotType(name);
-      // บันทึกเหตุการณ์สร้างอาคารใน Audit Logs
       logSettingsAction({
         actor,
         role,
@@ -537,41 +279,32 @@ export function SlotTypesSettingsTab({
         target: `System Settings · ประเภทช่องจอด · ${created.id}`,
         title: "เพิ่มอาคารแล้ว",
       });
-      // เลือกอาคารใหม่ทันทีหลังสร้าง
+      // เลือกอาคารที่เพิ่งสร้างเพื่อให้เพิ่มประเภทช่องจอดต่อได้โดยไม่ต้องเลือกซ้ำ
       setBuildingId(created.id);
-      // แจ้ง parent ว่าการเพิ่มสำเร็จ
       onSaved("เพิ่มอาคารแล้ว");
     }
-
-    // ปิด dialog หลังบันทึกเสร็จ
     setBuildingDialog(null);
   }
-
-  // ลบอาคารผ่าน store ซึ่งจัดการลบประเภท ค่าจอด และจำนวนช่องที่ผูกอยู่ด้วย
   function confirmDeleteBuilding() {
-    // หากไม่มีรายการรอยืนยัน ให้จบโดยไม่เรียก store
+    // deleteParkingLotType ลบประเภทลูกและราคาอาคารที่ผูกอยู่ด้วย
+    // ผังจอดอยู่คนละ store; การลบนี้ไม่เขียนทับข้อมูลช่องใน floors
     if (!deleteBuildingTarget) return;
-    // เก็บตำแหน่งอาคารไว้เพื่อเลือกอาคารถัดไปหลังลบ
     const index = parkingLotTypes.findIndex(
       (building) => building.id === deleteBuildingTarget.id,
     );
-    // รวบรวมประเภทที่อยู่กับอาคารนี้ รวมถึงข้อมูล legacy ของอาคารแรก
+    // เก็บข้อมูลก่อนลบไว้ประกอบ Audit; store จะเป็นผู้ลบรายการจริง
     const relatedTypes = getTypesForBuilding(
       allTypes,
       deleteBuildingTarget.id,
       parkingLotTypes[0]?.id,
     );
-    // เก็บราคาเดิมไว้สร้างรายละเอียด Audit ก่อนลบข้อมูลใน store
     const buildingRate =
       settings.pricePerHourByParkingLotType[deleteBuildingTarget.id];
-    // store จะลบประเภทที่เกี่ยวข้อง จำนวนช่อง และราคาเฉพาะอาคารให้ด้วย
+    // store ลบอาคารพร้อมประเภทลูกและ rate; จำนวนช่องที่ตั้งไว้ถูกล้างโดย deleteSlotType
     deleteParkingLotType(deleteBuildingTarget.id);
-
-    // เริ่ม Audit ด้วยข้อมูลชื่ออาคารที่ถูกลบ
     const changes: AuditChange[] = [
       { field: "ชื่ออาคาร", before: deleteBuildingTarget.name, after: "ลบแล้ว" },
     ];
-    // แนบชื่อประเภทที่ถูกลบ ถ้าอาคารมีประเภทอยู่
     if (relatedTypes.length > 0) {
       changes.push({
         field: "ประเภทช่องจอด",
@@ -579,7 +312,6 @@ export function SlotTypesSettingsTab({
         after: "ลบแล้ว",
       });
     }
-    // แนบราคาเดิมเฉพาะกรณีที่มีการตั้งราคาแยกไว้จริง
     if (buildingRate !== undefined) {
       changes.push({
         field: "ค่าจอดต่อชั่วโมง",
@@ -587,8 +319,6 @@ export function SlotTypesSettingsTab({
         after: "ลบแล้ว",
       });
     }
-
-    // บันทึกเหตุการณ์ลบอาคารพร้อมรายการข้อมูลลูกที่ถูกลบไปด้วย
     logSettingsAction({
       actor,
       role,
@@ -598,33 +328,29 @@ export function SlotTypesSettingsTab({
       title: "ลบอาคารแล้ว",
       changes,
     });
-    // หาอาคารรายการแรกที่ไม่ใช่อาคารเป้าหมาย
     const nextBuilding = parkingLotTypes.find(
       (building, currentIndex) => currentIndex !== index,
     );
-    // ถ้าลบอาคารที่กำลังเลือก ให้สลับไปอาคารถัดไปหรือกลับเป็นค่าว่าง
+    // หากลบอาคารที่เปิดอยู่ ให้เลือกอาคารอื่นตัวแรกเพื่อไม่ให้หน้าค้างกับ ID ที่ลบแล้ว
     if (buildingId === deleteBuildingTarget.id) {
       setBuildingId(nextBuilding?.id ?? "");
     }
-    // ปิดหน้าต่างยืนยันการลบ
     setDeleteBuildingTarget(null);
-    // แจ้งผลการลบให้ parent แสดง toast
     onSaved("ลบอาคารและข้อมูลที่เกี่ยวข้องแล้ว");
   }
-
-  // ตรวจข้อมูลฟอร์ม บันทึกประเภทกับจำนวนช่อง แล้วเขียน Audit Log เฉพาะค่าที่เปลี่ยน
   function saveType() {
-    // ประเภทใหม่หรือประเภทที่แก้ต้องมีอาคารปลายทางเสมอ
+    // ข้อมูลฟอร์มเป็น string; ตรวจและแปลงเป็นค่าจริงก่อนส่งเข้า slot type store
     if (!selectedBuilding) {
       setError("กรุณาเพิ่มอาคารก่อนเพิ่มประเภทช่องจอด");
       return;
     }
-    // ตัดช่องว่างชื่อ และแปลงค่าตัวเลขจาก input ก่อน validation
-    const name = draft.name.trim();
+    // ช่องตัวเลขเก็บเป็น string ระหว่างพิมพ์; แปลงครั้งเดียวก่อนตรวจและ persist
+    const selectedIcon = [...BUILTIN_SLOT_ICONS, ...getCustomSlotIcons()].find((icon) => icon.id === draft.icon);
+    const name = selectedIcon?.name ?? draft.name.trim();
     const width = Number(draft.width);
     const length = Number(draft.length);
     const totalSlots = Number(draft.totalSlots);
-    // ตรวจชื่อ ขนาดที่ต้องมากกว่าศูนย์ และจำนวนช่องที่ต้องเป็นจำนวนเต็มไม่ติดลบ
+    // ป้องกันชื่อว่าง ขนาดไม่เป็นบวก และจำนวนรวมที่ไม่ใช่จำนวนเต็มตั้งแต่ศูนย์
     if (
       !name ||
       !Number.isFinite(width) ||
@@ -637,8 +363,7 @@ export function SlotTypesSettingsTab({
       setError("กรุณากรอกชื่อประเภท ขนาด และจำนวนช่องทั้งหมดให้ถูกต้อง");
       return;
     }
-
-    // สร้าง payload ที่ store ใช้เพิ่มหรือแก้ไข โดยผูกกับอาคารปัจจุบัน
+    // ค่ารายการประเภทที่บันทึก; ID อาคารทำให้ราคาและประเภทอยู่ในกลุ่มเดียวกัน
     const values = {
       name,
       parkingLotTypeId: selectedBuilding.id,
@@ -647,16 +372,15 @@ export function SlotTypesSettingsTab({
       width,
       length,
     };
-    // ห้ามชื่อซ้ำภายในอาคารเดียวกัน แต่ไม่ห้ามชื่อเดียวกันในคนละอาคาร
     const duplicate = types.some(
       (item) => item.id !== editing?.id && item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
     );
+    // ชื่อประเภทไม่ซ้ำภายในอาคารที่เลือก; ตอนแก้ยกเว้น ID ของรายการเดิม
     if (duplicate) {
-      setError("มีชื่อประเภทนี้แล้ว กรุณาใช้ชื่ออื่น");
+      setError("มีประเภทนี้ในอาคารแล้ว กรุณาเลือกไอคอนประเภทอื่นหรือแก้ไขประเภทเดิม");
       return;
     }
-
-    // เก็บจำนวนเดิมไว้เทียบใน Audit; ประเภทใหม่ถือว่าก่อนเพิ่มเป็นศูนย์
+    // อ่านจำนวนเดิมก่อนบันทึกเพื่อให้ Audit แสดง before/after ได้ถูกต้อง
     const previousTotalSlots = editing
       ? getTotalSlots(editing.id, settings.totalSlotsByType, usageCounts)
       : 0;
@@ -665,17 +389,16 @@ export function SlotTypesSettingsTab({
     try {
       savedType = editing ? updateSlotType(editing.id, values) : addSlotType(values);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "???????????????????????????????");
+      setError(cause instanceof Error ? cause.message : "ไม่สามารถบันทึกประเภทช่องจอดได้");
       return;
     }
 
     if (editing) {
-      // หาอาคารเดิมไว้บันทึกก่อน/หลัง หากข้อมูลเดิมไม่มี ID ใช้อาคารแรกตามกติกา legacy
+      // เปลี่ยนชื่ออาคารเดิม/ใหม่เป็น label อ่านง่ายก่อนบันทึก diff ลง Audit
       const oldBuildingName =
         parkingLotTypes.find(
           (building) => building.id === editing.parkingLotTypeId,
         )?.name ?? parkingLotTypes[0]?.name ?? "ยังไม่ระบุ";
-      // บันทึกเฉพาะฟิลด์ที่เปลี่ยนจากค่าก่อนแก้
       logSettingsAction({
         actor,
         role,
@@ -693,7 +416,6 @@ export function SlotTypesSettingsTab({
         ),
       });
     } else {
-      // การเพิ่มเป็นเหตุการณ์สร้าง จึงบันทึกชื่อและอาคารของรายการใหม่
       logSettingsAction({
         actor,
         role,
@@ -703,40 +425,31 @@ export function SlotTypesSettingsTab({
         title: "เพิ่มประเภทช่องจอดแล้ว",
       });
     }
-
-    // คัดลอก map จำนวนช่องเดิมเพื่อเพิ่มค่าที่จำเป็นโดยไม่แก้ object เดิม
+    // เก็บจำนวนรวมใน Settings แยกจากผัง ซึ่งคำนวณช่องที่ใช้งานจริงจาก useParkingLayout
     const totalSlotsByType = { ...settings.totalSlotsByType };
-    // เติมค่าให้ประเภทเดิมที่ยังไม่มีจำนวนตั้งไว้ โดยใช้จำนวนจริงจากผัง
+    // เติมค่าเก่าที่ไม่มีใน Settings จากจำนวนช่องจริง เพื่อไม่ให้ save ประเภทหนึ่งลบข้อมูลอื่น
     for (const slotType of types) {
       if (totalSlotsByType[slotType.id] === undefined) {
         totalSlotsByType[slotType.id] = usageCounts.get(slotType.id) ?? 0;
       }
     }
-    // บันทึกจำนวนช่องทั้งหมดที่ผู้ดูแลกรอกให้ประเภทที่เพิ่งเพิ่มหรือแก้
     totalSlotsByType[savedType.id] = totalSlots;
-    // เขียน map ใหม่กลับใน Settings store โดยรักษาฟิลด์อื่นไว้
+    // บันทึกจำนวนเป้าหมายแยกจาก slot-types store; Dashboard/รายงานอ่านค่านี้เป็นยอดกำหนด
     setSettings({ ...settings, totalSlotsByType });
-    // แจ้ง parent ด้วยข้อความที่ตรงกับโหมดเพิ่มหรือแก้ไข
     onSaved(editing ? "บันทึกการแก้ไขประเภทช่องจอดแล้ว" : "เพิ่มประเภทช่องจอดแล้ว");
-    // ปิด dialog หลัง store บันทึกและส่งข้อความเรียบร้อย
     setSlotTypeDialog(null);
   }
-
-  // ลบประเภทที่เลือกผ่าน store เพื่อให้จำนวนช่องที่ตั้งไว้ถูกลบตามไปด้วย
   function confirmDelete() {
-    // ยกเลิกทันทีถ้าไม่มีรายการที่รอการยืนยัน
+    // ลบจาก slot-type store และล้าง capacity ใน Settings ผ่าน deleteSlotType
+    // ช่องในผังเป็นข้อมูลคนละ store; handler นี้ไม่ได้แก้ผัง
     if (!deleteTarget) return;
-    // เก็บข้อมูลที่ต้องใช้ใน Audit ไว้ก่อนลบจาก store
     const removed = deleteTarget;
-    // หาอาคารเพื่อให้ข้อความ Audit แสดงบริบทของประเภทที่ลบ
     const buildingName =
       parkingLotTypes.find(
         (building) => building.id === removed.parkingLotTypeId,
       )?.name ?? parkingLotTypes[0]?.name ?? "";
-
-    // store ลบประเภทและจำนวนช่องที่ตั้งไว้
     deleteSlotType(removed.id);
-    // บันทึกเหตุการณ์หลัง store ลบสำเร็จ
+    // Audit บันทึกชื่อและอาคารก่อนลบ เพราะหลัง store update จะค้น record เดิมไม่พบ
     logSettingsAction({
       actor,
       role,
@@ -745,99 +458,84 @@ export function SlotTypesSettingsTab({
       target: `System Settings · ประเภทช่องจอด · ${removed.id}`,
       title: "ลบประเภทช่องจอดแล้ว",
     });
-    // ปิด confirmation dialog
     setDeleteTarget(null);
-    // แจ้งผลการลบให้ parent แสดง toast
     onSaved("ลบประเภทช่องจอดแล้ว");
   }
-
-  // เมื่อปิด dialog ให้ล้างข้อมูลชั่วคราว เพื่อไม่ให้ค่าเก่าค้างเมื่อเปิดครั้งถัดไป
   function handleSlotTypeDialogOpenChange(open: boolean) {
-    // ไม่ทำอะไรเมื่อ dialog ยังคงเปิด; handler นี้ใช้จัดการเฉพาะตอนปิด
+    // ปิด dialog แล้วทิ้ง validation เก่า เพื่อให้เปิดครั้งถัดไปเริ่มสะอาด
     if (!open) {
-      // ล้างโหมดเพิ่ม/แก้และรายการที่กำลังแก้
       setSlotTypeDialog(null);
-      // ล้าง validation error ของฟอร์ม
       setError("");
     }
   }
 
   function handleBuildingDialogOpenChange(open: boolean) {
+    // ล้าง draft ชื่อและ error เมื่อยกเลิก/ปิด dialog
     if (!open) {
-      // ล้างโหมด dialog และข้อความชื่ออาคารชั่วคราว
       setBuildingDialog(null);
       setBuildingName("");
-      // ล้าง error เพื่อไม่ให้ข้อความเก่าปรากฏเมื่อเปิดใหม่
       setBuildingError("");
     }
   }
 
   function handleBuildingNameChange(value: string) {
-    // เก็บค่าที่ผู้ใช้พิมพ์ใน state ของ dialog
+    // การแก้ข้อความใหม่เริ่ม validation รอบใหม่
     setBuildingName(value);
-    // เมื่อเริ่มแก้ชื่อใหม่ ให้ซ่อน error จากค่าก่อนหน้า
     setBuildingError("");
   }
-
-  // ปิดสถานะรอยืนยันเมื่อผู้ใช้ยกเลิก dialog ลบอาคาร
   function handleDeleteBuildingDialogOpenChange(open: boolean) {
+    // เมื่อปิด dialog ให้ล้างเป้าหมายที่เคยเลือกไว้
     if (!open) setDeleteBuildingTarget(null);
   }
-
-  // ปิดสถานะรอยืนยันเมื่อผู้ใช้ยกเลิก dialog ลบประเภท
   function handleDeleteSlotTypeDialogOpenChange(open: boolean) {
+    // เมื่อปิด dialog ให้ล้างเป้าหมายลบประเภท
     if (!open) setDeleteTarget(null);
   }
-
-  // เปิด dialog ยืนยันลบสำหรับอาคารที่กำลังเลือก
   function openDeleteBuilding() {
+    // เก็บอาคารที่เลือกเพื่อให้ confirmation dialog ระบุรายการก่อนลบ
     if (selectedBuilding) setDeleteBuildingTarget(selectedBuilding);
   }
-
-  // เปิด dialog ยืนยันลบสำหรับประเภทที่กดจากแถวในตาราง
   function openDeleteSlotType(slotType: SlotType) {
+    // ยังไม่ลบทันที; รอผู้ใช้ยืนยันผ่าน ConfirmDialog
     setDeleteTarget(slotType);
   }
-
-  // จำ ID อาคารจาก dropdown เพื่อคำนวณประเภทและข้อมูลในตารางรอบใหม่
   function selectBuilding(id: string) {
+    // เปลี่ยนตัวกรองอาคาร; ตารางจะแสดงเฉพาะประเภทที่ผูกกับ ID นี้
     setBuildingId(id);
   }
-
-  // JSX ด้านล่างมีหน้าที่แสดงผล โดยใช้ handler ที่ประกาศไว้ด้านบน
-  // แบ่งเป็นตารางหลักและ dialog สำหรับเพิ่ม/แก้/ลบ โดยไม่มี logic บันทึก inline
   return (
     <>
-      {/* ตารางหลักแสดงประเภทช่องจอดของอาคารที่เลือก */}
+
+      {/* ตารางอ่านข้อมูลจาก stores; ปุ่มจัดการจะเปิด dialog ที่ทำการตรวจและบันทึก */}
       <section className="overflow-hidden rounded-xl border border-line bg-surface">
-        {/* Header รวมชื่อแท็บ dropdown เลือกอาคาร และปุ่มจัดการ */}
+
+        {/* ตัวเลือกอาคารกรองตาราง; ปุ่มเพิ่ม/แก้/ลบอาคารเปลี่ยน parking-lot-types store */}
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 className="text-h3 font-semibold text-fg">ประเภทช่องจอด</h2>
             <p className="mt-1 text-label text-fg-3">จัดการประเภทช่องจอดแยกตามอาคาร</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {/* Dropdown นี้เปลี่ยนอาคารที่ใช้กรองรายการประเภทด้านล่าง */}
+
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={`เลือกอาคาร: ${selectedBuilding?.name ?? ""}`}
                 className="flex h-9 min-w-48 cursor-default items-center gap-2 rounded-md border border-line bg-surface pr-2.5 pl-3 text-control text-fg aria-expanded:border-focus aria-expanded:ring-1 aria-expanded:ring-focus data-focus-visible:border-focus data-focus-visible:ring-1 data-focus-visible:ring-focus"
               >
-                {/* แสดงชื่ออาคารปัจจุบัน พร้อมไอคอนและลูกศรเปิดรายการ */}
-                <Building2 size={16} className="shrink-0 text-fg-2" aria-hidden />
+
+                <i className="bi bi-building shrink-0 text-control text-fg-2" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-left">
                   {selectedBuilding?.name ?? "เลือกอาคาร"}
                 </span>
-                <ChevronDown size={16} className="shrink-0 text-fg-3" aria-hidden />
+                <i className="bi bi-chevron-down shrink-0 text-control text-fg-3" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 aria-label="เลือกอาคาร"
                 placement="bottom start"
                 className="min-w-52 p-1.5"
               >
-                {/* หนึ่งรายการต่อหนึ่งอาคาร; เครื่องหมายถูกแสดงตัวเลือกปัจจุบัน */}
+
                 {parkingLotTypes.map((building) => {
-                  // ใช้ ID เทียบสถานะ ไม่ใช้ชื่อเพราะชื่ออาจถูกแก้ไข
                   const selected = building.id === selectedBuilding?.id;
                   return (
                     <DropdownMenuItem
@@ -847,47 +545,52 @@ export function SlotTypesSettingsTab({
                       onAction={() => selectBuilding(building.id)}
                     >
                       <span className="truncate">{building.name}</span>
-                      {selected && <Check size={16} aria-hidden className="ml-auto shrink-0" />}
+                      {selected && <i className="bi bi-check-lg ml-auto shrink-0 text-control" aria-hidden="true" />}
                     </DropdownMenuItem>
                   );
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
-            {/* เปิด dialog สร้างอาคารใหม่ */}
-            <Button size="sm" variant="secondary" icon={Plus} aria-label="เพิ่มอาคาร" onClick={openAddBuilding}>
+
+            <Button size="sm" variant="secondary" aria-label="เพิ่มอาคาร" onClick={openAddBuilding}>
+              <i className="bi bi-plus-lg text-control leading-none" aria-hidden="true" />
               เพิ่ม
             </Button>
-            {/* ปุ่มแก้ไข/ลบถูกปิดใช้งานเมื่อยังไม่มีอาคารให้เลือก */}
+
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              icon={Pencil}
               aria-label={`แก้ไขชื่อ ${selectedBuilding?.name ?? "อาคาร"}`}
               disabled={!selectedBuilding}
               onClick={openEditBuilding}
               className="size-8 p-0"
-            />
+            >
+              <i className="bi bi-pencil text-control leading-none" aria-hidden="true" />
+            </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              icon={Trash2}
               aria-label={`ลบ ${selectedBuilding?.name ?? "อาคาร"}`}
               disabled={!selectedBuilding}
               onClick={openDeleteBuilding}
               className="size-8 p-0"
-            />
-            {/* เพิ่มประเภทใหม่เข้าอาคารที่เลือกอยู่ */}
-            <Button size="sm" icon={Plus} onClick={openAdd} disabled={!selectedBuilding}>
+            >
+              <i className="bi bi-trash text-control leading-none" aria-hidden="true" />
+            </Button>
+
+            <Button size="sm" onClick={openAdd} disabled={!selectedBuilding}>
+              <i className="bi bi-plus-lg text-control leading-none" aria-hidden="true" />
               เพิ่มประเภท
             </Button>
           </div>
         </header>
-        {/* ตารางเลื่อนได้แนวนอนเมื่อหน้าจอแคบ เพื่อไม่บีบคอลัมน์ */}
+
+        {/* ตารางแสดงประเภทที่สังกัดอาคารปัจจุบัน; ไม่มีการแก้จำนวนช่องที่ใช้งานจากหน้านี้ */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-140 border-collapse text-left">
-            {/* หัวตารางระบุชื่อและหน่วยของข้อมูลแต่ละคอลัมน์ */}
+
             <thead>
               <tr className="bg-subtle text-label font-medium text-fg-3">
                 <th scope="col" className="px-5 py-3">ประเภท</th>
@@ -897,7 +600,7 @@ export function SlotTypesSettingsTab({
                 <th scope="col" className="px-5 py-3 text-right">จัดการ</th>
               </tr>
             </thead>
-            {/* แสดงข้อความว่าง หรือแถวประเภทตามข้อมูลของอาคาร */}
+
             <tbody>
               {types.length === 0 && (
                 <tr className="border-t border-line text-body text-fg-3">
@@ -908,11 +611,10 @@ export function SlotTypesSettingsTab({
                   </td>
                 </tr>
               )}
+              {/* จำนวนช่องใช้งานมาจากผัง ส่วนจำนวนช่องทั้งหมดมาจาก Settings/fallback */}
               {types.map((slotType) => {
-                // เลือก token สีและจำนวนช่องที่ใช้จริงของประเภทนี้
                 const color = getColor(slotType.color);
                 const usage = usageCounts.get(slotType.id) ?? 0;
-                // จำนวนทั้งหมดมาจาก Settings หรือ fallback เป็นจำนวนจากผัง
                 const totalSlots = getTotalSlots(
                   slotType.id,
                   settings.totalSlotsByType,
@@ -920,18 +622,18 @@ export function SlotTypesSettingsTab({
                 );
                 return (
                   <tr key={slotType.id} className="border-t border-line text-body text-fg">
-                    {/* ID ประเภทกำหนด icon; สีใช้กับ icon เท่านั้น */}
+
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <span className="grid size-9 place-items-center rounded-lg bg-subtle">
-                          {createElement(getIcon(slotType.icon), { size: 18, className: color.text, "aria-hidden": true })}
+                          <SlotIcon icon={slotType.icon} size={18} className={color.text} aria-hidden />
                         </span>
                         <span className="font-medium">{slotType.name}</span>
                       </div>
                     </td>
-                    {/* แสดงขนาดตั้งต้นพร้อมทศนิยมหนึ่งตำแหน่งและหน่วยเมตร */}
+
                     <td className="px-5 py-3 tabular-nums">{slotType.width.toFixed(1)} × {slotType.length.toFixed(1)} ม.</td>
-                    {/* แยกข้อความระหว่างประเภทที่ใช้ในผังและยังไม่มีช่องใช้งาน */}
+
                     <td className="px-5 py-3">
                       {usage > 0 ? (
                         <span>{usage} ช่อง</span>
@@ -939,29 +641,31 @@ export function SlotTypesSettingsTab({
                         <span className="text-fg-3">ยังไม่มีช่องที่ใช้</span>
                       )}
                     </td>
-                    {/* จำนวนทั้งหมดเป็นค่าที่ผู้ดูแลตั้งหรือ fallback ที่คำนวณได้ */}
+
                     <td className="px-5 py-3 tabular-nums">{totalSlots} ช่อง</td>
-                    {/* ปุ่มแก้ไขและลบส่งรายการแถวนี้ให้ handler */}
+
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          icon={Pencil}
                           aria-label={`แก้ไข ${slotType.name}`}
                           onClick={() => openEdit(slotType)}
                           className="size-8 p-0"
-                        />
+                        >
+                          <i className="bi bi-pencil text-control leading-none" aria-hidden="true" />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          icon={Trash2}
                           aria-label={`ลบ ${slotType.name}`}
                           onClick={() => openDeleteSlotType(slotType)}
                           className="size-8 p-0"
-                        />
+                        >
+                          <i className="bi bi-trash text-control leading-none" aria-hidden="true" />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -970,14 +674,23 @@ export function SlotTypesSettingsTab({
             </tbody>
           </table>
         </div>
-        {/* เตือนว่าการลบประเภททำได้แม้มีช่องในผังอ้างอิงอยู่ */}
+
         <footer className="flex items-start gap-2 border-t border-line bg-subtle px-5 py-3 text-label text-fg-3">
-          <Info size={14} className="mt-0.5 shrink-0" aria-hidden />
+          <i className="bi bi-info-circle mt-0.5 shrink-0 text-label leading-none" aria-hidden="true" />
           ลบประเภทได้ทุกประเภท แม้ยังมีช่องจอดใช้ประเภทนั้นอยู่
         </footer>
       </section>
 
-      {/* Dialog เพิ่มหรือแก้ชื่ออาคาร; state mode กำหนดข้อความและปุ่มยืนยัน */}
+
+      <SlotIconLibrary actor={actor} role={role} onSaved={onSaved} editing={iconEditing} onEdit={(target) => {
+        setIconEditing(target);
+        if (target === null && returnToType) {
+          setSlotTypeDialog(returnToType);
+          setReturnToType(null);
+        }
+      }} />
+
+      {/* Dialog อาคาร: saveBuilding ตรวจชื่อ, เขียน store, ลง Audit และแจ้ง parent */}
       <ConfirmDialog
         isOpen={buildingDialog !== null}
         onOpenChange={handleBuildingDialogOpenChange}
@@ -989,7 +702,7 @@ export function SlotTypesSettingsTab({
         showCloseButton
         className="w-112"
       >
-        {/* ช่องเดียวของ dialog นี้เก็บชื่ออาคารและแสดง error จาก validation */}
+
         <label className="mt-2 flex flex-col gap-1.5 text-body font-medium text-fg">
           ชื่ออาคาร
           <Input
@@ -1004,7 +717,8 @@ export function SlotTypesSettingsTab({
         </label>
       </ConfirmDialog>
 
-      {/* Confirm dialog ลบอาคาร; คำอธิบายแจ้งผลกระทบต่อประเภทและค่าจอด */}
+
+      {/* ต้องยืนยันก่อนลบ เพราะการลบอาคารลบประเภทลูกและราคาเฉพาะอาคารด้วย */}
       <ConfirmDialog
         isOpen={deleteBuildingTarget !== null}
         onOpenChange={handleDeleteBuildingDialogOpenChange}
@@ -1018,7 +732,8 @@ export function SlotTypesSettingsTab({
         showCloseButton
       />
 
-      {/* Dialog เพิ่มหรือแก้ประเภท; ฟอร์มแยกเป็น SlotTypeForm เพื่อให้อ่านง่าย */}
+
+      {/* SlotTypeForm ส่ง draft กลับมา; saveType เป็นจุดแปลง/ตรวจและบันทึกค่าจริง */}
       <ConfirmDialog
         isOpen={slotTypeDialog !== null}
         onOpenChange={handleSlotTypeDialogOpenChange}
@@ -1032,10 +747,15 @@ export function SlotTypesSettingsTab({
         showCloseButton
         className="w-140 max-h-dvh overflow-y-auto"
       >
-        <SlotTypeForm draft={draft} onChange={setDraft} error={error} />
+        <SlotTypeForm draft={draft} onChange={setDraft} error={error} onAddIcon={() => {
+          setReturnToType(slotTypeDialog);
+          setSlotTypeDialog(null);
+          setIconEditing("new");
+        }} />
       </ConfirmDialog>
 
-      {/* Confirm dialog ลบประเภทที่เลือกจากตาราง */}
+
+      {/* การลบประเภทไม่แก้ผังช่องจอด; dialog ช่วยยืนยันก่อนลบรายการประเภท */}
       <ConfirmDialog
         isOpen={deleteTarget !== null}
         onOpenChange={handleDeleteSlotTypeDialogOpenChange}

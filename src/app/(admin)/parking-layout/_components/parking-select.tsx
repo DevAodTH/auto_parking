@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Search, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria-components";
 
 import { Button } from "@/components/tailgrids/core/button";
@@ -9,12 +9,13 @@ import { Input } from "@/components/tailgrids/core/input";
 import { cn } from "@/utils/cn";
 
 /** The searchable building/floor select from Figma 01.4, composed locally to keep this page isolated. */
-export function ParkingSelect({ label, options, value, onChange, icon: Icon, className }: {
+export function ParkingSelect({ label, options, value, onChange, icon: Icon, leading, className }: {
   label: string;
   options: readonly { id: string; label: string }[];
   value: string;
   onChange: (id: string) => void;
   icon?: LucideIcon;
+  leading?: ReactNode;
   className?: string;
 }) {
   const [query, setQuery] = useState("");
@@ -23,7 +24,7 @@ export function ParkingSelect({ label, options, value, onChange, icon: Icon, cla
   return (
     <DialogTrigger onOpenChange={() => setQuery("")}>
       <AriaButton aria-label={`${label}: ${current?.label ?? ""}`} className={cn("flex h-9 items-center gap-2 rounded-md border border-line bg-surface pr-2.5 pl-3 text-control text-fg outline-none aria-expanded:border-focus data-focus-visible:ring-2 data-focus-visible:ring-focus", className)}>
-        {Icon && <Icon size={16} className={cn("shrink-0 text-fg-2")} aria-hidden />}
+        {leading ?? (Icon && <Icon size={16} className={cn("shrink-0 text-fg-2")} aria-hidden />)}
         <span className={cn("min-w-0 flex-1 truncate text-left")}>{current?.label ?? label}</span>
         <ChevronDown size={16} className={cn("shrink-0 text-fg-3")} aria-hidden />
       </AriaButton>

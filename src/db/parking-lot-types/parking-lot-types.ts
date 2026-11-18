@@ -1,3 +1,7 @@
+/**
+ * Schema และ seed ของประเภทลานจอด (เช่น อาคาร)
+ * Settings UI แก้ผ่าน parking-lot-types-store.ts; ID ใช้ผูกค่าจอดและประเภทช่องจอด
+ */
 import data from "./parking-lot-types.json";
 
 // อาคารหนึ่งรายการมีเพียง ID สำหรับอ้างอิง และชื่อที่แสดงใน Settings

@@ -1,182 +1,61 @@
 "use client";
+/**
+ * ตัวควบคุมขั้นตอน Customer Checkout
+ * รับ session และสถานะจาก PaySessionCheckoutView/URL, อ่าน Settings และ Payments store,
+ * แล้วส่งข้อมูลกับ callback ไปยัง views ของรายละเอียด วิธีชำระ QR ธนาคาร และผลสำเร็จ
+ * หน้าจออ้างอิง Figma 17.3 และ 17.5–17.13; การชำระเป็น mock เท่านั้น
+ * ค่าธรรมเนียมใช้ Settings store, ธนาคารใช้ banks.json, การบันทึกธุรกรรมใช้ payments-store
+ */
+import "bootstrap-icons/font/bootstrap-icons.css";
 
 import { useRef } from "react";
-import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { siteConfig } from "@/config/site";
 import { getBanks } from "@/db/banks/banks";
 import { openBankApp } from "@/db/payments/payments";
 import { recordMockPayment, usePayments } from "@/db/payments/payments-store";
-import {
-  calculateParkingCharge,
-  getPricePerHourForSlotType,
-  useSettings,
-} from "@/db/settings/settings";
-import { slotOf, type Building } from "@/db/floors/floors";
-import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { calculateParkingCharge, useSettings } from "@/db/settings/settings";
 import type { Session } from "@/db/sessions/sessions";
 import {
   formatMoney,
   PayPaymentStepper,
   useCurrentDateTime,
 } from "@/components/functions";
-import { THAI_MONTHS } from "@/utils/thai-date";
 import { PaidDetailView, FreeParkingView } from "./detail/pay-detail-status-views";
 import { PaySessionDetailView } from "./detail/pay-session-detail-view";
 import { PayBankWaitView } from "./payment/pay-bank-wait-view";
 import { PayMethodView, type PaymentMethod } from "./payment/pay-method-view";
 import { PayQrView } from "./payment/pay-qr-view";
+import { PaymentSuccessView } from "./payment/pay-success-view";
 import {
-  PaymentSuccessView,
-} from "./payment/pay-success-view";
-
+  formatDuration,
+  formatPaidAtQuery,
+  formatPaymentDate,
+  getExitDeadline,
+  getOvertimeCharge,
+  getParkingTime,
+  parsePaidAt,
+  shouldShowExitReminder,
+} from "./pay-checkout-utils";
 type CheckoutStep =
   | "detail"
   | "method"
   | "qr"
   | "bank-wait"
   | "success";
+
+// สถานะ mock ที่อยู่ใน query string; URL จึงสามารถคืนหน้าผลลัพธ์หลัง refresh ได้
 type PaymentState = "pending" | "success" | "failed" | "expired" | "paid";
 
 type CheckoutProps = {
-  session: Session;
-  step: string;
-  method: string;
-  bank: string;
-  state: string;
-  reference: string;
-  paidAt: string;
+  session: Session; // รถที่ PaySessionCheckoutView ค้นพบจาก seed หรือ runtime store
+  step: string; // ขั้นตอนจาก query string ใช้คืนหน้าปัจจุบันหลัง refresh
+  method: string; // วิธีชำระจาก URL; component จะ normalize เป็น qr หรือ bank
+  bank: string; // ID ธนาคารจาก banks.json ที่เลือกไว้ใน query string
+  state: string; // สถานะ mock payment เช่น pending, failed, expired หรือ paid
+  reference: string; // หมายเลขอ้างอิงของธุรกรรมที่บันทึกแล้ว
+  paidAt: string; // เวลา local ISO ที่ใช้คำนวณยอดหลังจ่ายและเวลาหมดเขตออก
 };
-
-// แปลงเวลาเข้ารูปแบบที่แสดงในรายละเอียด โดยใช้ชื่อเดือนย่อจาก utility กลาง
-function formatDateTime(value: string): string {
-  const date = Number(value.slice(8, 10));
-  const month = Number(value.slice(5, 7)) - 1;
-  const year = value.slice(0, 4);
-  return `${date} ${THAI_MONTHS[month]} ${year} · ${value.slice(11, 16)}`;
-}
-
-// คำนวณเวลาจอดจากเวลาเข้าใน Session, เวลาปัจจุบันจาก hook และชั่วโมงฟรีจาก Settings
-function getParkingTime(
-  session: Session,
-  freeParkingHours: number,
-  currentTime: Date | null,
-) {
-  const [year, month, day] = session.entryAt.slice(0, 10).split("-").map(Number);
-  const [hour, minute] = session.entryAt.slice(11, 16).split(":").map(Number);
-  const enteredAt = new Date(year, month - 1, day, hour, minute);
-  const now = currentTime ?? enteredAt;
-  const durationMinutes = Math.max(
-    0,
-    Math.floor((now.getTime() - enteredAt.getTime()) / 60_000),
-  );
-  const billedHours = calculateParkingCharge(
-    durationMinutes,
-    1,
-    freeParkingHours,
-  ).billedHours;
-  return {
-    now,
-    enteredAt,
-    nowLabel: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-    durationMinutes,
-    billedHours,
-    dateLabel: formatDateTime(session.entryAt),
-  };
-}
-
-// หาอัตราค่าจอดตามประเภทช่องของรถ; ถ้าไม่มีชั้นหรือช่องจะใช้ค่าตั้งต้น
-function getSessionSlotTypeId(
-  session: Session,
-  buildings: readonly Building[],
-): string | null {
-  if (!session.floor || !session.slot) return null;
-  return slotOf(buildings, session.floor, session.slot)?.type ?? null;
-}
-
-// อ่านเวลา local ISO จาก URL แล้วปฏิเสธวันที่ที่รูปแบบถูกแต่ไม่มีจริง
-function parsePaidAt(value: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
-  if (!match) return null;
-
-  const [, yearText, monthText, dayText, hourText, minuteText] = match;
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const hour = Number(hourText);
-  const minute = Number(minuteText);
-  const date = new Date(year, month - 1, day, hour, minute);
-  return date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day &&
-    date.getHours() === hour &&
-    date.getMinutes() === minute
-    ? date
-    : null;
-}
-
-// แปลงเวลาจ่ายเป็นข้อความ local ISO เพื่อเก็บใน URL ของขั้นต่อไป
-function formatPaidAtQuery(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hour = String(date.getHours()).padStart(2, "0");
-  const minute = String(date.getMinutes()).padStart(2, "0");
-  return `${year}-${month}-${day}T${hour}:${minute}`;
-}
-
-// คิดค่าจอดส่วนเกินหลังเวลาจ่ายครั้งล่าสุด เฉพาะเมื่อเปิดตั้งค่าคิดค่าจอดใหม่
-function getOvertimeCharge(
-  paidAt: Date | null,
-  now: Date,
-  graceMinutes: number,
-  pricePerHour: number,
-  recalcOvertime: boolean,
-) {
-  if (!paidAt || !recalcOvertime) {
-    return { billableHours: 0, amount: 0 };
-  }
-
-  const elapsedMinutes = Math.max(
-    0,
-    Math.floor((now.getTime() - paidAt.getTime()) / 60_000),
-  );
-  const billableHours =
-    elapsedMinutes > graceMinutes ? Math.ceil(elapsedMinutes / 60) : 0;
-  return {
-    billableHours,
-    amount: billableHours * pricePerHour,
-  };
-}
-
-// แสดงระยะเวลาจอดเป็นข้อความภาษาไทยสำหรับรายละเอียดรถ
-function formatDuration(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return hours > 0 ? `${hours} ชม. ${remainder} น.` : `${remainder} น.`;
-}
-
-// คำนวณเวลาหมดเขตออกจากลานจอด โดยบวก grace period จากเวลาจ่าย
-function getExitDeadline(paidAt: Date, graceMinutes: number): string {
-  return formatClock(new Date(paidAt.getTime() + graceMinutes * 60_000));
-}
-
-// เตือนให้ออกรถเมื่อชำระแล้วและ Session ยังไม่มีเวลาที่ออกจริง
-function shouldShowExitReminder(session: Session, paymentCompleted: boolean) {
-  return paymentCompleted && session.exitAt === null;
-}
-
-// จัดรูปแบบเวลาเป็น 24 ชั่วโมง HH:MM
-function formatClock(date: Date): string {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-// จัดรูปแบบวันและเวลาจ่ายที่แสดงในหน้าสำเร็จ
-function formatPaymentDate(date: Date): string {
-  return `${date.getDate()} ${THAI_MONTHS[date.getMonth()]} ${date.getFullYear()} · ${formatClock(date)}`;
-}
-
-// หน้าหลักของ flow ชำระ: รับรถและสถานะจาก URL, คำนวณยอด แล้วเลือก view ตาม step
 export function PayCheckoutView({
   session,
   step: rawStep,
@@ -186,34 +65,45 @@ export function PayCheckoutView({
   reference,
   paidAt: rawPaidAt,
 }: CheckoutProps) {
+  // router ใช้เขียน step/method/state กลับ URL เพื่อคง flow เมื่อ refresh หรือกดย้อนกลับ
   const router = useRouter();
-  // Settings และผังมาจาก store; ใช้กำหนดอัตราค่าจอด ส่วน payments ใช้แสดงผลการจ่ายจริงใน mock
+
+  // Settings เป็นแหล่งอัตราค่าจอด/ชั่วโมงฟรี/เวลาผ่อนผันที่ใช้คำนวณยอดด้านล่าง
   const settings = useSettings();
-  const buildings = useParkingLayout();
+  // เวลาจาก hook เป็น null ระหว่างรอ client พร้อม เพื่อเลี่ยงผลคำนวณคนละเวลาระหว่าง server/client
   const { now: currentTime } = useCurrentDateTime();
+  // รายการธนาคารเป็น seed คงที่; ตัวเลือกที่แสดงและ mock handoff อ้าง ID จากชุดนี้
   const banks = getBanks();
+  // payment store ใช้หา reference เพื่อยืนยันยอดและเวลาจริงของธุรกรรมที่บันทึกแล้ว
   const payments = usePayments();
-  // ค่าจาก URL ใช้คืนหน้าปัจจุบันเมื่อ refresh; ค่าที่ไม่รู้จักกลับไปหน้ารายละเอียด
+
+  // ตรวจ query ก่อนนำไปเลือก view; ค่าไม่รู้จักกลับไปหน้ารายละเอียด/สถานะ pending
   const step = (
     ["detail", "method", "qr", "bank-wait", "success"].includes(rawStep)
       ? rawStep
       : "detail"
   ) as CheckoutStep;
+
+  // วิธีชำระจาก URL ถูกจำกัดไว้สองค่า เพื่อไม่ให้ query ที่แก้เองเลือก state อื่นได้
   const method: PaymentMethod = rawMethod === "bank" ? "bank" : "qr";
+  // ถ้า bank ID ใน URL ไม่มีใน banks.json ให้เลือกธนาคารแรกเป็น fallback สำหรับ UI
   const bank = banks.find((item) => item.id === rawBank) ?? banks[0];
+  // ทำให้ค่า state ที่อ่านจาก URL เข้ากับชุดสถานะที่ UI รองรับ
   const state: PaymentState = (
     ["pending", "success", "failed", "expired", "paid"].includes(rawState)
       ? rawState
       : "pending"
   ) as PaymentState;
+  // reference เชื่อม URL กลับไปยังธุรกรรมใน payment store หากรายการถูกบันทึกแล้ว
   const currentPayment = payments.find((payment) => payment.ref === reference);
+  // รวมเวลาเข้า ระยะเวลาจอด และชั่วโมงคิดเงินตาม Settings
   const parking = getParkingTime(session, settings.freeParkingHours, currentTime);
-  const pricePerHour = getPricePerHourForSlotType(
-    settings,
-    getSessionSlotTypeId(session, buildings),
-  );
+  const pricePerHour = settings.pricePerHour;
+  // ยอดก่อนจ่าย = ชั่วโมงที่คิดเงิน × ราคาต่อชั่วโมง
   const amount = parking.billedHours * pricePerHour;
+  // paidAt คือเวลาชำระรอบก่อนจาก URL; ใช้คิดยอดรอบใหม่หลังออกเกินเวลา
   const paidAt = parsePaidAt(rawPaidAt);
+  // ค่าจอดส่วนเกินคำนวณจากเวลาที่จ่ายล่าสุดตามการตั้งค่า recalcOvertime
   const overtime = getOvertimeCharge(
     paidAt,
     parking.now,
@@ -221,8 +111,10 @@ export function PayCheckoutView({
     pricePerHour,
     settings.recalcOvertime,
   );
+  // ถ้ามีเวลาจ่ายเดิมให้จ่ายเฉพาะยอดส่วนเกิน มิฉะนั้นใช้ยอดจอดรอบแรก
   const checkoutAmount = paidAt ? overtime.amount : amount;
   const lastPaidAt = paidAt ?? parking.now;
+  // ใช้ยอด payment/store เดิมคำนวณใหม่เพื่อแสดงรายละเอียดครั้งที่จ่ายล่าสุด
   const paidAmount = paidAt
     ? calculateParkingCharge(
         (paidAt.getTime() - parking.enteredAt.getTime()) / 60_000,
@@ -234,9 +126,10 @@ export function PayCheckoutView({
     lastPaidAt,
     settings.exitGraceMinutes,
   );
+  // stepper มีขั้นค้นหาก่อนเข้า component นี้ จึงเริ่มนับที่ขั้นรายละเอียด/ชำระ
   const activeStep: 1 | 2 | 3 = step === "detail" ? 2 : 3;
 
-  // เปลี่ยน step บน route เดิม โดยเก็บรถและสถานะที่ต้องใช้ใน query ของ URL
+  // เก็บสถานะ checkout ลง URL แทน component state เพื่อให้ refresh แล้วเปิดขั้นเดิมได้
   function navigate(
     nextStep: CheckoutStep,
     options: {
@@ -247,10 +140,12 @@ export function PayCheckoutView({
       paidAt?: string;
     } = {},
   ) {
+    // vehicle เป็น session ID ไม่ใช่ทะเบียน; step และค่าที่เหลือระบุหน้ากับธุรกรรม
     const params = new URLSearchParams({
       vehicle: session.id,
       step: nextStep,
     });
+    // เก็บ reference ไว้เพื่อเชื่อมผลสำเร็จกับ record ใน payment store
     const nextReference = options.reference ?? reference;
     if (nextReference) params.set("ref", nextReference);
     if (nextStep !== "detail") {
@@ -258,19 +153,26 @@ export function PayCheckoutView({
       params.set("bank", options.bank ?? bank.id);
     }
     if (options.state) params.set("state", options.state);
+
+    // เวลา local นี้เป็นจุดเริ่มคิด grace period; ส่งต่อเมื่อมีการจ่ายแล้ว
     const nextPaidAt = options.paidAt ?? rawPaidAt;
     if (nextPaidAt) params.set("paidAt", nextPaidAt);
     router.push(`/pay/checkout?${params.toString()}`);
   }
 
-  // เมื่อ countdown หมดเวลา ให้กลับไปเลือกวิธีจ่ายโดยไม่สร้างรายการชำระ
+  // เมื่อ countdown หมด ให้กลับไปเลือกวิธีใหม่ โดยยังไม่บันทึก payment
   function expirePayment() {
     navigate("method", { method, bank: bank.id });
   }
 
   const paid = state === "success" || step === "success";
+
+  // ฟรีเฉพาะก่อนมี payment; ถ้าจ่ายแล้วต้องแสดงสถานะหลังจ่ายแทน
   const freeParking = amount === 0 && !paidAt;
+  // ป้องกัน callback สำเร็จถูกเรียกซ้ำก่อน React render รอบถัดไป
   const paymentCompleted = useRef(false);
+
+  // สถานะ paid มาจากการค้นหาธุรกรรมก่อนหน้า; ใช้หน้า detail เพื่อคิดยอดรอบถัดไป
   const paidDetail = state === "paid" && step === "detail";
   const showExitReminder = shouldShowExitReminder(
     session,
@@ -280,7 +182,7 @@ export function PayCheckoutView({
   const bankFailed = method === "bank" && state === "failed";
   const bankExpired = method === "bank" && state === "expired";
 
-  // ปุ่มย้อนกลับไป step ก่อนหน้า หรือกลับหน้าค้นหาจากรายละเอียด
+  // ปุ่มย้อนกลับทำงานตามขั้น: ออกจาก flow, กลับรายละเอียด หรือกลับเลือกวิธี
   function back() {
     if (step === "detail") {
       router.push("/pay");
@@ -291,7 +193,7 @@ export function PayCheckoutView({
     }
   }
 
-  // เปิดผลจำลอง Mobile Banking แล้วส่งผลไปแสดงในหน้ารอชำระ
+  // Mobile Banking เป็น mock เท่านั้น: รับผลจาก openBankApp แล้วเก็บสถานะใน URL
   async function startBankPayment() {
     const result = await openBankApp();
     navigate("bank-wait", {
@@ -301,7 +203,7 @@ export function PayCheckoutView({
     });
   }
 
-  // บันทึกผ่าน payments-store (รวมอัปเดต session/audit) ครั้งเดียว แล้วไปหน้าสำเร็จ
+  // บันทึกธุรกรรม mock ผ่าน store กลาง ซึ่งอัปเดต session และ Audit Log ด้วย
   function completePayment() {
     if (paymentCompleted.current) return;
     const payment = recordMockPayment({
@@ -312,6 +214,7 @@ export function PayCheckoutView({
       paidAt: parking.now,
     });
     paymentCompleted.current = true;
+    // ส่งข้อมูลอ้างอิงและเวลาจ่ายไปใน URL เพื่อแสดงหน้าสำเร็จจาก record ที่เพิ่งสร้าง
     navigate("success", {
       method,
       bank: bank.id,
@@ -321,17 +224,17 @@ export function PayCheckoutView({
     });
   }
 
-  // ปุ่มจากรายละเอียดเปิดหน้าวิธีชำระ โดยเริ่มเลือก QR ไว้ก่อน
+  // เริ่มขั้นเลือกวิธีจากรายละเอียดรถ โดยตั้ง QR เป็นตัวเลือกเริ่มต้น
   function continueToPaymentMethods() {
     navigate("method", { method: "qr" });
   }
 
-  // กลับหน้าค้นหาโดยไม่พกทะเบียนไว้ใน URL
+  // กลับไปหน้าค้นหาโดยไม่เปลี่ยนข้อมูล session/payment
   function goToPaySearch() {
     router.push("/pay");
   }
 
-  // เริ่มชำระส่วนเกินด้วย QR และคงเวลาจ่ายล่าสุดไว้ใช้คำนวณยอด
+  // ค่าจอดเพิ่มรับผ่าน QR; paidAt คงเวลาจ่ายเดิมไว้เป็นฐานคำนวณรอบนี้
   function payOvertime() {
     navigate("qr", {
       method: "qr",
@@ -340,11 +243,13 @@ export function PayCheckoutView({
     });
   }
 
+  // ถ้ามี record จริง ให้ยึดเวลาจ่ายจาก store; fallback เป็น URL/เวลาปัจจุบัน
   const confirmedPaidAt = currentPayment
     ? parsePaidAt(currentPayment.paidAt.replace(" ", "T")) ?? parking.now
     : paidAt ?? parking.now;
 
   if (!currentTime) {
+    // รอเวลาฝั่ง browser พร้อมก่อนแสดงยอดที่ขึ้นกับเวลาปัจจุบัน
     return (
       <div className="mx-auto flex min-h-full w-full max-w-[480px] flex-1 flex-col bg-page" />
     );
@@ -364,7 +269,7 @@ export function PayCheckoutView({
             aria-label="ย้อนกลับ"
             className="grid size-11 shrink-0 place-items-center rounded-full bg-page text-fg"
           >
-            <ArrowLeft size={22} aria-hidden />
+            <i className="bi bi-arrow-left text-h2 leading-none" aria-hidden="true" />
           </button>
         )}
         <div className="min-w-0">
@@ -377,6 +282,7 @@ export function PayCheckoutView({
         </div>
       </header>
 
+      {/* แต่ละ branch เลือก view ตามผลคำนวณและสถานะใน URL; views ย่อยรับข้อมูลกับ callback */}
       {freeParking ? (
         <FreeParkingView
           session={session}

@@ -61,7 +61,7 @@ src/
 │  ├─ (auth)/    layout.tsx + _components/ + login · forgot-password · set-password
 │  ├─ (customer)/pay/   layout.tsx · page.tsx (ค้นทะเบียน + จังหวัด) · _components/ (pay-search-view · pay-checkout-view · pay-session-checkout-view · pay-session-detail-view · pay-method-view · pay-qr-view · pay-bank-wait-view · pay-status-views)
 │  │                    checkout/ → route คงที่ ไม่มี [sessionId] · รายละเอียด / method / QR / Mobile Banking / success · failed · expired อยู่ใน query (`vehicle` `step` `method` `bank` `state` `ref` `paidAt`)
-│  └─ kiosk/     layout.tsx · entry · exit · _components/ (kiosk-gate-view = state + การบันทึกร่วมกัน · kiosk-screen-shell · entry/ = waiting · detected · failed · preview (ตัวอย่างอย่างเดียว) · exit/ = waiting · edit · saved)
+│  └─ kiosk/     layout.tsx · entry · exit · _components/ (kiosk-gate-view = state + การบันทึกร่วมกัน · kiosk-screen-shell · entry/ = waiting · detected · failed · preview (ตัวอย่างอย่างเดียว) · exit/ = waiting · edit · saved · preview · demo/ = หน้า `/kiosk/demo` ทดลองรถเข้า–ออกกับผังฝั่ง Admin)
 ├─ components/
 │  ├─ tailgrids/core/   component ที่ใช้หลายหน้า (ดึงจาก TailGrids แล้วแปลงเป็น token ของเรา)
 │  ├─ admin-nav.ts      รายการเมนูของ Admin
@@ -99,7 +99,7 @@ src/
 10. ทุกการเปลี่ยนแปลงสำคัญ, การเข้า / ออกจากระบบ และการ Export ต้องเรียก `audit()` กลาง · การแก้ผังที่ยังไม่บันทึกไม่ต้องลง log
 11. **กฎของ store** (`src/db/store.ts`)
     - key ขึ้นต้น `autoparking:v1:<โดเมน>` เพื่อ reset / migrate ได้
-      - ตอนนี้มี store 10 โดเมน: `audit` · `settings` · `prefs` · `users` (สำเนารายชื่อผู้ใช้/สิทธิ์ของหน้า User & Permissions ใน browser · `src/db/user/users-store.ts` · ไม่เก็บรหัสผ่าน) · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `parking-lot-types` (ประเภทลานจอด) · `slot-capacities` (จำนวนช่องสูงสุดต่อประเภท) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
+      - ตอนนี้มี store 11 โดเมน (เพิ่ม `slot-icons` = ไอคอนช่องจอดที่ผู้ดูแลอัปโหลด): `audit` · `settings` · `prefs` · `users` (สำเนารายชื่อผู้ใช้/สิทธิ์ของหน้า User & Permissions ใน browser · `src/db/user/users-store.ts` · ไม่เก็บรหัสผ่าน) · `sessions` (รถเข้า–ออก) · `payments` (รายการชำระ) · `slot-types` (ประเภทช่องจอด) · `parking-lot-types` (ประเภทลานจอด) · `slot-capacities` (จำนวนช่องสูงสุดต่อประเภท) · `floors` (ผังที่แก้จากหน้า Parking Layout · `parking-layout-store.ts`) · โดเมนอื่นเป็น seed อย่างเดียว
       - `floors` เป็นข้อมูลตัวเดียวของผังที่จอด: หน้าที่แสดงผังหรือสถานะช่อง (Dashboard · Heat Map · Settings · Financial Overview · Kiosk · `/pay`) ต้องอ่านผ่าน `useParkingLayout()` ห้ามเรียก `getFloors()` ตรง ๆ (`getFloors()` ใช้ได้เฉพาะตัวตรวจ seed ฝั่ง server เช่น `loadSessions` · `slotIdsOfB1` ใน `reports.ts`)
       - จำนวนช่องที่กำหนดทั้งหมดต่อประเภทเก็บใน store `slot-capacities` · หน้าอื่นยังอ่าน/แก้ผ่าน API `Settings.totalSlotsByType` เดิมได้ โดย `settings.ts` รวมค่าจากสอง store ให้ · migrate ค่ารุ่นเก่าจาก `settings.totalSlotsByType` ผ่าน `store.ts` · จำนวนช่องที่ใช้ในผังยังคำนวณจาก `useParkingLayout()` แยกกัน
       - ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts` · `freeByType` · `paymentRows` · ตัวจัดอันดับ Heat Map) ต้องรับ `buildings` เป็น parameter แล้วให้ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server ห้าม import `parking-layout-store.ts` (เป็น client module)
