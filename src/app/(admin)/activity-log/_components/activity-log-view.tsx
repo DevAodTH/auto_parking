@@ -29,7 +29,6 @@ import { audit } from "@/db/audit/audit";
 import { exportActivityInfo } from "@/db/audit/audit-actions";
 import { ACTIVITY_VEHICLE_TYPES } from "@/db/reports/reports";
 import { useDemoNow } from "@/db/clock/use-demo-now";
-import { useLiveDelta } from "@/db/reports/live-store";
 import { useAllSessions } from "@/db/sessions/all-sessions";
 import type { Session } from "@/db/sessions/sessions";
 import { cn } from "@/utils/cn";
@@ -44,13 +43,12 @@ import {
   formatPeriod,
   formatPeriodWithTime,
   formatStay,
-  getSummary,
+  computeSummary,
   heatPeak,
   sortSessions,
   stayMinutes,
   toQuery,
   todayCriteria,
-  totalRows,
   type Criteria,
 } from "./activity-stats";
 import { downloadActivityXlsx, exportFileName, exportRows } from "./activity-export";
@@ -135,9 +133,8 @@ export function ActivityLogView({ criteria, page, today }: { criteria: Criteria;
 
   const now = useDemoNow();
   const filtered = filterSessions(useAllSessions(), criteria);
-  const live = useLiveDelta();
-  const summary = getSummary(filtered, criteria, live, today);
-  const total = totalRows(filtered, criteria, summary, today);
+  const summary = computeSummary(filtered, criteria);
+  const total = filtered.length;
   const rows = sortSessions(filtered, order);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
