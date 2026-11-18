@@ -722,7 +722,7 @@ Fabric.js อ่าน CSS variable ไม่ได้เอง ต้องด�
 
 - **สีตามข้อมูล ไม่ใช่ตามอันดับ:** ตัวกรองประเภทรถ (Sedan / SUV / Pickup) ต้องให้แต่ละประเภทได้สีเดิมเสมอ แม้จะเอาบางประเภทออก
 - ถ้ามีมากกว่า 6 ชุด ให้รวมเป็น "อื่น ๆ"
-- **Heat scale** (สีเดียวไล่จากอ่อนไปเข้ม): `heat-1 … heat-6` (Light `#CDE2FB → #104281`) ตัวอักษรบนช่องใช้ `heat-ink-low` ที่ระดับ 1–3 และ `heat-ink-high` ที่ระดับ 4–6
+- **Heat scale** (ไล่จากเหลืองเขียวไปแดง · ใช้ชุดเดียวกันทั้งสองธีม ต่างกันที่ `heat-2` · PM อนุญาตเมื่อ 18 พ.ย. 2026 แทนสีน้ำเงินสีเดียวเดิม): `heat-1 … heat-6` (Light `#d0ff00 → #ff0303` · Dark `#d0ff00 → #ff0303` โดย `heat-2` เป็น `#fff33b`) ตัวอักษรบนช่องใช้ `heat-ink-low` ที่ระดับ 1–3 และ `heat-ink-high` ที่ระดับ 4–6
 - เส้นกริดใช้ `line` แบบจาง · แกนใช้ `line-strong` · ป้ายแกน `text-nano` หรือ `text-caption` สี `fg-3`
 - แท่งกราฟมุมบนโค้ด 4px · เส้นกราฟหนา 2px · tooltip `rounded-pop bg-surface border border-line shadow-tooltip`
 - **กราฟแกนเดียวเท่านั้น** (Dashboard ที่เทียบ รถเข้า / เวลาจอดเฉลี่ย / รายรับ ใช้การสลับ metric ไม่ใช่สองแกน)
@@ -816,12 +816,12 @@ Fabric.js อ่าน CSS variable ไม่ได้เอง ต้องด�
   --pp-chart-4: #EDA100;
   --pp-chart-5: #E87BA4;
   --pp-chart-6: #008300;
-  --pp-heat-1: #CDE2FB;
-  --pp-heat-2: #9EC5F4;
-  --pp-heat-3: #6DA7EC;
-  --pp-heat-4: #3987E5;
-  --pp-heat-5: #256ABF;
-  --pp-heat-6: #104281;
+  --pp-heat-1: #d0ff00;
+  --pp-heat-2: #93ff3b;
+  --pp-heat-3: #fdc70c;
+  --pp-heat-4: #f3903f;
+  --pp-heat-5: #ed683c;
+  --pp-heat-6: #ff0303;
   --pp-heat-ink-low: #111928;
   --pp-heat-ink-high: #FFFFFF;
   --pp-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.08);
@@ -878,14 +878,14 @@ Fabric.js อ่าน CSS variable ไม่ได้เอง ต้องด�
   --pp-chart-4: #C98500;
   --pp-chart-5: #D55181;
   --pp-chart-6: #008300;
-  --pp-heat-1: #1B2A44;
-  --pp-heat-2: #184F95;
-  --pp-heat-3: #1C5CAB;
-  --pp-heat-4: #2A78D6;
-  --pp-heat-5: #5598E7;
-  --pp-heat-6: #9EC5F4;
-  --pp-heat-ink-low: #F1F3F7;
-  --pp-heat-ink-high: #0E1520;
+  --pp-heat-1: #d0ff00;
+  --pp-heat-2: #fff33b;
+  --pp-heat-3: #fdc70c;
+  --pp-heat-4: #f3903f;
+  --pp-heat-5: #ed683c;
+  --pp-heat-6: #ff0303;
+  --pp-heat-ink-low: #111928;
+  --pp-heat-ink-high: #FFFFFF;
   --pp-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
   --pp-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.35);
   --pp-shadow-md: 0 2px 8px rgb(0 0 0 / 0.35);
