@@ -1,5 +1,5 @@
 import type { Floor } from "@/db/floors/floors";
-import type { HeatMapPeriod } from "@/db/reports/reports";
+import type { HeatMapData, HeatMapPeriod } from "@/db/reports/reports";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
 import { getSlotStats } from "./heat-map-model";
@@ -23,11 +23,12 @@ export function exportRows(
   period: HeatMapPeriod,
   type: string | null,
   slotTypes: readonly SlotType[],
+  data?: HeatMapData | null,
 ): ExportRow[] {
   return floor.slots
     .filter((s) => type === null || s.type === type)
     .map((s) => {
-      const stats = getSlotStats(period, s.id);
+      const stats = getSlotStats(period, s.id, data);
       return {
         ช่องจอด: s.id,
         ประเภทช่อง: slotTypeOf(s.type, slotTypes)?.name ?? s.type,

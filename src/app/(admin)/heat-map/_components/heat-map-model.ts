@@ -109,8 +109,8 @@ export type SlotStats = {
 };
 
 /** Metrics shown in the detail card and hover tooltip; slots missing from the seed default to zero. */
-export function getSlotStats(period: HeatMapPeriod, slotId: string): SlotStats {
-  const data = getHeatMap(period);
+export function getSlotStats(period: HeatMapPeriod, slotId: string, merged?: HeatMapData | null): SlotStats {
+  const data = merged ?? getHeatMap(period);
   const slot = data?.slots[slotId];
   const panel = data?.panels[slotId];
   // No heat data at all: a slot added in the layout editor shows 0 for each metric.
@@ -119,17 +119,17 @@ export function getSlotStats(period: HeatMapPeriod, slotId: string): SlotStats {
       count: 0,
       hours: 0,
       rate: { pct: 0, exact: false },
-      avgStayMin: getAverageStayMinutes(period, slotId),
+      avgStayMin: getAverageStayMinutes(period, slotId, data),
     };
   }
   const rate = panel
     ? { pct: panel.ratePct, exact: true }
-    : getSlotRate(slotId, period) ?? { pct: 0, exact: false };
+    : getSlotRate(slotId, period, data) ?? { pct: 0, exact: false };
   return {
     count: slot?.count ?? panel?.count ?? 0,
     hours: panel?.hours ?? slot?.hours ?? 0,
     rate,
-    avgStayMin: getAverageStayMinutes(period, slotId),
+    avgStayMin: getAverageStayMinutes(period, slotId, data),
   };
 }
 
