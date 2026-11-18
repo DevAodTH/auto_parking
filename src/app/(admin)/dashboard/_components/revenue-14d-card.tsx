@@ -4,10 +4,11 @@ import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Card, CardBody, CardHeader } from "@/components/tailgrids/core/card";
-import { getDailyRevenue } from "@/db/reports/reports";
+import type { LiveDelta } from "@/db/reports/live";
 import { formatBaht } from "@/utils/format";
 import { shortDate } from "@/utils/thai-date";
 
+import { revenueLast14 } from "./dashboard-live";
 import { AXIS_LINE, AXIS_TICK, GRID, bahtAxis, niceTicks } from "./chart-utils";
 
 type Datum = { label: string; revenue: number };
@@ -22,9 +23,9 @@ function Tip({ active, datum }: { active?: boolean; datum?: Datum }) {
   );
 }
 
-/** "รายรับ 14 วันล่าสุด": revenue per day, read from the daily series of Financial Overview. */
-export function Revenue14DaysCard({ endDate }: { endDate: string }) {
-  const days = getDailyRevenue(endDate, 14);
+/** "รายรับ 14 วันล่าสุด": revenue per day from the daily series of Financial Overview (moved so its last day is today), plus live payments. */
+export function Revenue14DaysCard({ today, until, live }: { today: string; until: string; live: LiveDelta }) {
+  const days = revenueLast14(today, live);
   const data: Datum[] = (days ?? []).map((d) => ({ label: shortDate(d.date), revenue: d.revenue }));
   const total = data.reduce((sum, d) => sum + d.revenue, 0);
   const ticks = niceTicks(Math.max(0, ...data.map((d) => d.revenue)));
@@ -32,7 +33,7 @@ export function Revenue14DaysCard({ endDate }: { endDate: string }) {
     <Card className="col-span-2">
       <CardHeader
         title="รายรับ 14 วันล่าสุด"
-        description={`รวม ${formatBaht(total)} · วันนี้ถึง 22:00`}
+        description={`รวม ${formatBaht(total)} · วันนี้ถึง ${until}`}
         action={
           <Link href="/financial-overview" className="text-label font-medium text-fg-2 hover:text-fg">
             Financial Overview
