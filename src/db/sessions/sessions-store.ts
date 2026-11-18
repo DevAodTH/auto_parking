@@ -2,7 +2,7 @@
 
 /**
  * Runtime store ของ session ที่เกิด/แก้ระหว่าง demo ใน Customer และ Kiosk ทางออก
- * ค่าเริ่มต้นมาจาก sessions.json; Customer seed ถูกรวมไว้ตรวจความถูกต้อง แต่ไม่ได้เขียนทับ seed
+ * ค่าเริ่มต้นมาจาก seed ใน sessions.ts (sessions.json ที่เลื่อนวันแล้ว); Customer seed ถูกรวมไว้ตรวจความถูกต้อง แต่ไม่ได้เขียนทับ seed
  * createStore("sessions") จัดการ localStorage, validation และการ sync ข้ามแท็บ
  */
 import { useMemo, useSyncExternalStore } from "react";
@@ -11,8 +11,8 @@ import { createStore } from "@/db/store";
 import { newSessionId } from "@/utils/id";
 import { getFloors, hasSlot } from "@/db/floors/floors";
 import { getParkingLayout } from "@/db/floors/parking-layout-store";
-import data from "./sessions.json";
-import { createSessionListValidator, loadSessions } from "./session-schema";
+import { createSessionListValidator } from "./session-schema";
+import { getSessions } from "./sessions";
 import type { Session } from "./session-schema";
 import { releaseDemoParkingSlot } from "@/db/floors/demo-parking-store";
 
@@ -28,7 +28,7 @@ function isStoredSessionList(value: unknown): value is readonly Session[] {
   return validateStoredSessions(value);
 }
 
-const SEED = loadSessions(data);
+const SEED = getSessions();
 // ใช้แยก seed ออกจาก runtime ใน useRuntimeSessions() โดยไม่แก้ seed ที่เก็บใน store
 const SEED_SESSION_IDS = new Set(SEED.map((session) => session.id));
 const store = createStore<readonly Session[]>({

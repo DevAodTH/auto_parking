@@ -15,16 +15,15 @@ import {
   getStoredSessions,
   updateSession,
 } from "@/db/sessions/sessions-store";
-import data from "./payments.json";
 import {
+  getPayments,
   isPaymentList,
-  loadPayments,
   nextPaymentReference,
   type Payment,
 } from "./payments";
 
 // ตรวจ seed ครั้งเดียวตอนโหลด module; store ใช้ชุดนี้เมื่อยังไม่มีข้อมูล runtime
-const SEED = loadPayments(data);
+const SEED = getPayments();
 // Store เป็นเจ้าของรายการชำระที่เกิดระหว่าง demo และ sync ผ่าน localStorage กลาง
 const store = createStore<readonly Payment[]>({
   domain: "payments",
