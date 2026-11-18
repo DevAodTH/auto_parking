@@ -69,7 +69,7 @@ src/
 │  └─ error-card.tsx    การ์ดแจ้ง error (403 / 404)
 ├─ config/site.ts       ชื่อแบรนด์ (siteConfig.brandName)
 ├─ db/                  store.ts (ชั้นกลางของ localStorage) · 1 โดเมน = 1 โฟลเดอร์ (ฟังก์ชันกลาง + seed JSON)
-│                       settings/ · prefs/ · audit/ · user/ · auth/ · boot/ · floors/ · slot-types/ · parking-lot-types/ · sessions/ · customer/ · payments/ · banks/ · reports/
+│                       settings/ · prefs/ · audit/ · user/ · auth/ · boot/ · floors/ · slot-types/ · parking-lot-types/ · sessions/ · customer/ · payments/ · banks/ · reports/ (ชนิดข้อมูลและค่าคงที่ของรายงาน ไม่มี fixture ตัวเลข)
 │                       (store.ts ใช้โดย audit · settings · prefs · sessions · payments · slot-types · floors · แต่ละโดเมนมีไฟล์ `*-store.ts` ของตัวเอง)
 └─ utils/               cn.ts · id.ts (newSessionId) · format.ts (formatBaht · formatInt · formatShare · formatMinutes · signed) · thai-date.ts (shortDate · datesEndingOn) · user-agent.ts · generate-password.ts · reload-to.ts
 ```
@@ -103,6 +103,7 @@ src/
       - `floors` เป็นข้อมูลตัวเดียวของผังที่จอด: หน้าที่แสดงผังหรือสถานะช่อง (Dashboard · Heat Map · Settings · Financial Overview · Kiosk · `/pay`) ต้องอ่านผ่าน `useParkingLayout()` ห้ามเรียก `getFloors()` ตรง ๆ (`getFloors()` ใช้ได้เฉพาะตัวตรวจ seed ฝั่ง server เช่น `loadSessions` · `slotIdsOfB1` ใน `reports.ts`)
       - จำนวนช่องที่กำหนดทั้งหมดต่อประเภทเก็บใน store `slot-capacities` · หน้าอื่นยังอ่าน/แก้ผ่าน API `Settings.totalSlotsByType` เดิมได้ โดย `settings.ts` รวมค่าจากสอง store ให้ · migrate ค่ารุ่นเก่าจาก `settings.totalSlotsByType` ผ่าน `store.ts` · จำนวนช่องที่ใช้ในผังยังคำนวณจาก `useParkingLayout()` แยกกัน
       - ฟังก์ชันที่คำนวณจากผัง (เช่น `slotCounts` · `freeByType` · `paymentRows` · ตัวจัดอันดับ Heat Map) ต้องรับ `buildings` เป็น parameter แล้วให้ client component ส่งค่าจาก `useParkingLayout()` เข้ามา · โมดูลฝั่ง server ห้าม import `parking-layout-store.ts` (เป็น client module)
+      - ตัวเลขสรุปของหน้ารายงาน (KPI · กราฟ · heat grid · อันดับ) ต้อง **คำนวณจาก sessions / payments / ผัง** ผ่านฟังก์ชันใน `_components/` ของหน้านั้น (`dashboard-stats.ts` · `financial-live-data.ts` · `activity-stats.ts` · `heat-data.ts`) โดยใช้นาฬิกา demo (`useDemoNow()` · เวลาของเครื่อง) · **ห้ามเพิ่ม fixture ตัวเลขสำเร็จรูป** และห้ามอ่านรายการ seed ตรง ๆ ในหน้า (ใช้ `useAllSessions()` · `usePayments()` · `useParkingLayout()`)
       - ตัวตรวจ session ฝั่ง browser (`sessions-store.ts`) รับช่องที่อยู่ในผังที่แก้หรือใน seed เพื่อให้การลบช่องไม่ทำให้ sessions ถูก reset · ข้อมูลความร้อนของ Heat Map เป็น seed ของชั้น `b1` เท่านั้น
     - อ่านครั้งแรกถ้ายังไม่มี key ให้ใช้ seed แล้วเขียนกลับ
     - ครอบทุกการอ่าน / เขียนด้วย `try/catch` และ fallback เป็น in-memory เมื่อ storage เต็มหรือถูกปิด
@@ -241,7 +242,7 @@ Release: PR `dev` → `main` → ทดสอบผ่าน → merge → `git 
 - [ ] ไม่มีการเรียก `localStorage` / `sessionStorage` นอก `src/db/store.ts` (ยกเว้น key `autoparking:v1:theme` ที่ `next-themes` เขียนเอง)
 - [ ] `sessionId` ใหม่สร้างผ่าน `newSessionId()` เท่านั้น ไม่ได้สร้างใน render
 - [ ] เปิดหน้าแล้วไม่มี hydration warning ใน console
-- [ ] ทดสอบหลังกด `resetStore()` แล้วข้อมูลกลับเป็น seed ตรงกับเฟรม Figma
+- [ ] ทดสอบหลังกด `resetStore()` แล้วข้อมูลกลับเป็น seed (ข้อมูลตัวอย่างใน JSON) · ตัวเลขสรุปของหน้ารายงานคำนวณจาก sessions / payments จึงไม่ต้องตรงกับเฟรม Figma
 - [ ] ข้อมูลใน localStorage ที่ถูกแก้ผิดรูปแบบ ไม่ทำให้หน้าพัง
 - [ ] หน้าลูกค้า: ทดสอบครบทุกกรณี
   - ทะเบียน + จังหวัดตรงกัน → ไป 17.3 ทันที · ไม่พบ → 17.2 · ทะเบียนตรงแต่จังหวัดต่าง → ไม่พบ (17.2) · จังหวัดค้นไม่เจอใน dropdown → 17.15 · ปุ่มค้นหากดไม่ได้ถ้ายังไม่เลือกจังหวัด
