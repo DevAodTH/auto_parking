@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * Store จำนวนช่องสูงสุดที่ผู้ดูแลกำหนดแยกตามประเภทช่องจอด
+ * key ของโดเมนมาจาก SLOT_CAPACITIES_DOMAIN (autoparking:v1:slot-capacities)
+ * เมื่อเปิดครั้งแรกจะใช้ seed; ถ้าพบข้อมูลรุ่นเก่าที่เคยอยู่ใน Settings จะย้ายผ่าน
+ * legacyField โดย createStore() ใน src/db/store.ts แล้วตรวจด้วย isSlotCapacities
+ */
 import { useSyncExternalStore } from "react";
 import { createStore } from "@/db/store";
 import { getSlotCapacitySeed, isSlotCapacities, LEGACY_SLOT_CAPACITIES, SLOT_CAPACITIES_DOMAIN, type SlotCapacities } from "./slot-capacities";

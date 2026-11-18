@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * Store ของ SVG ไอคอนประเภทช่องจอดที่ผู้ดูแลเพิ่มเอง
+ * ค่าตั้งต้นเป็นรายการว่าง; รายการที่บันทึกอยู่ใน key autoparking:v1:slot-icons
+ * createStore() เป็นผู้จัดการ localStorage และ fallback ส่วนฟังก์ชันด้านล่าง
+ * ตรวจข้อมูลและ sanitize SVG ก่อน persist; component ห้ามเขียน browser storage เอง
+ */
 import { useSyncExternalStore } from "react";
 import { createStore } from "@/db/store";
 import { newSessionId } from "@/utils/id";
@@ -16,10 +22,14 @@ export function isCustomSlotIconList(value: unknown): value is readonly CustomSl
       new Set(value.map((icon) => icon.id)).size === value.length && new Set(value.map((icon) => icon.name.trim().toLocaleLowerCase())).size === value.length;
   } catch { return false; }
 }
+/** Store แยกจาก slot-types เพราะ SVG payload มีขนาดและวงจรแก้ไขของตัวเอง */
 const store = createStore<readonly CustomSlotIcon[]>({ domain: "slot-icons", seed: [], validate: isCustomSlotIconList });
+/** อ่านข้อมูลที่บันทึกล่าสุดทันที ใช้ใน event handler ที่กำลังแก้รายการ */
 export const getCustomSlotIcons = () => store.getFresh();
+/** Hook สำหรับคลังไอคอน; React จะ render ใหม่เมื่อมีการบันทึกจากแท็บใดแท็บหนึ่ง */
 export function useCustomSlotIcons() { return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot); }
 
+/** เพิ่มหรือแทนไอคอนเดิม; คืน object ที่บันทึกแล้วให้ UI ใช้ทำ Audit/ปิด dialog */
 export function saveCustomSlotIcon(input: Omit<CustomSlotIcon, "id">, id?: string): CustomSlotIcon {
   const icons = store.getFresh();
   if (id && !icons.some((icon) => icon.id === id)) throw new Error("ไม่พบไอคอนที่ต้องการแก้ไข");

@@ -1,5 +1,12 @@
 "use client";
 
+/**
+ * Actions ของ Demo ที่สร้าง session รถเข้า คำนวณยอด mock จ่าย QR และบันทึกเวลาออก
+ * อ่านค่าล่าสุดจาก Settings/Session/Payment stores ก่อนทำรายการ เพื่อรองรับการเปลี่ยน
+ * ข้อมูลจากแท็บอื่น; การบันทึกจริงมอบให้ createSession/updateSession/recordMockPayment
+ * ซึ่ง persist ผ่าน domain stores ใน localStorage ตามกติกากลาง ไม่แตะ storage ในไฟล์นี้
+ * Demo นี้เป็นข้อมูลจำลอง ไม่เรียกกล้อง ไม้กั้น หรือ payment gateway จริง
+ */
 import { THAI_PROVINCES } from "@/components/functions";
 import { pickDemoParkingSlot } from "@/db/floors/demo-parking-store";
 import { slotTypePreference } from "@/db/floors/demo-slot-match";
