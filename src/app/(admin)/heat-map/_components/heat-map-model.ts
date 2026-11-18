@@ -1,13 +1,40 @@
-import type { Building, Floor } from "@/db/floors/floors";
-import {
-  getAverageStayMinutes,
-  getHeatMap,
-  getSlotRate,
-  HEAT_MAP_PERIODS,
-  type HeatMapData,
-  type HeatMapPeriod,
-  type HeatMetric,
-} from "@/db/reports/reports";
+import type { Building, Floor, Slot } from "@/db/floors/floors";
+
+export const HEAT_MAP_PERIODS = ["7d", "30d", "90d"] as const;
+export type HeatMapPeriod = (typeof HEAT_MAP_PERIODS)[number];
+
+/** `rate` is the percent of the hours of the period a slot was used, to one decimal. */
+export type HeatSlot = { count: number; hours: number; rate: number };
+type Range = { min: number; max: number };
+
+/** The "selected slot" card: the numbers of one slot and the visits that started in each hour 00–23. */
+export type HeatPanel = {
+  count: number;
+  hours: number;
+  ratePct: number;
+  /** Average stay per visit in minutes over the cars that left; null when none has left. */
+  avgStayMin: number | null;
+  startHours: readonly number[];
+};
+
+/** The heat data of one floor and one period: a value for every slot of the floor. */
+export type HeatMapData = {
+  header: string;
+  total: number;
+  /** The range of each metric over the slots of the floor; it sets the colours. */
+  legend: { count: Range; hours: Range; rate: Range };
+  slots: Readonly<Record<string, HeatSlot>>;
+  panels: Readonly<Record<string, HeatPanel>>;
+};
+
+export type HeatMetric = "count" | "hours" | "rate";
+export type HeatQuery = {
+  /** Default "count". */
+  metric?: HeatMetric;
+  /** Slot-type id from slot-types.json (the type filter), e.g. "ev". */
+  type?: string;
+};
+export type RankedSlot = { id: string; type: string; value: number };
 
 /** Everything the page keeps in the URL (`?building=&floor=&period=&metric=&type=&slot=`). */
 export type HeatState = {
@@ -58,20 +85,19 @@ export function parseHeatQuery(params: RawParams, buildings: readonly Building[]
   return { buildingId: building.id, floorName: floor.name, period, metric, type, slot };
 }
 
-/** Heat data is seed data for floor b1, keyed by slot id; no other floor shows it, and an empty floor has none. */
-export function heatDataFor(floor: Floor, period: HeatMapPeriod): HeatMapData | null {
-  return floor.id === "b1" && floor.slots.length > 0 ? getHeatMap(period) : null;
-}
-
 /** The type filter in effect: null when the layout no longer has a slot of that type on the shown floor. */
 export function effectiveType(type: string | null, onFloor: Record<string, number>): string | null {
   return type !== null && onFloor[type] ? type : null;
 }
 
-/** The slot of the floor that Figma shows selected first: the first one that has a detail card. */
-export function defaultSlotId(floor: Floor, data: HeatMapData | null): string | null {
-  if (!data) return null;
-  return floor.slots.find((s) => s.id in data.panels)?.id ?? null;
+/** The slot opened in the detail card when none is chosen: the most used one of the floor, the first one when none was used. */
+export function defaultSlotId(floor: Floor, data: HeatMapData): string | null {
+  let best: { id: string; count: number } | null = null;
+  for (const slot of floor.slots) {
+    const count = data.slots[slot.id]?.count ?? 0;
+    if (best === null || count > best.count) best = { id: slot.id, count };
+  }
+  return best?.id ?? null;
 }
 
 /** Heat level 1–6: the legend range cut into six equal steps. */
@@ -103,38 +129,76 @@ export function formatStay(minutes: number): string {
 export type SlotStats = {
   count: number;
   hours: number;
-  /** `exact` indicates a one-decimal value is available for display. */
-  rate: { pct: number; exact: boolean };
+  /** Percent, to one decimal. */
+  rate: number;
+  /** Minutes per visit over the cars that left; null when none has left. */
   avgStayMin: number | null;
 };
 
-/** Metrics shown in the detail card and hover tooltip; slots missing from the seed default to zero. */
-export function getSlotStats(period: HeatMapPeriod, slotId: string, merged?: HeatMapData | null): SlotStats {
-  const data = merged ?? getHeatMap(period);
-  const slot = data?.slots[slotId];
-  const panel = data?.panels[slotId];
-  // No heat data at all: a slot added in the layout editor shows 0 for each metric.
-  if (!slot && !panel) {
-    return {
-      count: 0,
-      hours: 0,
-      rate: { pct: 0, exact: false },
-      avgStayMin: getAverageStayMinutes(period, slotId, data),
-    };
-  }
-  const rate = panel
-    ? { pct: panel.ratePct, exact: true }
-    : getSlotRate(slotId, period, data) ?? { pct: 0, exact: false };
+/** The numbers of one slot for the card and the hover; a slot the data does not hold (added in the layout editor) is zero. */
+export function getSlotStats(data: HeatMapData, slotId: string): SlotStats {
+  const slot = data.slots[slotId];
   return {
-    count: slot?.count ?? panel?.count ?? 0,
-    hours: panel?.hours ?? slot?.hours ?? 0,
-    rate,
-    avgStayMin: getAverageStayMinutes(period, slotId, data),
+    count: slot?.count ?? 0,
+    hours: slot?.hours ?? 0,
+    rate: slot?.rate ?? 0,
+    avgStayMin: data.panels[slotId]?.avgStayMin ?? null,
   };
 }
 
-export function formatRate(rate: { pct: number; exact: boolean }): string {
-  return `${rate.exact ? rate.pct.toFixed(1) : rate.pct}%`;
+export const formatRate = (rate: number): string => `${rate.toFixed(1)}%`;
+
+// ---------------------------------------------------------------------------
+// Rankings of the slots of a floor by one metric
+// ---------------------------------------------------------------------------
+
+const SLOT_ROWS = ["A", "B", "C", "D"] as const;
+
+/**
+ * The given slots that match the query, most used first. Ties keep slot-id order. A slot with no data (for example one
+ * added in the layout editor) counts as 0.
+ */
+function ranked(data: HeatMapData, slots: readonly Slot[], { metric = "count", type }: HeatQuery = {}): RankedSlot[] {
+  const out: RankedSlot[] = [];
+  for (const s of slots) {
+    if (type !== undefined && s.type !== type) continue;
+    out.push({ id: s.id, type: s.type, value: data.slots[s.id]?.[metric] ?? 0 });
+  }
+  return out.sort((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1));
+}
+
+/** The "ใช้บ่อยที่สุด" list (default 6). */
+export function mostUsedSlots(data: HeatMapData, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
+  return ranked(data, slots, query).slice(0, query.limit ?? 6);
+}
+
+/** The "ใช้น้อยที่สุด" list (default 5): the tail of the ranking, least used first. */
+export function leastUsedSlots(data: HeatMapData, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
+  return ranked(data, slots, query).slice(-(query.limit ?? 5)).reverse();
+}
+
+export type RowAverage = { row: string; slots: number; mean: number; average: number };
+
+/** "ค่าเฉลี่ยตามแถว": slot count, exact mean and the mean rounded half up. */
+export function getRowAverages(data: HeatMapData, slots: readonly Slot[], query: HeatQuery = {}): RowAverage[] {
+  const list = ranked(data, slots, query);
+  return SLOT_ROWS.map((row) => {
+    const values = list.filter((s) => s.id.startsWith(`${row}-`)).map((s) => s.value);
+    const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+    return { row, slots: values.length, mean, average: Math.round(mean) };
+  });
+}
+
+/** "อันดับ n / N": the position in the ranked list. `null` when the slot is outside the query. */
+export function getSlotRank(
+  data: HeatMapData,
+  slotId: string,
+  slots: readonly Slot[],
+  query: HeatQuery = {},
+): { rank: number; of: number } | null {
+  const list = ranked(data, slots, query);
+  const index = list.findIndex((s) => s.id === slotId);
+  return index < 0 ? null : { rank: index + 1, of: list.length };
 }
 
 /** "ชั้น B1 · 30 วัน" scope text shared by the export toast, the audit entry and the sheet. */

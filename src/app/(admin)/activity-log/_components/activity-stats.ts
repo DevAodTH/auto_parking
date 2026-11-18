@@ -1,7 +1,7 @@
 import { ACTIVITY_DAYS, ACTIVITY_VEHICLE_TYPES, type ActivityVehicleType } from "@/db/reports/reports";
 import { SEED_NOW } from "@/db/clock/demo-clock";
-import { shiftDate } from "@/db/reports/live";
 import type { Session, VehicleType } from "@/db/sessions/sessions";
+import { shiftDate } from "@/utils/thai-date";
 
 // Everything the Activity Log page shows is derived here, so the view only draws. All of it is computed from the cars
 // (the seed and the live ones alike), so the KPIs, the charts and the summary table always add up to the rows of the table.

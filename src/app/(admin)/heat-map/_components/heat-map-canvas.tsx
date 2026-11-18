@@ -5,11 +5,10 @@ import { useState, type KeyboardEvent } from "react";
 
 import type { Floor, LayoutObject } from "@/db/floors/floors";
 import { PIXELS_PER_METRE } from "@/db/floors/layout-geometry";
-import type { HeatMapData, HeatMapPeriod, HeatMetric } from "@/db/reports/reports";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 
-import { formatMetric, formatRate, formatStay, getSlotStats, heatLevel, slotValue } from "./heat-map-model";
+import { formatMetric, formatRate, formatStay, getSlotStats, heatLevel, slotValue, type HeatMapData, type HeatMetric } from "./heat-map-model";
 import { slotTypeOf } from "./slot-type-chip";
 
 // Written out in full so Tailwind sees every class.
@@ -103,7 +102,6 @@ type Hover = { id: string; x: number; y: number; below: boolean };
 
 export function HeatMapCanvas({
   floor,
-  period,
   data,
   metric,
   type,
@@ -111,7 +109,6 @@ export function HeatMapCanvas({
   onSelect,
 }: {
   floor: Floor;
-  period: HeatMapPeriod;
   data: HeatMapData;
   metric: HeatMetric;
   /** Slot-type id the map is narrowed to, or null. Other slots are dimmed. */
@@ -121,12 +118,12 @@ export function HeatMapCanvas({
 }) {
   const slotTypes = useSlotTypes();
   const [hover, setHover] = useState<Hover | null>(null);
-  const range = data.legend[metric] ?? data.legend.count;
+  const range = data.legend[metric];
   const W = px(floor.width);
   const H = px(floor.length);
   const selected = floor.slots.find((s) => s.id === selectedId);
   const hovered = hover ? floor.slots.find((s) => s.id === hover.id) : undefined;
-  const stats = hover ? getSlotStats(period, hover.id, data) : null;
+  const stats = hover ? getSlotStats(data, hover.id) : null;
 
   const objects = (kind: LayoutObject["kind"]) => floor.objects.filter((o) => o.kind === kind);
   const keyDown = (id: string) => (e: KeyboardEvent) => {
