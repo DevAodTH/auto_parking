@@ -15,6 +15,8 @@ const LEVELS = [
 const level = (value: number, peak: number) => (peak <= 0 ? 0 : Math.min(LEVELS.length - 1, Math.floor((value * LEVELS.length) / peak)));
 
 const pad = (n: number) => String(n).padStart(2, "0");
+/** A whole number as it is, a fraction to one decimal ("3" · "0.4"). */
+const show = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
 
 export function HeatLegend() {
   return (
@@ -53,13 +55,13 @@ export function HeatGrid({ grid }: { grid: Summary["heatGrid"] }) {
               <span
                 key={hour}
                 role="cell"
-                title={`${day} ${pad(hour)}:00–${pad(hour)}:59 · เฉลี่ย ${value} คัน`}
+                title={`${day} ${pad(hour)}:00–${pad(hour)}:59 · เฉลี่ย ${show(value)} คัน`}
                 className={cn(
                   "grid h-7 place-items-center rounded-sm text-caption font-medium tabular-nums",
                   LEVELS[level(value, peak)],
                 )}
               >
-                {value}
+                {show(value)}
               </span>
             ))}
           </div>
