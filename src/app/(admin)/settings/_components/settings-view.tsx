@@ -1,5 +1,8 @@
 "use client";
 
+import "bootstrap/dist/css/bootstrap-grid.min.css";
+import "bootstrap-icons/font/bootstrap-icons.css";
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -68,8 +71,8 @@ export function SettingsView({
 
   // ส่วน JSX ทำหน้าที่แสดงแท็บที่ได้รับอนุญาตและเนื้อหาของแท็บที่เลือก
   return (
-    <main className="flex min-w-0 flex-col gap-5">
-      <header className="flex flex-col gap-1">
+    <main className="row g-0 flex min-w-0 flex-col gap-5">
+      <header className="col-12 flex flex-col gap-1">
         <h1 className="text-h1 font-bold text-fg">System Settings</h1>
         <p className="text-body text-fg-2">
           Admin เห็นเฉพาะแท็บที่ได้รับสิทธิ์ · การเปลี่ยนแปลงทั้งหมดถูกบันทึกลง Audit Logs
@@ -77,7 +80,7 @@ export function SettingsView({
       </header>
 
       {/* แสดงเฉพาะรายการแท็บที่ Server ยืนยันแล้วว่าผู้ใช้แก้ไขได้ */}
-      <div className="flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist" aria-label="System Settings">
+      <div className="col-12 flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist" aria-label="System Settings">
         {allowedTabs.map(({ id, label }) => {
           // ใช้สถานะนี้กำหนดสีและ accessibility state ของปุ่ม
           const selected = id === activeTab;
@@ -108,7 +111,7 @@ export function SettingsView({
 
       {/* Render เฉพาะ panel ของแท็บปัจจุบัน เพื่อไม่ให้ฟอร์มอื่นแสดงพร้อมกัน */}
       {activeTab === "branch" && (
-        <div id="settings-panel-branch" role="tabpanel" aria-labelledby="settings-tab-branch">
+        <div className="col-12" id="settings-panel-branch" role="tabpanel" aria-labelledby="settings-tab-branch">
           <BranchSettingsTab
             {...actorData}
             onSaved={() => showSaved("บันทึกข้อมูลสาขาแล้ว")}
@@ -117,13 +120,13 @@ export function SettingsView({
       )}
       {/* แท็บประเภทช่องจอดรวมการจัดการอาคารและประเภทช่องจอดไว้ด้วยกัน */}
       {activeTab === "slot-types" && (
-        <div id="settings-panel-slot-types" role="tabpanel" aria-labelledby="settings-tab-slot-types">
+        <div className="col-12" id="settings-panel-slot-types" role="tabpanel" aria-labelledby="settings-tab-slot-types">
           <SlotTypesSettingsTab {...actorData} onSaved={showSaved} />
         </div>
       )}
       {/* แท็บค่าจอดจัดการราคาตั้งต้น ราคาแยกอาคาร และเงื่อนไขการชำระ */}
       {activeTab === "fees" && (
-        <div id="settings-panel-fees" role="tabpanel" aria-labelledby="settings-tab-fees">
+        <div className="col-12" id="settings-panel-fees" role="tabpanel" aria-labelledby="settings-tab-fees">
           <FeeSettingsTab
             {...actorData}
             onSaved={() => showSaved("บันทึกค่าจอดและการชำระเงินแล้ว")}

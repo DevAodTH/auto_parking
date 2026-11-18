@@ -58,7 +58,7 @@ export function pasteSelection(floor: Floor, slots: readonly Slot[], types: read
     const type = types.find((item) => item.id === source.type);
     if (!type) return { floor, ids: [] };
     const id = nextSlotId(next, source.id.replace(/-\d+$/, ""));
-    const copy: Slot = { ...source, id, width: type.width, length: type.length, status: "unknown", note: undefined };
+    const copy: Slot = { ...source, id, width: type.width, length: type.length, status: "unknown", note: undefined, demoClaimId: undefined };
     next = { ...next, slots: [...next.slots, copy] }; ids.push(id);
   }
   const copies = findCopyPlacement(floor, next.slots.slice(floor.slots.length), snap);

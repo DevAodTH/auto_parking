@@ -30,6 +30,13 @@ export function useSlotTypes(): readonly SlotType[] {
 }
 export const subscribeSlotTypes = store.subscribe;
 
+/** คลังไอคอนเปลี่ยนชื่อ/สี: ประเภทที่อ้างไอคอนเดียวกันต้องเปลี่ยนตาม โดยคง ID/ขนาด/จำนวนช่อง */
+export function syncSlotIconMetadata(iconId: string, name: string, color: string): void {
+  const types = store.getFresh();
+  if (!types.some((type) => type.icon === iconId)) return;
+  store.set(types.map((type) => type.icon === iconId ? { ...type, name, color } : type));
+}
+
 // เพิ่มประเภทใหม่ด้วย ID สุ่ม เพื่อไม่ชนกับ seed หรือประเภทที่ผู้ใช้เพิ่มไว้แล้ว
 export function addSlotType(
   input: Omit<SlotType, "id">,

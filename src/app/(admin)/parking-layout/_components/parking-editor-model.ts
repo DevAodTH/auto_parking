@@ -139,6 +139,7 @@ export function duplicateSlot(floor: Floor, id: string, snap = true): Floor {
     ...position,
     status: "unknown",
     note: undefined,
+    demoClaimId: undefined,
   };
   const copies = findCopyPlacement(floor, [duplicate], snap);
   return copies ? { ...floor, slots: [...floor.slots, ...copies] } : floor;

@@ -1,25 +1,18 @@
 "use client";
 
 import {
-  Accessibility,
-  Bike,
-  Car,
   Copy,
   Cpu,
-  Crown,
   Info,
   RotateCw,
   RotateCcw,
-  SquareParking,
   Trash2,
-  Truck,
   X,
-  Zap,
-  type LucideIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
 import { Card } from "@/components/tailgrids/core/card";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { Input } from "@/components/tailgrids/core/input";
@@ -32,15 +25,6 @@ import { ParkingSelect } from "./parking-select";
 import { GRID_SIZE_METRES, gridCells } from "./parking-grid";
 import { MAX_SLOT_ID_LENGTH } from "@/db/floors/layout-settings";
 
-const TYPE_ICONS: Record<string, LucideIcon> = {
-  car: Car,
-  zap: Zap,
-  accessibility: Accessibility,
-  crown: Crown,
-  truck: Truck,
-  bike: Bike,
-  parking: SquareParking,
-};
 
 export function SlotEditorPanel({
   floor,
@@ -148,7 +132,7 @@ export function SlotEditorPanel({
             options={slotTypes.map((type) => ({ id: type.id, label: type.name }))}
             value={slot.type}
             onChange={(type) => onUpdate({ type })}
-            icon={TYPE_ICONS[slotType?.icon ?? "parking"] ?? SquareParking}
+            leading={<SlotIcon icon={slotType?.icon ?? "parking"} size={16} className="text-fg-2" aria-hidden />}
             className={cn("w-full")}
           />
         </div>

@@ -1,7 +1,9 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
-
+/**
+ * Customer frame 17.7: ผลชำระสำเร็จจาก Payment record ที่ PayCheckoutView อ่านจาก payments store
+ * session/เลขอ้างอิง/ยอด/เวลา/กำหนดออกทั้งหมดส่งผ่าน props; component นี้ไม่เขียน DB เพิ่ม
+ */
 import { Button } from "@/components/tailgrids/core/button";
 import { DetailRow, formatMoney } from "@/components/functions";
 import type { Session } from "@/db/sessions/sessions";
@@ -17,20 +19,20 @@ export function PaymentSuccessView({
   showExitReminder,
   onHome,
 }: {
-  session: Session;
-  amount: number;
-  paymentTime: string;
-  paymentReference: string;
-  exitDeadline: string;
-  graceMinutes: number;
-  showExitReminder: boolean;
-  onHome: () => void;
+  session: Session; // รถที่ผูกกับ payment ที่เพิ่งบันทึก
+  amount: number; // ยอดจากรายการ payment ปัจจุบันหรือ checkout
+  paymentTime: string; // เวลาที่ checkout จัดรูปแบบจากเวลาจ่ายใน store
+  paymentReference: string; // reference จาก payment store
+  exitDeadline: string; // เวลาที่ต้องออกภายใน grace period
+  graceMinutes: number; // ค่าผ่อนผันจาก Settings สำหรับข้อความเตือน
+  showExitReminder: boolean; // true เมื่อรถยังอยู่ในลานและควรแสดงกำหนดเวลาออก
+  onHome: () => void; // callback กลับไปหน้าเริ่มค้นหาทะเบียน
 }) {
   return (
     <main className="flex flex-1 flex-col gap-5 px-5 pb-6 pt-8">
       <section className="flex flex-col items-center gap-3 text-center">
         <span className="grid size-22 place-items-center rounded-full bg-success-soft text-success">
-          <CheckCircle2 size={54} aria-hidden />
+          <i className="bi bi-check-circle-fill text-kpi leading-none" aria-hidden="true" />
         </span>
         <h2 className="text-h1 font-bold text-success">ชำระเงินเรียบร้อย</h2>
         {showExitReminder && (

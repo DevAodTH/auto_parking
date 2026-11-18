@@ -1,13 +1,18 @@
-import { KioskScreenShell, KioskWaitingPanel } from "../kiosk-screen-shell";
+/**
+ * หน้าเริ่มต้นทางออกก่อนเลือก operate flow ตาม Figma 16
+ * ไม่มีรายการรถหรือการอ่าน DB; ปุ่มใน KioskWaitingPanel นำไปหน้าเลือก session ที่ยังจอด
+ */
+import { EntryScreenShell } from "../entry/entry-screen-shell";
+import { KioskWaitingPanel } from "../kiosk-screen-shell";
 
 export function ExitWaitingView({ now }: { now: Date }) {
   return (
-    <KioskScreenShell mode="exit" step="waiting" now={now}>
+    <EntryScreenShell now={now} mode="exit" status="waiting">
       <KioskWaitingPanel
         title="ยังไม่มีรถที่ทางออก"
         description="กดลูกศรเพื่อเลือกรถที่ยังจอดอยู่"
-        nextHref="/kiosk/exit?step=edit"
+        nextHref="/kiosk/exit?mode=operate&step=edit"
       />
-    </KioskScreenShell>
+    </EntryScreenShell>
   );
 }

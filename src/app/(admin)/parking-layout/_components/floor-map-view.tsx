@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  Accessibility, ArrowRight, ArrowUpDown, Bike, Car, Crown, DoorOpen,
-  LogIn, LogOut, SquareParking, Truck, X, Zap, type LucideIcon,
+  ArrowRight, ArrowUpDown, DoorOpen, LogIn, LogOut, X,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
 import type { Floor, LayoutObject, Slot, SlotStatus } from "@/db/floors/floors";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
@@ -20,10 +20,6 @@ import { COLLISION_ERROR, newSlotCollision, sameGeometry } from "@/db/floors/lay
 const UNIT = PIXELS_PER_METRE;
 const px = (metres: number) => metres * UNIT;
 const GRID_SIZE = px(GRID_SIZE_METRES);
-const ICONS: Record<string, LucideIcon> = {
-  car: Car, zap: Zap, accessibility: Accessibility, crown: Crown,
-  truck: Truck, bike: Bike, parking: SquareParking,
-};
 const STATUS: Record<SlotStatus, { label: string; shape: string; icon: string }> = {
   free: { label: "ว่าง", shape: "fill-slot-available-soft stroke-slot-available", icon: "text-slot-available" },
   occupied: { label: "ไม่ว่าง", shape: "fill-slot-occupied-soft stroke-slot-occupied", icon: "text-slot-occupied" },
@@ -314,7 +310,6 @@ export function FloorMapView({
           const w = px(slot.width);
           const h = px(slot.length);
           const type = slotTypes.find((item) => item.id === slot.type);
-          const Icon = ICONS[type?.icon ?? "car"] ?? Car;
           const status = STATUS[slot.status];
           const muted = slot.status === "disabled" || slot.status === "unknown";
           const dimmed = (types.length > 0 && !types.includes(slot.type)) || (statuses.length > 0 && !statuses.includes(slot.status));
@@ -338,7 +333,7 @@ export function FloorMapView({
                 className={cn("text-micro font-semibold tabular-nums", muted ? "fill-fg-2" : "fill-fg")}>
                 {slot.id.length > Math.max(3, Math.floor((w - 6) / 6)) ? `${slot.id.slice(0, Math.max(2, Math.floor((w - 6) / 6) - 1))}…` : slot.id}
               </text>
-              <Icon x={x + w / 2 - 9} y={y + h / 2 + 1} size={18} aria-hidden className={status.icon} />
+              <SlotIcon icon={type?.icon ?? "car"} x={x + w / 2 - 9} y={y + h / 2 + 1} size={18} aria-hidden className={status.icon} />
               {(highlighted.includes(slot.id) || invalidIds.includes(slot.id)) && (
                 <rect x={x - 3} y={y - 3} width={w + 6} height={h + 6} rx={6} strokeWidth={2}
                   strokeDasharray={invalidIds.includes(slot.id) ? "4 3" : undefined}
