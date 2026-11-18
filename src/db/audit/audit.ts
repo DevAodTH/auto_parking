@@ -146,9 +146,15 @@ function newId(): string {
   return `#AL-${pad(n % 100000, 5)}`;
 }
 
-/** Prepend an entry to the audit log. Call only from event handlers. */
+/**
+ * How many entries the app keeps in this browser. The audit log is the one store that grows without a limit (it gets
+ * an entry for every admin action, payment and export), so the oldest are dropped past this. The Figma seed is not counted.
+ */
+export const AUDIT_MAX_STORED = 1_000;
+
+/** Prepend an entry to the audit log (keeping the newest AUDIT_MAX_STORED). Call only from event handlers. */
 export function audit(entry: Omit<AuditEntry, "id" | "time">, now: Date = new Date()): AuditEntry {
   const full: AuditEntry = Object.freeze({ ...entry, id: newId(), time: formatTime(now) });
-  store.set([full, ...store.get()]);
+  store.set([full, ...store.get()].slice(0, AUDIT_MAX_STORED));
   return full;
 }
