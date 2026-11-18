@@ -112,6 +112,11 @@ export function usePayments(): readonly Payment[] {
 }
 
 // บันทึกผลการชำระจำลองจาก Customer หรือ Kiosk แล้วอัปเดต session และ Audit
+/** อ่านรายการชำระล่าสุดจาก storage ใช้ใน event handler ที่ต้องเห็นรายการจากอีกแท็บทันที */
+export function getFreshStoredPayments(): readonly Payment[] {
+  return store.getFresh();
+}
+
 export function recordMockPayment(input: {
   sessionId: string; // ID รถที่ payment ต้องผูกอยู่ด้วย
   amount: number; // ยอดธุรกรรมที่จะบันทึกและบวกเข้า fee ของ session
@@ -120,6 +125,7 @@ export function recordMockPayment(input: {
   reference?: string; // reference ที่ flow มีอยู่แล้ว; ไม่ระบุจะสร้างใหม่
   paidAt?: Date; // เวลาธุรกรรม; ใช้เวลาปัจจุบันเมื่อไม่ส่งมา
   source?: "customer" | "kiosk"; // ใช้ระบุ actor/page/device ใน Audit Log
+  audit?: boolean; // false = ไม่ลง Audit Log (Kiosk Demo) ค่าเริ่มต้นลง Audit
 }): Payment {
   // ถ้า caller ไม่ระบุช่องทางให้ใช้ QR; bank ID ใช้เฉพาะ method=bank
   const method = input.method ?? "qr";
@@ -134,8 +140,6 @@ export function recordMockPayment(input: {
 
   // ตรวจว่ารถพร้อมอยู่ใน runtime session ก่อนอัปเดตยอดสะสม
   const session = ensureCustomerSession(input.sessionId);
-  // fee บน session เป็นยอดชำระสะสม; เพิ่มด้วยจำนวนเงินของธุรกรรมใหม่นี้
-  updateSession(input.sessionId, { fee: (session.fee ?? 0) + input.amount });
   // เก็บเวลาจ่ายเป็น local string ตาม schema ที่ใช้ใน JSON และ store
   const payment: Payment = Object.freeze({
     ref,
@@ -147,15 +151,18 @@ export function recordMockPayment(input: {
   });
   // วางธุรกรรมล่าสุดไว้ต้นรายการเพื่อให้หน้าที่อ่านข้อมูลแสดงรายการใหม่ก่อน
   const next = [payment, ...store.get()];
-  // ตรวจ schema พร้อม session runtime ก่อน persist; error ถูกส่งกลับให้ผู้เรียกเห็น
-  if (!isPaymentList(next, getStoredSessions())) {
+  // ตรวจก่อนแตะ session: รายการ seed ของ Customer อ้าง session ใน customer seed ซึ่งไม่อยู่ใน store sessions
+  // จึงต้องใช้ชุด session เดียวกับตัวตรวจของ store (customer seed + runtime) ไม่เช่นนั้นจ่ายเงินไม่ได้เลย
+  if (!isPaymentList(next, [...getCustomerSessions(), ...getStoredSessions()])) {
     throw new Error("Cannot save an invalid payment");
   }
+  // fee บน session เป็นยอดชำระสะสม; เพิ่มเมื่อรายการผ่านการตรวจแล้วเท่านั้น
+  updateSession(input.sessionId, { fee: (session.fee ?? 0) + input.amount });
   // เขียนผ่าน store กลางเพื่อให้บันทึกและแจ้ง subscriber ตามรูปแบบเดียวกัน
   store.set(next);
   // แยกผู้กระทำ/หน้า/อุปกรณ์ใน Audit ตามจุดที่เริ่มการชำระ
   const fromKiosk = input.source === "kiosk";
-  audit({
+  if (input.audit !== false) audit({
     ip: "127.0.0.1",
     actor: fromKiosk ? "ระบบ" : "ลูกค้า",
     role: null,

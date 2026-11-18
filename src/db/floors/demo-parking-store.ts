@@ -6,15 +6,24 @@ import { newSessionId } from "@/utils/id";
 
 type Claim = NonNullable<Session["demoParking"]>;
 
-export function claimDemoParkingSlot(): Claim {
+/**
+ * Occupies one free slot at random. With `typePreference` (slot type ids, best first) only the first type that
+ * still has a free slot is used; without it any free slot may be taken.
+ */
+export function claimDemoParkingSlot(typePreference?: readonly string[]): Claim {
   const layout = getLatestParkingLayout();
-  const available = layout.flatMap((building) => building.floors.flatMap((floor) =>
+  const free = layout.flatMap((building) => building.floors.flatMap((floor) =>
     floor.slots.filter((slot) => slot.status === "free" && !slot.demoClaimId)
-      .map((slot) => ({ buildingId: building.id, floorId: floor.id, slotId: slot.id })),
+      .map((slot) => ({ buildingId: building.id, floorId: floor.id, slotId: slot.id, type: slot.type })),
   ));
-  if (!available.length) throw new Error("ไม่มีช่องจอดว่าง กรุณาเพิ่มช่องว่างใน Parking Layout ก่อน");
+  const available = typePreference
+    ? typePreference.map((type) => free.filter((slot) => slot.type === type)).find((group) => group.length > 0) ?? []
+    : free;
+  if (!available.length) throw new Error(typePreference ? "ไม่มีช่องจอดว่างที่เหมาะกับรถประเภทนี้ กรุณาเลือกประเภทรถอื่นหรือเพิ่มช่องว่างใน Parking Layout" : "ไม่มีช่องจอดว่าง กรุณาเพิ่มช่องว่างใน Parking Layout ก่อน");
   const random = crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000;
-  const claim = { ...available[Math.floor(random * available.length)], claimId: newSessionId() };
+  const { type: _type, ...spot } = available[Math.floor(random * available.length)];
+  void _type;
+  const claim = { ...spot, claimId: newSessionId() };
   const next = layout.map((building) => ({ ...building, floors: building.floors.map((floor) => ({
     ...floor,
     slots: floor.slots.map((slot) => building.id === claim.buildingId && floor.id === claim.floorId && slot.id === claim.slotId

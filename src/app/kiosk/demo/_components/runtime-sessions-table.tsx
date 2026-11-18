@@ -31,13 +31,14 @@ export function RuntimeSessionsTable({ sessions }: { sessions: readonly Session[
             <table className="w-full text-left text-body text-fg">
               <caption className="sr-only">รายการรถ Runtime และสถานะการจอด</caption>
               <thead className="bg-subtle text-label text-fg-2">
-                <tr>{["ทะเบียนรถ", "จังหวัด", "ช่องจอด", "เวลาเข้า", "เวลาออก", "สถานะ"].map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-3 font-medium">{label}</th>)}</tr>
+                <tr>{["ทะเบียนรถ", "จังหวัด", "ประเภทรถ", "ช่องจอด", "เวลาเข้า", "เวลาออก", "สถานะ"].map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-3 font-medium">{label}</th>)}</tr>
               </thead>
               <tbody>
                 {rows.map((session) => (
                   <tr key={session.id} className="border-t border-line">
                     <th scope="row" className="whitespace-nowrap px-5 py-4 font-semibold tabular-nums">{session.plate}</th>
                     <td className="whitespace-nowrap px-5 py-4">{session.province}</td>
+                    <td className="whitespace-nowrap px-5 py-4">{session.vehicleType ?? "ไม่ระบุ"}</td>
                     <td className="whitespace-nowrap px-5 py-4 tabular-nums">{session.slot ?? "ยังไม่ระบุ"}</td>
                     <td className="whitespace-nowrap px-5 py-4 tabular-nums">{session.entryAt}</td>
                     <td className={cn("whitespace-nowrap px-5 py-4 tabular-nums", session.exitAt === null && "text-fg-3")}>{session.exitAt ?? "ยังไม่ออก"}</td>

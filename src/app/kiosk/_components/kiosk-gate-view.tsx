@@ -30,6 +30,7 @@ import { ExitEditView } from "./exit/exit-edit-view";
 import { ExitSavedView } from "./exit/exit-saved-view";
 import { ExitWaitingView } from "./exit/exit-waiting-view";
 import type { KioskStep } from "./kiosk-screen-shell";
+import { normalizePlate } from "@/utils/plate";
 
 // จำกัด step จาก query ให้ตรงกับหน้าที่ KioskGateView แสดงได้
 function getStep(value: string): KioskStep {
@@ -262,8 +263,6 @@ export function KioskGateView({
     const entryStamp = stamp(parsedEntryTime);
     const exitStamp = stamp(parsedExitTime);
     // normalize ใช้ตรวจว่าทะเบียนเดียวกันในจังหวัดเดียวกันมี visit ทับช่วงนี้หรือไม่
-    const normalizePlate = (value: string) =>
-      value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
     // กันข้อมูล session ผิด timeline เมื่อแก้เวลาเข้า/ออกย้อนหลังในฟอร์มจำลอง
     const overlapsAnotherVisit = sessions.some(
       (session) =>
