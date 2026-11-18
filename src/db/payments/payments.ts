@@ -4,10 +4,10 @@
  * โมดูลนี้ตรวจ schema, สร้างเลขอ้างอิง และคำนวณสถานะจ่ายของ session
  */
 import { BANKS } from "@/db/banks/banks";
-import { getCustomerSessions } from "@/db/customer/customer";
 import { getSessions } from "@/db/sessions/sessions";
 import type { Session } from "@/db/sessions/sessions";
 import data from "./payments.json";
+import { SEED_SHIFT_DAYS, shiftPayments } from "@/db/clock/seed-shift";
 
 // รูปแบบรายการชำระทั้ง seed และ mock ที่สร้างระหว่างใช้งาน
 export type Payment = {
@@ -116,7 +116,7 @@ function isPayment(v: unknown, sessions: readonly Session[]): v is Payment {
 // ตรวจทั้ง array รวม reference ที่ไม่ซ้ำ; โดยปกติรวม session จาก seed ทั้งสองฝั่ง
 export function isPaymentList(
   value: unknown,
-  sessions: readonly Session[] = [...getCustomerSessions(), ...getSessions()],
+  sessions: readonly Session[] = getSessions(),
 ): value is readonly Payment[] {
   return (
     // ทุกแถวต้องผ่าน schema และอ้างถึง session ที่มีอยู่
@@ -145,7 +145,7 @@ export function loadPayments(input: unknown): readonly Payment[] {
 }
 
 // Seed ที่ตรวจแล้ว; ใช้สำหรับข้อมูลเริ่มต้นที่อ่านได้อย่างเดียว
-const PAYMENTS: readonly Payment[] = loadPayments(data);
+const PAYMENTS: readonly Payment[] = loadPayments(shiftPayments(data as readonly Payment[], SEED_SHIFT_DAYS));
 
 // คืน seed เท่านั้น; รายการที่เพิ่มระหว่างใช้งานให้อ่านผ่าน usePayments()
 export function getPayments(): readonly Payment[] {

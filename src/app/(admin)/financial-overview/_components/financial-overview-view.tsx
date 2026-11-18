@@ -43,7 +43,7 @@ import {
   type FinancialSlotType,
 } from "@/db/reports/reports";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
-import { useAllSessions } from "@/db/sessions/all-sessions";
+import { useSessions } from "@/db/sessions/sessions-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt } from "@/utils/format";
@@ -84,7 +84,7 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   const slotTypes = useSlotTypes();
   const buildings = useParkingLayout();
   const paymentsData = usePayments();
-  const sessionList = useAllSessions();
+  const sessionList = useSessions();
   const now = useDemoNow();
   const today = now.slice(0, 10);
   // The day of the first payment bounds the periods (and the first slice of a month or a year).

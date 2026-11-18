@@ -29,7 +29,7 @@ import { audit } from "@/db/audit/audit";
 import { exportActivityInfo } from "@/db/audit/audit-actions";
 import { ACTIVITY_VEHICLE_TYPES } from "@/db/reports/reports";
 import { useDemoNow } from "@/db/clock/use-demo-now";
-import { useAllSessions } from "@/db/sessions/all-sessions";
+import { useSessions } from "@/db/sessions/sessions-store";
 import type { Session } from "@/db/sessions/sessions";
 import { cn } from "@/utils/cn";
 
@@ -132,7 +132,7 @@ export function ActivityLogView({ criteria, page, today }: { criteria: Criteria;
   const [exportToast, setExportToast] = useState({ open: false, done: false, description: "" });
 
   const now = useDemoNow();
-  const filtered = filterSessions(useAllSessions(), criteria);
+  const filtered = filterSessions(useSessions(), criteria);
   const summary = computeSummary(filtered, criteria);
   const total = filtered.length;
   const rows = sortSessions(filtered, order);

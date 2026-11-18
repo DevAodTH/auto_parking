@@ -6,10 +6,9 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PaySessionCheckoutView } from "../_components/pay-session-checkout-view";
-import { getCustomerSessions } from "@/db/customer/customer";
-import { isParked } from "@/db/sessions/sessions";
+import { getSessions, isParked } from "@/db/sessions/sessions";
 
-// รถที่เกิดระหว่างใช้งานได้ ID UUID; seed จาก customer-sessions ใช้ ID แบบ sess_customer_...
+// รถที่เกิดระหว่างใช้งานได้ ID UUID; seed ใช้ ID แบบ sess_NNN หรือ sess_customer_NNN
 const RUNTIME_SESSION_ID_PATTERN =
   /^sess_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -30,7 +29,7 @@ async function CheckoutPageContent({
   const vehicleId = Array.isArray(query.vehicle)
     ? query.vehicle[0]
     : query.vehicle;
-  const seededSession = getCustomerSessions().find(
+  const seededSession = getSessions().find(
     (session) => session.id === vehicleId,
   );
 

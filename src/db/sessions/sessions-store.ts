@@ -2,18 +2,17 @@
 
 /**
  * Runtime store ของ session ที่เกิด/แก้ระหว่าง demo ใน Customer และ Kiosk ทางออก
- * ค่าเริ่มต้นมาจาก sessions.json; Customer seed ถูกรวมไว้ตรวจความถูกต้อง แต่ไม่ได้เขียนทับ seed
+ * ค่าเริ่มต้นมาจาก seed ใน sessions.ts (sessions.json ที่เลื่อนวันแล้ว); Customer seed ถูกรวมไว้ตรวจความถูกต้อง แต่ไม่ได้เขียนทับ seed
  * createStore("sessions") จัดการ localStorage, validation และการ sync ข้ามแท็บ
  */
 import { useMemo, useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
 import { newSessionId } from "@/utils/id";
-import { getCustomerSessions } from "@/db/customer/customer";
 import { getFloors, hasSlot } from "@/db/floors/floors";
 import { getParkingLayout } from "@/db/floors/parking-layout-store";
-import data from "./sessions.json";
-import { createSessionListValidator, loadSessions } from "./session-schema";
+import { createSessionListValidator } from "./session-schema";
+import { getSessions } from "./sessions";
 import type { Session } from "./session-schema";
 import { releaseDemoParkingSlot } from "@/db/floors/demo-parking-store";
 
@@ -26,16 +25,10 @@ const validateStoredSessions = createSessionListValidator(
 );
 
 function isStoredSessionList(value: unknown): value is readonly Session[] {
-  if (!validateStoredSessions(value)) return false;
-  // IDs ใน runtime ถูกนำออกก่อนรวม customer seed เพื่อไม่ปฏิเสธ seed ที่มี ID ซ้ำ
-  const storedIds = new Set(value.map((session) => session.id));
-  const customerSeed = getCustomerSessions().filter(
-    (session) => !storedIds.has(session.id),
-  );
-  return validateStoredSessions([...customerSeed, ...value]);
+  return validateStoredSessions(value);
 }
 
-const SEED = loadSessions(data);
+const SEED = getSessions();
 // ใช้แยก seed ออกจาก runtime ใน useRuntimeSessions() โดยไม่แก้ seed ที่เก็บใน store
 const SEED_SESSION_IDS = new Set(SEED.map((session) => session.id));
 const store = createStore<readonly Session[]>({
@@ -51,26 +44,6 @@ export function getStoredSessions(): readonly Session[] {
 /** อ่าน storage ล่าสุดก่อนคำสั่ง Demo เผื่อ event จากอีกแท็บยังมาไม่ถึง */
 export function getFreshStoredSessions(): readonly Session[] {
   return store.getFresh();
-}
-
-export function ensureCustomerSession(sessionId: string): Session {
-  // คืน runtime ที่มีอยู่ก่อน; ป้องกันเพิ่ม seed ซ้ำเมื่อหลาย flow อ้าง session เดียวกัน
-  // อ่านจาก storage ล่าสุดก่อนเขียนทุกครั้ง เพื่อไม่ทับสิ่งที่อีกแท็บเพิ่งบันทึก (event ของอีกแท็บมาช้ากว่า)
-  const stored = store.getFresh();
-  const existing = stored.find((session) => session.id === sessionId);
-  if (existing) return existing;
-
-  const seededSession = getCustomerSessions().find(
-    (session) => session.id === sessionId,
-  );
-  if (!seededSession) {
-    throw new Error(`Parking session ${sessionId} does not exist`);
-  }
-
-  const next = [...stored, seededSession];
-  if (!isStoredSessionList(next)) throw new Error("Cannot save an invalid parking session");
-  store.set(next);
-  return seededSession;
 }
 
 export function useSessions(): readonly Session[] {

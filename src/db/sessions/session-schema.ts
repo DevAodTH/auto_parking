@@ -1,6 +1,6 @@
 /**
  * สัญญาข้อมูล session รถที่ใช้ร่วมกันระหว่าง seed, Customer และ Kiosk ทางออก
- * sessions.json และ customer-sessions.json ถูกตรวจด้วย schema นี้ก่อนส่งให้ UI/store
+ * sessions.json ถูกตรวจด้วย schema นี้ก่อนส่งให้ UI/store
  * การตรวจช่องจอดรับ slotKnown เป็น parameter เพื่อเลือก seed layout หรือ layout ที่ผู้ดูแลบันทึก
  */
 import { getFloors, hasSlot } from "@/db/floors/floors";

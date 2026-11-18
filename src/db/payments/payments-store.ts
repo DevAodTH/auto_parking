@@ -9,30 +9,28 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { audit } from "@/db/audit/audit";
-import { getCustomerSessions } from "@/db/customer/customer";
 import { createStore } from "@/db/store";
 import {
-  ensureCustomerSession,
+  getFreshStoredSessions,
   getStoredSessions,
   updateSession,
 } from "@/db/sessions/sessions-store";
-import data from "./payments.json";
 import {
+  getPayments,
   isPaymentList,
-  loadPayments,
   nextPaymentReference,
   type Payment,
 } from "./payments";
 
 // ตรวจ seed ครั้งเดียวตอนโหลด module; store ใช้ชุดนี้เมื่อยังไม่มีข้อมูล runtime
-const SEED = loadPayments(data);
+const SEED = getPayments();
 // Store เป็นเจ้าของรายการชำระที่เกิดระหว่าง demo และ sync ผ่าน localStorage กลาง
 const store = createStore<readonly Payment[]>({
   domain: "payments",
   seed: SEED,
   // รวม session runtime ด้วย เพราะ payment ใหม่อาจชี้ไปยัง session ที่เพิ่งสร้าง
   validate: (value): value is readonly Payment[] =>
-    isPaymentList(value, [...getCustomerSessions(), ...getStoredSessions()]),
+    isPaymentList(value, getStoredSessions()),
 });
 
 // ปรับ reference legacy หรือ reference ซ้ำให้เป็นเลขมาตรฐานแบบไม่ชนกันรายวัน
@@ -141,7 +139,8 @@ export function recordMockPayment(input: {
   if (existing) return existing;
 
   // ตรวจว่ารถพร้อมอยู่ใน runtime session ก่อนอัปเดตยอดสะสม
-  const session = ensureCustomerSession(input.sessionId);
+  const session = getFreshStoredSessions().find((item) => item.id === input.sessionId);
+  if (!session) throw new Error(`Parking session ${input.sessionId} does not exist`);
   // เก็บเวลาจ่ายเป็น local string ตาม schema ที่ใช้ใน JSON และ store
   const payment: Payment = Object.freeze({
     ref,
@@ -155,7 +154,7 @@ export function recordMockPayment(input: {
   const next = [payment, ...store.getFresh()];
   // ตรวจก่อนแตะ session: รายการ seed ของ Customer อ้าง session ใน customer seed ซึ่งไม่อยู่ใน store sessions
   // จึงต้องใช้ชุด session เดียวกับตัวตรวจของ store (customer seed + runtime) ไม่เช่นนั้นจ่ายเงินไม่ได้เลย
-  if (!isPaymentList(next, [...getCustomerSessions(), ...getStoredSessions()])) {
+  if (!isPaymentList(next, getStoredSessions())) {
     throw new Error("Cannot save an invalid payment");
   }
   // fee บน session เป็นยอดชำระสะสม; เพิ่มเมื่อรายการผ่านการตรวจแล้วเท่านั้น

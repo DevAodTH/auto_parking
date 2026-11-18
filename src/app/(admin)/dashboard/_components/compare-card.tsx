@@ -18,7 +18,7 @@ import { SegmentedControl } from "@/components/tailgrids/core/segmented-control"
 import { useDemoNow } from "@/db/clock/use-demo-now";
 import { usePayments } from "@/db/payments/payments-store";
 import { ACTIVITY_VEHICLE_TYPES, type ActivityVehicleType } from "@/db/reports/reports";
-import { useAllSessions } from "@/db/sessions/all-sessions";
+import { useSessions } from "@/db/sessions/sessions-store";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt, formatMinutes, signed } from "@/utils/format";
 import { shiftDate, shortDate } from "@/utils/thai-date";
@@ -96,7 +96,7 @@ export function CompareCard() {
   // null = the default range, the 7 days that end today; it follows the day.
   const [picked, setPicked] = useState<DateRange | null>(null);
   const today = useDemoNow().slice(0, 10);
-  const sessions = useAllSessions();
+  const sessions = useSessions();
   const payments = usePayments();
   const dataEnd = parseDate(today);
   const range: DateRange = picked ?? { start: parseDate(shiftDate(today, -6)), end: dataEnd };
