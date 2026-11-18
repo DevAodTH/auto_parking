@@ -4,7 +4,8 @@ import { Clock3 } from "lucide-react";
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
 import type { Session } from "@/db/sessions/sessions";
-import { KioskBackLink, KioskScreenShell } from "../kiosk-screen-shell";
+import { EntryScreenShell } from "../entry/entry-screen-shell";
+import { KioskBackLink } from "../kiosk-screen-shell";
 
 function QrPattern({ reference }: { reference: string }) {
   const size = 29;
@@ -59,6 +60,7 @@ function QrPattern({ reference }: { reference: string }) {
 
 export function ExitEditView({
   now,
+  status,
   parkedSessions,
   selectedSession,
   onSessionChange,
@@ -74,6 +76,7 @@ export function ExitEditView({
   onSubmit,
 }: {
   now: Date;
+  status: "waiting" | "detected" | "unpaid" | "paid";
   parkedSessions: readonly Session[];
   selectedSession: Session | null;
   onSessionChange: (id: string) => void;
@@ -89,15 +92,15 @@ export function ExitEditView({
   onSubmit: FormEventHandler<HTMLFormElement>;
 }) {
   return (
-    <KioskScreenShell
-      mode="exit"
-      step="edit"
+    <EntryScreenShell
       now={now}
-      plate={selectedSession?.plate ?? ""}
+      mode="exit"
+      status={status}
+      plate={selectedSession?.plate}
     >
       <form
         onSubmit={onSubmit}
-        className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
+        className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6"
       >
         <div>
           <h2 className="text-title font-bold text-fg">ตรวจสอบข้อมูลรถออก</h2>
@@ -170,7 +173,7 @@ export function ExitEditView({
         {error && <p role="alert" className="text-body text-danger">{error}</p>}
 
         <div className="mt-2 flex items-center justify-between gap-3">
-          <KioskBackLink href="/kiosk/exit" />
+          <KioskBackLink href="/kiosk/exit?mode=operate" />
           <Button
             type="submit"
             disabled={isSaving || !selectedSession}
@@ -180,6 +183,6 @@ export function ExitEditView({
           </Button>
         </div>
       </form>
-    </KioskScreenShell>
+    </EntryScreenShell>
   );
 }

@@ -138,8 +138,9 @@ export function KioskGateView({
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [exitWasPaid, setExitWasPaid] = useState(false);
+  const [exitedPlate, setExitedPlate] = useState<string>();
   const step = getStep(initialStep);
-  const route = "/kiosk/exit";
+  const route = "/kiosk/exit?mode=operate";
 
   const parkedSessions = useMemo(
     () =>
@@ -185,6 +186,13 @@ export function KioskGateView({
         )
       : 0;
   const needsPayment = paymentStatus === "unpaid" && exitAmount > 0;
+  const exitScreenStatus = !selectedSession
+    ? "waiting"
+    : needsPayment
+      ? "unpaid"
+      : paymentStatus === "paid"
+        ? "paid"
+        : "detected";
   const paymentMessage = needsPayment
     ? "ยังไม่ได้ชำระ หรือเกินเวลาออกที่กำหนด"
     : paymentStatus === "paid"
@@ -197,7 +205,7 @@ export function KioskGateView({
   }
 
   function goToSaved() {
-    router.push(`${route}?step=saved`);
+    router.push(`${route}&step=saved`);
   }
 
   function saveExit() {
@@ -256,6 +264,7 @@ export function KioskGateView({
         exitAt: exitStamp,
         exitGate: GATES[0],
       });
+      setExitedPlate(exited.plate);
       audit({
         ip: "127.0.0.1",
         actor: "ระบบ",
@@ -291,6 +300,7 @@ export function KioskGateView({
     setExitTime(dateTimeInput(now));
     setError("");
     setExitWasPaid(false);
+    setExitedPlate(undefined);
   }
 
   if (step === "waiting") {
@@ -301,6 +311,7 @@ export function KioskGateView({
     return (
       <ExitEditView
         now={clock}
+        status={exitScreenStatus}
         parkedSessions={parkedSessions}
         selectedSession={selectedSession}
         onSessionChange={(id) => {
@@ -324,5 +335,12 @@ export function KioskGateView({
     );
   }
 
-  return <ExitSavedView now={clock} wasPaid={exitWasPaid} onReset={resetForm} />;
+  return (
+    <ExitSavedView
+      now={clock}
+      wasPaid={exitWasPaid}
+      plate={exitedPlate}
+      onReset={resetForm}
+    />
+  );
 }

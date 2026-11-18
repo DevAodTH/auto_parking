@@ -4,7 +4,7 @@ import { EntryScreenShell } from "./entry-screen-shell";
 
 /**
  * ตัวอย่างสถานะทางเข้าเพิ่มเติมสำหรับ EntryPreviewView
- * รับเวลาแสดงผลจาก preview และใช้ KioskScreenShell ร่วมกับ state อ่านป้าย/ที่จอดเต็ม
+ * รับเวลาแสดงผลจาก preview และใช้ EntryScreenShell ร่วมกับ state อ่านป้าย/ที่จอดเต็ม
  * ไม่มีการอ่านกล้อง คำนวณค่าจอด หรือเขียนข้อมูล
  */
 export function EntryReadingView({ now }: { now: Date }) {

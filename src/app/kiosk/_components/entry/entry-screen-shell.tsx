@@ -11,14 +11,27 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { siteConfig } from "@/config/site";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { useSettings } from "@/db/settings/settings";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
+import { cn } from "@/utils/cn";
+
+import demoCar from "../../assets/demo-car.png";
+import { useKioskCompactViewport } from "../use-kiosk-compact-viewport";
 
 type EntryFrameStatus = "waiting" | "reading" | "detected" | "failed" | "full";
+type GateMode = "entry" | "exit";
+type GateFrameStatus =
+  | EntryFrameStatus
+  | "unpaid"
+  | "paid"
+  | "already-paid"
+  | "saved";
 
 const MONTHS = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
@@ -42,12 +55,16 @@ const TYPE_COLORS: Record<string, string> = {
   "type-vip": "text-type-vip",
 };
 
-const CAMERA_MESSAGES: Record<EntryFrameStatus, string> = {
+const CAMERA_MESSAGES: Record<GateFrameStatus, string> = {
   waiting: "รอรถเข้าจอดหน้าป้าย",
   reading: "กำลังอ่านป้ายทะเบียน...",
   detected: "อ่านทะเบียนสำเร็จ · 97%",
   failed: "อ่านทะเบียนไม่สำเร็จ · 38%",
   full: "ตรวจพบรถ · รอช่องจอดว่าง",
+  unpaid: "มียอดค้างชำระ",
+  paid: "ชำระเงินสำเร็จ · ไม้กั้นกำลังเปิด",
+  "already-paid": "ชำระแล้ว · ผ่านได้เลย",
+  saved: "บันทึกเวลาออกแล้ว · ไม้กั้นกำลังเปิด",
 };
 
 function pad(value: number): string {
@@ -66,37 +83,87 @@ function formatTimestamp(date: Date): string {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-function CameraFeed({ now, status }: { now: Date; status: EntryFrameStatus }) {
+function PlateScanFrame({ status }: { status: Exclude<GateFrameStatus, "waiting"> }) {
+  const colorClass =
+    status === "failed"
+      ? "text-danger"
+      : status === "reading" || status === "full"
+        ? "text-warning"
+        : "text-success";
+  const cornerClass = "absolute size-6 border-current";
+
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-2/3 aspect-video w-1/4 -translate-x-1/2 -translate-y-1/2"
+    >
+      <span className={cn(cornerClass, "left-0 top-0 border-l-4 border-t-4", colorClass)} />
+      <span className={cn(cornerClass, "right-0 top-0 border-r-4 border-t-4", colorClass)} />
+      <span className={cn(cornerClass, "bottom-0 left-0 border-b-4 border-l-4", colorClass)} />
+      <span className={cn(cornerClass, "bottom-0 right-0 border-b-4 border-r-4", colorClass)} />
+      {status === "reading" && (
+        <span className="absolute inset-x-2 top-1/2 h-0.5 animate-pulse bg-warning" />
+      )}
+    </div>
+  );
+}
+
+function CameraFeed({
+  now,
+  status,
+  mode,
+  compact,
+}: {
+  now: Date;
+  status: GateFrameStatus;
+  mode: GateMode;
+  compact: boolean;
+}) {
   return (
     <div
       role="img"
-      aria-label="ภาพจำลองกล้อง CCTV ทางเข้า"
-      className="relative aspect-video w-full overflow-hidden rounded-2xl bg-fg"
+      aria-label={`ภาพจำลองกล้อง CCTV ${mode === "entry" ? "ทางเข้า" : "ทางออก"}`}
+      className="relative aspect-video w-11/12 self-center overflow-hidden rounded-2xl bg-fg"
+      style={compact ? { width: "min(91.666667%, calc(177.777778dvh - 720px))" } : undefined}
     >
-      <div className="absolute inset-0 bg-fg" />
-      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-map-wall" />
-      <div className="absolute inset-x-0 bottom-0 h-1/4 bg-map-pillar" />
-      <CarFront
-        size={64}
-        className="absolute bottom-1/4 left-1/2 -translate-x-1/2 text-surface"
-        aria-hidden
-      />
+      {status === "waiting" ? (
+        <>
+          <div className="absolute inset-0 bg-fg" />
+          <div className="absolute inset-x-0 bottom-0 h-2/5 bg-map-wall" />
+          <div className="absolute inset-x-0 bottom-0 h-1/4 bg-map-pillar" />
+        </>
+      ) : (
+        <>
+          <Image
+            src={demoCar}
+            alt=""
+            fill
+            sizes="(min-width: 1280px) 60vw, 100vw"
+            className="object-contain"
+          />
+          <PlateScanFrame status={status} />
+        </>
+      )}
       <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 rounded-full bg-fg px-3 py-1.5 text-control font-medium text-on-primary">
           <span className="size-2 rounded-full bg-danger" />
-          LIVE · CAM-ENTRY-01
+          LIVE · CAM-{mode === "entry" ? "ENTRY" : "EXIT"}-01
         </span>
         <span className="rounded-full bg-fg px-3 py-1.5 text-control tabular-nums text-on-primary">
           {formatTimestamp(now)}
         </span>
       </div>
-      <div className="absolute inset-x-0 top-7 flex justify-center">
-        <span className="rounded-lg bg-success px-6 py-2 text-lead font-semibold text-on-primary">
-          ENTRANCE · ทางเข้า
+      {mode === "entry" && (
+        <div className="absolute inset-x-0 top-7 flex justify-center">
+          <span className="rounded-lg bg-success px-6 py-2 text-lead font-semibold text-on-primary">
+            ENTRANCE · ทางเข้า
+          </span>
+        </div>
+      )}
+      <div className="absolute inset-x-4 bottom-4 flex justify-center">
+        <span className="max-w-full truncate rounded-full bg-fg px-3 py-1 text-control font-medium text-on-primary">
+          {mode === "exit" && status === "waiting" ? "รอรถเข้าจุดอ่านป้าย" : CAMERA_MESSAGES[status]}
         </span>
-      </div>
-      <div className="absolute bottom-1/3 left-1/2 max-w-full -translate-x-1/2 truncate rounded-full bg-fg px-3 py-1 text-control font-medium text-on-primary">
-        {CAMERA_MESSAGES[status]}
       </div>
     </div>
   );
@@ -105,19 +172,40 @@ function CameraFeed({ now, status }: { now: Date; status: EntryFrameStatus }) {
 function RecognitionSummary({
   now,
   status,
+  mode,
+  plate,
+  compact,
 }: {
   now: Date;
-  status: EntryFrameStatus;
+  status: GateFrameStatus;
+  mode: GateMode;
+  plate?: string;
+  compact: boolean;
 }) {
-  const read = status === "detected" || status === "full";
+  const read =
+    status === "detected" ||
+    status === "full" ||
+    status === "unpaid" ||
+    status === "paid" ||
+    status === "already-paid" ||
+    status === "saved";
   const failed = status === "failed";
   const reading = status === "reading";
-  const plateLabel = read ? "ผบ 9371" : failed ? "อ่านไม่สำเร็จ" : reading ? "กำลังอ่าน..." : "รอรถ";
+  const plateLabel = read
+    ? plate ?? (mode === "entry" ? "ผบ 9371" : "ผบ 9370")
+    : failed
+      ? "อ่านไม่สำเร็จ"
+      : reading
+        ? "กำลังอ่าน..."
+        : "รอรถ";
   const confidence = read ? "97%" : failed ? "38%" : reading ? "กำลังอ่าน" : "รออ่าน";
   const progressClass = read ? "w-full bg-success" : failed ? "w-1/2 bg-danger" : "w-0";
 
   return (
-    <section className="grid min-h-24 grid-cols-1 items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 sm:grid-cols-3 sm:gap-6">
+    <section className={cn(
+      "grid min-h-24 grid-cols-1 items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 sm:grid-cols-3 sm:gap-6",
+      compact && "min-h-20 gap-2 px-4 py-3 sm:gap-4",
+    )}>
       <div className="min-w-0">
         <p className="text-control text-fg-3">ทะเบียนที่อ่านได้ (AI)</p>
         <p className={`mt-1 truncate text-title font-semibold tabular-nums ${failed ? "text-danger" : "text-fg"}`}>
@@ -145,49 +233,101 @@ function RecognitionSummary({
   );
 }
 
-function SlotAvailability() {
+function SlotAvailability({ status, compact }: { status: EntryFrameStatus; compact: boolean }) {
   const settings = useSettings();
   const buildings = useParkingLayout();
+  const parkingLots = useParkingLotTypes();
   const slotTypes = useSlotTypes();
-  const floors = buildings.flatMap((building) => building.floors);
-  const floor =
-    floors.find((item) => item.id.toLocaleLowerCase() === "b1") ??
-    floors.find((item) => item.slots.length > 0);
-  const slots = floor?.slots ?? [];
-  const freeCount = slots.filter((slot) => slot.status === "free").length;
-  const counts = slotTypes
-    .map((type) => {
-      const typeSlots = slots.filter((slot) => slot.type === type.id);
-      return {
-        ...type,
-        free: typeSlots.filter((slot) => slot.status === "free").length,
-        total: settings.totalSlotsByType[type.id] ?? typeSlots.length,
-      };
-    })
-    .filter((type) => type.total > 0 || type.free > 0);
-  const totalCount = counts.reduce((total, type) => total + type.total, 0);
+  const slotCounts = new Map<string, { free: number; total: number }>();
+
+  for (const building of buildings) {
+    for (const floor of building.floors) {
+      for (const slot of floor.slots) {
+        const counts = slotCounts.get(slot.type) ?? { free: 0, total: 0 };
+        counts.total += 1;
+        if (slot.status === "free") counts.free += 1;
+        slotCounts.set(slot.type, counts);
+      }
+    }
+  }
+
+  const lotSummaries = parkingLots.map((parkingLot, index) => {
+    const types = slotTypes
+      .filter(
+        (type) =>
+          type.parkingLotTypeId === parkingLot.id ||
+          (type.parkingLotTypeId === undefined && index === 0),
+      )
+      .map((type) => {
+        const counts = slotCounts.get(type.id);
+        return {
+          ...type,
+          free: counts?.free ?? 0,
+          total: settings.totalSlotsByType[type.id] ?? counts?.total ?? 0,
+        };
+      });
+
+    return {
+      ...parkingLot,
+      types,
+      free: types.reduce((total, type) => total + type.free, 0),
+      total: types.reduce((total, type) => total + type.total, 0),
+      hourlyRate:
+        settings.pricePerHourByParkingLotType[parkingLot.id] ?? settings.pricePerHour,
+    };
+  });
 
   return (
-    <section className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
-      <div>
-        <p className="text-control text-fg-3">ช่องว่างที่จอดได้ (จากเซนเซอร์)</p>
-        <p className="mt-1 text-kpi font-bold tabular-nums text-success">
-          {freeCount}
-          <span className="ml-2 text-control font-normal text-fg-3">/ {totalCount} ช่อง</span>
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {counts.map((type) => {
-          const Icon = TYPE_ICONS[type.icon] ?? CarFront;
-          const colorClass = TYPE_COLORS[type.color] ?? "text-fg-2";
+    <section className={cn(
+      "flex min-w-0 flex-col gap-2 rounded-2xl border border-line bg-surface px-4 py-3",
+      compact && "gap-1 px-3 py-2",
+    )}>
+      <p className="text-control text-fg-3">ช่องว่างที่จอดได้ (จากเซนเซอร์)</p>
+      <div className={cn("flex min-w-0 flex-col gap-2", compact && "gap-1")}>
+        {lotSummaries.map((parkingLot) => {
+          const hourlyRate = new Intl.NumberFormat("th-TH", {
+            maximumFractionDigits: 2,
+          }).format(parkingLot.hourlyRate);
+
           return (
             <div
-              key={type.id}
-              className="inline-flex items-center gap-2 rounded-lg border border-line bg-page px-3 py-2"
+              key={parkingLot.id}
+              className={cn(
+                "flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-page px-3 py-2",
+                compact && "gap-2 py-1",
+              )}
             >
-              <Icon size={16} className={colorClass} aria-hidden />
-              <span className="text-control text-fg-2">{type.name}</span>
-              <span className="text-control font-semibold tabular-nums text-fg">{type.free}</span>
+              <div className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1", compact && "gap-x-2 gap-y-0")}>
+                <p className="text-control font-semibold text-fg">{parkingLot.name}</p>
+                <p className="text-title font-bold tabular-nums text-success">
+                  {parkingLot.free}
+                  <span className="ml-1 text-control font-normal text-fg-3">
+                    / {parkingLot.total} ช่อง
+                  </span>
+                </p>
+                <p className="text-label tabular-nums text-fg-2">{hourlyRate} บาท/ชม.</p>
+              </div>
+              <div className={cn("flex flex-wrap gap-2", compact && "gap-1")}>
+                {parkingLot.types.map((type) => {
+                  const Icon = TYPE_ICONS[type.icon] ?? CarFront;
+                  const colorClass = TYPE_COLORS[type.color] ?? "text-fg-2";
+
+                  return (
+                    <div
+                      key={type.id}
+                      className={cn("inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1", compact && "gap-1")}
+                    >
+                      {status !== "waiting" && (
+                        <Icon size={16} className={colorClass} aria-hidden />
+                      )}
+                      <span className="text-control text-fg-2">{type.name}</span>
+                      <span className="text-control font-semibold tabular-nums text-fg">
+                        {type.free}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}
@@ -199,14 +339,20 @@ function SlotAvailability() {
 export function EntryScreenShell({
   now,
   status,
+  mode = "entry",
+  plate,
   children,
 }: {
   now: Date;
-  status: EntryFrameStatus;
+  status: GateFrameStatus;
+  mode?: GateMode;
+  plate?: string;
   children: ReactNode;
 }) {
+  const isEntry = mode === "entry";
+  const isCompact = useKioskCompactViewport();
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-page text-fg">
+    <div className="grid h-full min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-page text-fg">
       <header className="flex h-20 shrink-0 items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3 sm:px-8 sm:py-4">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-on-primary sm:size-12">
@@ -214,7 +360,7 @@ export function EntryScreenShell({
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-h2 font-bold text-fg">{siteConfig.brandName}</h1>
-            <p className="truncate text-control text-fg-3">ทางเข้า · ประตู 1 (ชั้น B1)</p>
+            <p className="truncate text-control text-fg-3">{isEntry ? "ทางเข้า" : "ทางออก"} · ประตู 1 (ชั้น B1)</p>
           </div>
         </div>
         <div className="hidden items-center gap-6 sm:flex">
@@ -233,18 +379,27 @@ export function EntryScreenShell({
         </div>
       </header>
 
-      <main className="grid min-h-0 flex-1 grid-cols-1 content-start items-start gap-3 overflow-x-hidden overflow-y-auto p-3 sm:gap-4 sm:p-5 xl:grid-cols-5 xl:content-center xl:gap-6 xl:p-6 portrait:grid-cols-1 portrait:content-start">
-        <div className="flex min-w-0 flex-col gap-2 sm:gap-3 xl:col-span-3 xl:gap-4">
+      <main className="grid min-h-0 grid-cols-1 content-start items-start gap-3 overflow-x-hidden overflow-y-auto p-3 sm:gap-4 sm:p-5 xl:grid-cols-5 xl:gap-6 xl:px-6 xl:py-5 portrait:grid-cols-1 portrait:content-start">
+        <div className={cn(
+          "flex min-w-0 flex-col gap-2 sm:gap-3 xl:col-span-3 xl:gap-3",
+          isEntry && isCompact && "gap-2 sm:gap-2 xl:gap-2",
+        )}>
           <div className="flex items-center gap-2 text-control font-semibold text-fg">
             <Camera size={18} className="text-fg-3" aria-hidden />
-            กล้อง CCTV · ทางเข้า ประตู 1
+            กล้อง CCTV · {isEntry ? "ทางเข้า" : "ทางออก"} ประตู 1
             <span className="ml-auto text-control font-normal text-fg-3">วิดีโอสด · 1080p</span>
           </div>
-          <CameraFeed now={now} status={status} />
-          <RecognitionSummary now={now} status={status} />
-          <SlotAvailability />
+          <CameraFeed now={now} status={status} mode={mode} compact={isCompact} />
+          <RecognitionSummary
+            now={now}
+            status={status}
+            mode={mode}
+            plate={plate}
+            compact={isEntry && isCompact}
+          />
+          {isEntry && <SlotAvailability status={status as EntryFrameStatus} compact={isCompact} />}
         </div>
-        <section className="flex min-w-0 flex-col gap-3 sm:gap-4 xl:col-span-2">{children}</section>
+        <section className="flex min-w-0 flex-col gap-3 sm:gap-4 xl:col-span-2 xl:gap-3">{children}</section>
       </main>
     </div>
   );

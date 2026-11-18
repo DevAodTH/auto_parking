@@ -1,6 +1,6 @@
 "use client";
 
-import { CarFront, ScanLine, Timer } from "lucide-react";
+import { ScanLine, Timer } from "lucide-react";
 
 import { useSettings } from "@/db/settings/settings";
 
@@ -50,7 +50,7 @@ export function EntryWaitingView({ now }: { now: Date }) {
       </section>
 
       <section className="flex min-h-28 items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
-        <CarFront size={32} className="shrink-0 text-fg-3" aria-hidden />
+        <ScanLine size={32} className="shrink-0 text-fg-3" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="text-h3 font-semibold text-fg-2">ยินดีต้อนรับ</h2>
           <p className="mt-1 text-body text-fg-3">
