@@ -310,8 +310,8 @@ PM ต้องการ realtime จริง จึงยกเลิกทา
 | ID | งาน | ขนาด |
 |---|---|---|
 | P6-1 | Test matrix หลายแท็บ (ข้อ 7.2) | M |
-| P6-2 | ขนาดข้อมูล: sessions / audit โตขึ้นระหว่างเดโมยาว (≥ 500 รายการ) ต้องไม่ชนโควต้า localStorage (~5 MB) · ถ้าเกินให้ตัดรายการเก่า (กำหนดนโยบายกับ PM) และ `createStore` ต้องไม่ทำให้ UI พัง (มี fallback in-memory อยู่แล้ว) | M |
-| P6-3 | Performance: คำนวณ aggregate ใหม่ทุกครั้งที่ store เปลี่ยน — ต้องไม่เกิน 16 ms ที่ 500 sessions (ใช้ `useMemo` ตาม reference ของ store) | M |
+| P6-2 | ขนาดข้อมูล: sessions / audit โตขึ้นระหว่างเดโมยาว (≥ 500 รายการ) ต้องไม่ชนโควต้า localStorage (~5 MB) · ถ้าเกินให้ตัดรายการเก่า (กำหนดนโยบายกับ PM) และ `createStore` ต้องไม่ทำให้ UI พัง (มี fallback in-memory อยู่แล้ว) | M | · **สถานะ 18 พ.ย.: ทำแล้ว (PR chore/audit-cap-and-measures)** — เพดาน audit 1,000 รายการที่แอปเขียน (`AUDIT_MAX_STORED`) · sessions/payments ไม่ตัด (หลังสร้างรถ 1 คัน store ทั้ง origin ≈ 0.56 MB · test: เพิ่ม 3,000 คันและ audit เต็ม < 4 MB)
+| P6-3 | Performance: คำนวณ aggregate ใหม่ทุกครั้งที่ store เปลี่ยน — ต้องไม่เกิน 16 ms ที่ 500 sessions (ใช้ `useMemo` ตาม reference ของ store) | M | · **สถานะ 18 พ.ย.: ปิดด้วยการวัด** — ทุกการคำนวณรายงาน 0.1–2.2 ms ที่ 1,612 sessions (ตัวเลขใน README ข้อ 8) ผ่านเกณฑ์ ≤ 16 ms ไม่เพิ่ม memo
 | P6-4 | A11y: dialog ฟอร์มจำลอง (โฟกัสเข้า/ออก · `aria-invalid` · ข้อความ error อ่านได้) | S |
 | P6-5 | ตรวจธีมสว่าง/มืด + ขนาดจอทุกแบบ (เกณฑ์สำเร็จข้อ 5) | M |
 | P6-6 | อัปเดต README (ตาราง 6.x · ข้อ 8) · AGENTS · รายงาน Obsidian ต่อ branch | S |
