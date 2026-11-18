@@ -53,5 +53,4 @@ export const TYPE_COLOR: Record<ActivityVehicleType, { stroke: string; fill: str
   pickup: { stroke: "var(--pp-chart-3)", fill: "bg-chart-3" },
   hatchback: { stroke: "var(--pp-chart-4)", fill: "bg-chart-4" },
   van: { stroke: "var(--pp-chart-5)", fill: "bg-chart-5" },
-  ev: { stroke: "var(--pp-chart-6)", fill: "bg-chart-6" },
 };

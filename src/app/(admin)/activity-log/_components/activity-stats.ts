@@ -104,7 +104,6 @@ export const TYPE_ID: Record<VehicleType, ActivityVehicleType> = {
   Pickup: "pickup",
   Hatchback: "hatchback",
   "Van / MPV": "van",
-  "รถไฟฟ้า": "ev",
 };
 
 /** Series order and colour are fixed per type (DESIGN-STYLE 11); `dot` is a Tailwind class, `fill` the same colour for Recharts. */
@@ -114,7 +113,6 @@ export const TYPE_META: Record<ActivityVehicleType, { label: string; dot: string
   pickup: { label: "Pickup", dot: "bg-chart-3", fill: "var(--pp-chart-3)" },
   hatchback: { label: "Hatchback", dot: "bg-chart-4", fill: "var(--pp-chart-4)" },
   van: { label: "Van / MPV", dot: "bg-chart-5", fill: "var(--pp-chart-5)" },
-  ev: { label: "รถไฟฟ้า", dot: "bg-chart-6", fill: "var(--pp-chart-6)" },
 };
 
 // ---------------------------------------------------------------------------
@@ -218,7 +216,7 @@ export function computeSummary(rows: readonly Session[], c: Criteria): Summary {
   const daily = new Map<string, { date: string } & Record<ActivityVehicleType, number>>();
   for (let d = dayOf(c.from); d <= dayOf(c.to); d++) daily.set(dateOf(d), { date: dateOf(d), ...zero() });
   const perType = zero();
-  const stays: Record<ActivityVehicleType, number[]> = { sedan: [], suv: [], pickup: [], hatchback: [], van: [], ev: [] };
+  const stays: Record<ActivityVehicleType, number[]> = { sedan: [], suv: [], pickup: [], hatchback: [], van: [] };
 
   rows.forEach((s) => {
     if (s.vehicleType === null) return; // The camera did not classify it: counted in the KPIs, not in the type views.

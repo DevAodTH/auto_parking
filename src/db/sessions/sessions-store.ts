@@ -31,10 +31,17 @@ function isStoredSessionList(value: unknown): value is readonly Session[] {
 const SEED = getSessions();
 // ใช้แยก seed ออกจาก runtime ใน useRuntimeSessions() โดยไม่แก้ seed ที่เก็บใน store
 const SEED_SESSION_IDS = new Set(SEED.map((session) => session.id));
+/** Cars saved while "รถไฟฟ้า" was still a vehicle type load as Sedan; otherwise the whole saved list would be refused. */
+function migrateRemovedVehicleType(value: unknown): unknown {
+  if (!Array.isArray(value) || !value.some((item) => item?.vehicleType === "รถไฟฟ้า")) return value;
+  return value.map((item) => (item?.vehicleType === "รถไฟฟ้า" ? { ...item, vehicleType: "Sedan" } : item));
+}
+
 const store = createStore<readonly Session[]>({
   domain: "sessions",
   seed: SEED,
   validate: isStoredSessionList,
+  migrate: migrateRemovedVehicleType,
 });
 
 export function getStoredSessions(): readonly Session[] {

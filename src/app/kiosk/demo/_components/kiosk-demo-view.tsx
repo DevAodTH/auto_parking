@@ -23,7 +23,6 @@ import { RuntimeSessionsTable } from "./runtime-sessions-table";
 const selectClass = "h-14 w-full rounded-xl border border-line bg-surface px-4 text-lead text-fg focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus disabled:opacity-50";
 const labelClass = "flex flex-col gap-1.5 text-body font-medium text-fg";
 const buttonClass = "w-full hover:bg-primary";
-const DEMO_VEHICLE_TYPES = VEHICLE_TYPES.filter((type) => type !== "รถไฟฟ้า");
 
 /** `field` is the form field an error is about (when it is about one): it gets aria-invalid and the focus. */
 type Feedback = { kind: "success" | "error"; message: string; field?: DemoField } | null;
@@ -179,7 +178,7 @@ export function KioskDemoView() {
                 <label className={cn(labelClass)} htmlFor="demo-vehicle-type">ประเภทรถ
                   <select id="demo-vehicle-type" {...invalidProps(entryFeedback, "vehicleType", "demo-entry-feedback")} value={vehicleType} onChange={(event) => { setVehicleType(event.target.value); setEntryFeedback(null); }} className={cn(selectClass)} required>
                     <option value="">เลือกประเภทรถ</option>
-                    {DEMO_VEHICLE_TYPES.map((name) => <option key={name} value={name}>{name}</option>)}
+                    {VEHICLE_TYPES.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
                 </label>
                 <label className={cn(labelClass)} htmlFor="demo-entry-time">เวลาเข้า

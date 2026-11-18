@@ -159,7 +159,7 @@
 ตัดสินใจ (9 พ.ย. 2026): ฟอร์มจำลองขาเข้ามี **ช่อง "ประเภทรถ"** นอกเหนือจาก ทะเบียน · จังหวัด · ช่องจอด เพื่อให้รถที่จำลองนับในการ์ดเปรียบเทียบประเภทรถ (Dashboard) และกราฟประเภทรถ (Activity Log)
 
 รายละเอียดที่ผู้เขียนเอกสารกำหนดเอง (PM ปรับได้ตอนทำ Phase 2):
-- ตัวเลือก = `VEHICLE_TYPES` ใน `src/db/sessions/session-schema.ts` (6 แบบ: Sedan · SUV · Pickup · Hatchback · Van / MPV · รถไฟฟ้า) ซึ่งแมปกับ `ActivityVehicleType` (`sedan · suv · pickup · hatchback · van · ev`) ของ Dashboard / Activity Log อยู่แล้ว
+- ตัวเลือก = `VEHICLE_TYPES` ใน `src/db/sessions/session-schema.ts` (5 แบบ: Sedan · SUV · Pickup · Hatchback · Van / MPV · **19 พ.ย.: ลบประเภท "รถไฟฟ้า" ออกจากระบบตามคำสั่ง PM**) ซึ่งแมปกับ `ActivityVehicleType` (`sedan · suv · pickup · hatchback · van`) ของ Dashboard / Activity Log อยู่แล้ว
 - **บังคับเลือก** (ไม่มีค่า `null` ในฟอร์ม) ค่าเริ่มต้นว่าง เพื่อให้ผู้จำลองเลือกเอง · `null` ยังคงใช้ได้ใน seed (กล้องไม่จัดประเภท)
 - **ไม่ผูกกับประเภทช่อง** (รถไฟฟ้าจอดช่อง EV หรือช่องทั่วไปก็ได้) เพื่อไม่เพิ่มกฎที่ Figma ไม่มี · ถ้า PM ต้องการให้ช่อง EV / ผู้พิการจำกัดประเภทรถ ให้แจ้งก่อน P2-3
 - ขาออก **ไม่ถามประเภทรถ** (ใช้ค่าจาก session ที่ค้นเจอ)
