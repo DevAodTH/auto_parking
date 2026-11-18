@@ -52,7 +52,7 @@
 npm install
 npm run dev        # http://localhost:3000
 npm run build      # build สำหรับ production
-npm run start      # รันเวอร์ชันที่ build แล้ว (ต้อง npm run build ก่อน) http://localhost:3000
+npm run start      # รันเวอร์ชันที่ build แล้ว (ต้อง npm run build ก่อน) http://localhost:3000 · เดโมต้องรันแบบนี้ process เดียว: boot ID ต่อ process และ BootSync ใช้มันตรวจ restart
 npm run lint       # ตรวจโค้ดด้วย ESLint
 npm test           # รัน test ทั้งหมดครั้งเดียว (Vitest) · npm run test:watch = โหมด watch
 ```
@@ -630,7 +630,7 @@ PM (อ๊อด) เป็นผู้ตัดสิน ระหว่าง�
 | เวลา | Customer/Kiosk ใช้เวลาปัจจุบันในการคำนวณ ส่วน sessions/payment seed ยังเป็นวันที่ใน JSON ไม่ได้เลื่อนทั้งชุดอัตโนมัติ; audit seed มีการเลื่อนวันของตัวเอง |
 | Kiosk ทางเข้า / ทางออก | ทางเข้าเป็นหน้าตัวอย่าง 3 สถานะด้วย pagination (ไม่สร้าง session · SKT-cloud · PM อนุญาตเมื่อ 18 พ.ย. 2026) · ทางออกแบ่ง 3 ขั้นด้วย `?step=edit|saved` · ทางออกเลือกรถที่ยังจอดอยู่ ปรับเวลาเข้า/ออก คำนวณยอดจาก Settings จ่าย QR แบบ mock เมื่อจำเป็น แล้วบันทึก `exitAt` · พื้นที่กล้องเว้นไว้ใส่ภาพ |
 | Realtime Demo — Kiosk (D4 D5 D8) | ทางเข้าและทางออกเป็น flow จำลองที่บันทึก session / payment ลง store · พื้นที่กล้องเว้นไว้ใส่ภาพ · ไม่มีปุ่มหรือ URL สำหรับเปิดโหมดตัวอย่างแบบเดิม |
-| Restart ที่ทำแล้ว | `BootSync` ตรวจ boot ID หนึ่งครั้งตอน mount ไม่มี polling/auto reload/Toast; เก็บ floors, slot-types, parking-lot-types, slot-capacities และ reset demo อื่นตามข้อ 8 |
+| Restart ที่ทำแล้ว | `BootSync` ตรวจ boot ID ตอน mount และ **ซ้ำทุก 5 วินาทีขณะแท็บมองเห็น + ทันทีเมื่อแท็บกลับมาแสดง (`visibilitychange`)** · ถ้า ID ต่างจากที่หน้านี้เห็นครั้งแรก (เก็บในหน่วยความจำ ไม่ใช่ localStorage จึงไม่ reload วนเมื่อ storage ถูกบล็อก) → reset + ส่งรายชื่อ users คืน server + `location.reload()` เต็มหน้า ไม่มี Toast · server ดับ/ช้า → ไม่ทำอะไร และถอยจังหวะ 10 → 20 → 40 → 60 วินาที · แท็บที่ซ่อนอยู่ไม่ถามเอง แต่ store ของมันรีเซ็ตตามผ่าน `storage` event และ reload ตอนถูกแสดง · restart ที่ server กลับมาภายในไม่กี่วินาที แท็บที่เห็นอยู่ reload ภายในราว 10 วินาที ถ้า server ดับนานกว่านั้นอาจนานถึง 60 วินาที · เก็บ floors, slot-types, parking-lot-types, slot-capacities และ reset demo อื่นตามข้อ 8 |
 
 **ยังรอตัดสินใจ**
 
