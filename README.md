@@ -443,7 +443,7 @@ Heat Map ยังวาดเองใน `heat-map-canvas.tsx` แต่ใช
 เฟรม: [15 หลัก](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-22253) · [15.1 hover](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-22886) · [15.2 ชั่วโมงรวม](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-23519) · [15.3 อัตราการใช้](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-24152) · [15.4 7 วัน](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-24785) · [15.6 ประเภท](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-26052) · [15.8 เลือกช่อง](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-27286) · [15.9 Export Excel](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=350-46134) · [Components · Heat Map](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=140-22192)
 
 - ☑ ตัวกรอง: อาคาร · ชั้น · 7 / 30 / 90 วัน · ค่าที่ใช้ระบายสี (จำนวนครั้ง / ชั่วโมงจอดรวม / อัตราการใช้) · ประเภทช่อง
-  - ชั่วโมงจอดรวมและอัตราการใช้มีเฉพาะ 30 วัน (Figma มีเฟรมเดียว) · 7 และ 90 วันแสดงจำนวนครั้งอย่างเดียว
+  - ทุกช่วงเวลาเลือกดูได้ครบทั้ง 3 ค่า · ชั่วโมงจอดรวมของ 7/90 วันคำนวณประมาณจากจำนวนครั้ง × ชั่วโมงจอดเฉลี่ยต่อครั้งของข้อมูล 30 วัน · อัตราการใช้คำนวณจากชั่วโมงรวม ÷ จำนวนชั่วโมงทั้งหมดของช่วงนั้น และแสดงคำกำกับว่าเป็นค่าประมาณ
 - ☑ ผังระบายสี 6 ระดับ (วาดใน `heat-map-canvas.tsx` จากผังที่แก้) + hover tooltip
 - ☑ คลิกช่องเพื่อเปิดรายละเอียด: จำนวนครั้ง, ชั่วโมงรวม, อัตราการใช้, เวลาจอดเฉลี่ย, สถานะตอนนี้, กราฟช่วงเวลาที่เริ่มจอด
 - ☑ อันดับช่องที่ใช้บ่อยที่สุด / น้อยที่สุด · ค่าเฉลี่ยตามแถว (แถว A–D)

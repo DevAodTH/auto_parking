@@ -73,9 +73,9 @@ export function SlotDetailCard({
       </div>
       <div className="flex flex-col gap-4 px-5 py-4">
         <dl className="flex gap-3">
-          <Stat label="จำนวนครั้ง" value={stats.count === null ? null : stats.count.toLocaleString("th-TH")} />
-          <Stat label="ชั่วโมงรวม" value={stats.hours === null ? null : stats.hours.toLocaleString("th-TH")} />
-          <Stat label="อัตราการใช้" value={stats.rate ? formatRate(stats.rate) : null} />
+          <Stat label="จำนวนครั้ง" value={stats.count.toLocaleString("th-TH")} />
+          <Stat label="ชั่วโมงรวม" value={stats.hours.toLocaleString("th-TH")} />
+          <Stat label="อัตราการใช้" value={formatRate(stats.rate)} />
         </dl>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-fg-2">
           {stats.avgStayMin === null ? "ยังไม่มีเวลาจอดเฉลี่ย" : `จอดเฉลี่ย ${formatStay(stats.avgStayMin)} ต่อครั้ง`}

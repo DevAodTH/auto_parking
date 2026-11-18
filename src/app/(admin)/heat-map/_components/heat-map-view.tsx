@@ -19,12 +19,11 @@ import {
   ALL_TYPES,
   buildingOf,
   defaultSlotId,
-  effectiveMetric,
   effectiveType,
   floorOf,
   formatMetric,
   heatDataFor,
-  metricOptionsFor,
+  METRIC_OPTIONS,
   PERIOD_OPTIONS,
   scopeText,
   type HeatState,
@@ -60,7 +59,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
   const floors = [...building.floors].sort((a, b) => a.order - b.order);
   const floor = floorOf(building, state.floorName);
   const data = heatDataFor(floor, state.period);
-  const metric = effectiveMetric(state.period, state.metric);
+  const metric = state.metric;
   const slotId = floor.slots.some((s) => s.id === state.slot) ? state.slot : defaultSlotId(floor, data);
 
   const onFloor = countSlotsByType(floor);
@@ -165,7 +164,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
           />
           <SegmentedControl
             aria-label="ค่าที่ใช้ระบายสี"
-            options={metricOptionsFor(state.period).map(({ value, label }) => ({ value, label }))}
+            options={METRIC_OPTIONS.map(({ value, label }) => ({ value, label }))}
             value={metric}
             onChange={(next) => change({ metric: next })}
           />
@@ -193,6 +192,11 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
                   <span>{formatMetric(metric, range.max)}</span>
                 </div>
               </div>
+              {state.period !== "30d" && (
+                <p className="text-label text-fg-3">
+                  ชั่วโมงจอดรวมและอัตราการใช้เป็นค่าประมาณจากข้อมูล 30 วัน
+                </p>
+              )}
               <HeatMapCanvas
                 floor={floor}
                 period={state.period}

@@ -31,9 +31,9 @@ export function exportRows(
       return {
         ช่องจอด: s.id,
         ประเภทช่อง: slotTypeOf(s.type, slotTypes)?.name ?? s.type,
-        จำนวนครั้ง: stats.count ?? "",
-        ชั่วโมงจอดรวม: stats.hours ?? "",
-        "อัตราการใช้ (%)": stats.rate?.pct ?? "",
+        จำนวนครั้ง: stats.count,
+        ชั่วโมงจอดรวม: stats.hours,
+        "อัตราการใช้ (%)": stats.rate.pct,
         "จอดเฉลี่ย (นาที)": stats.avgStayMin ?? "",
       };
     });
