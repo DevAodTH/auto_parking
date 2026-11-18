@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDate } from "@internationalized/date";
+import { parseDate } from "@internationalized/date";
 import { Calendar, Clock, LogIn, Map as MapIcon, SquareParking, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
@@ -13,14 +13,16 @@ import { KpiCard, KpiDelta } from "@/components/tailgrids/core/kpi-card";
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useDemoNow } from "@/db/clock/use-demo-now";
+import { useLiveDelta } from "@/db/reports/live-store";
 import { getDashboard, type DashboardRange, type DashboardRangeId } from "@/db/reports/reports";
 import { useAllSessions } from "@/db/sessions/all-sessions";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { formatBaht, formatInt, formatMinutes } from "@/utils/format";
-import { datesEndingOn, shortDate } from "@/utils/thai-date";
+import { THAI_MONTHS, datesEndingOn, shortDate } from "@/utils/thai-date";
 
 import { AlertsCard } from "./alerts-card";
 import { CompareCard } from "./compare-card";
+import { applyRangeDelta } from "./dashboard-live";
 import { freeByType, recentActivity, slotAlerts, slotCounts } from "./dashboard-data";
 import { InOutChart, InOutLegend } from "./in-out-chart";
 import { RecentActivityCard } from "./recent-activity-card";
@@ -29,9 +31,8 @@ import { SlotStatusCard } from "./slot-status-card";
 
 export type RangeId = DashboardRangeId | "custom";
 
-/** Current end date for this dashboard snapshot. */
-const TODAY = new CalendarDate(2026, 11, 16);
-const TODAY_ISO = TODAY.toString();
+/** "18 พ.ย. 2026 19:05" */
+const thaiStamp = (stamp: string) => `${Number(stamp.slice(8, 10))} ${THAI_MONTHS[Number(stamp.slice(5, 7)) - 1]} ${stamp.slice(0, 4)} ${stamp.slice(11, 16)}`;
 
 const RANGE_OPTIONS = [
   { value: "today", label: "วันนี้" },
@@ -92,11 +93,15 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
     window.history.replaceState(null, "", `?${params.toString()}`);
   };
 
-  const preset = range === "custom" ? null : getDashboard(range);
+  const live = useLiveDelta();
+  const now = useDemoNow();
+  const todayIso = now.slice(0, 10);
+  const today = parseDate(todayIso);
+  const base = range === "custom" ? null : getDashboard(range);
+  const preset = base && range !== "custom" ? applyRangeDelta(base, range, live, todayIso) : null;
   const counts = slotCounts(buildings);
   const alerts = slotAlerts(buildings);
   const sessions = useAllSessions();
-  const now = useDemoNow();
   const rows = useMemo(() => recentActivity(sessions), [sessions]);
   const usable = counts.free + counts.occupied;
   const usedPct = usable > 0 ? Math.round((counts.occupied / usable) * 100) : 0;
@@ -107,14 +112,14 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
     ? []
     : inOut.unit === "hour"
       ? Array.from({ length: inOut.compare.values.length }, (_, i) => `${String(i).padStart(2, "0")}:00`)
-      : datesEndingOn(TODAY_ISO, DAYS_OF[range as "7d" | "30d"]).map(shortDate);
+      : datesEndingOn(todayIso, DAYS_OF[range as "7d" | "30d"]).map(shortDate);
 
   return (
     <div className="flex min-h-full flex-col gap-4">
       <div className="flex items-center gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-h1 font-bold text-fg">Dashboard</h1>
-          <p className="text-body text-fg-2">ภาพรวมสาขาสยาม · ข้อมูลล่าสุด 16 พ.ย. 2026 22:00</p>
+          <p className="text-body text-fg-2">ภาพรวมสาขาสยาม · ข้อมูลล่าสุด {thaiStamp(now)}</p>
         </div>
         <div
           ref={segmentsRef}
@@ -143,7 +148,7 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
           <Dialog aria-label="ช่วงวันที่" className="outline-none">
             <DateRangePicker
               value={custom}
-              today={TODAY}
+              today={today}
               onApply={(r) => {
                 setCustom(r);
                 setPickerOpen(false);
@@ -215,7 +220,7 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
       </div>
 
       <div className="grid grid-cols-3 gap-4">
-        <Revenue14DaysCard endDate={TODAY_ISO} />
+        <Revenue14DaysCard today={todayIso} until={now.slice(11, 16)} live={live} />
         <AlertsCard alerts={alerts} />
       </div>
 
