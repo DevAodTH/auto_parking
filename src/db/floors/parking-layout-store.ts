@@ -4,6 +4,9 @@
  * Browser store ของผังที่ผู้ดูแลกดบันทึกจาก Parking Layout
  * Settings/Kiosk/Customer อ่าน snapshot ผ่าน useParkingLayout(); ห้ามใช้ getFloors() ใน UI
  * Seed มาจาก floors.json และยังใช้ตรวจโครงสร้าง ส่วนการแก้ไขเก็บใน store domain "floors"
+ * key autoparking:v1:floors มีผังที่บันทึกไว้เท่านั้น; รถจอดอยู่หรือช่องว่างถูกคำนวณ
+ * จาก sessions แยกต่างหาก จึงไม่ถูกเก็บเป็นสถานะถาวรภายในผังโดยการแก้ไข layout
+ * createStore() จัดการ localStorage และ fallback; UI อ่านผ่าน hook/getter ของไฟล์นี้
  */
 import { useSyncExternalStore } from "react";
 

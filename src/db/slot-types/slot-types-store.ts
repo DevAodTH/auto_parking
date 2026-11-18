@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * Store สำหรับประเภทช่องจอดที่ผู้ดูแลตั้งค่าเพิ่ม/แก้ไข/ลบ
+ * ข้อมูลเริ่มจาก SLOT_TYPES seed และค่าที่แก้เก็บใน key autoparking:v1:slot-types
+ * ทุกการบันทึกผ่าน createStore() เพื่อ validate และ sync component/แท็บอื่น;
+ * Parking Layout อ้างอิง type ID จากรายการนี้ จึงคง ID เมื่อเปลี่ยนชื่อหรือรายละเอียด
+ */
 import { useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";

@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * ตัวครอบ UI ของหน้า System Settings: ตรวจแท็บที่ Server อนุญาตไว้แล้ว,
+ * เก็บสถานะแท็บ/Toast ชั่วคราว และส่งข้อมูลผู้ทำรายการให้ฟอร์มแต่ละแท็บ
+ * การอ่าน/เขียนค่าตั้งค่าและการลง Audit อยู่ใน domain DB modules ของแท็บ
+ * component นี้ไม่แตะ localStorage; เมื่อแท็บบันทึกสำเร็จจึงแสดง Toast
+ */
 import "bootstrap/dist/css/bootstrap-grid.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
 

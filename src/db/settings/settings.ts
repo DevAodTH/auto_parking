@@ -4,6 +4,11 @@
  * และเปิด hook/helper ให้หน้า Settings กับ Customer ใช้อ่านราคาและคำนวณค่าจอดร่วมกัน
  * Kiosk ใช้ useSettings() อ่านอัตราและกติกาออกด้วย; UI ทั้งสามส่วนไม่อ่าน JSON/localStorage โดยตรง
  * ฟิลด์ราคาแยกอาคารและจำนวนช่องทั้งหมดอ้างอิง ID จาก parking-lot-types/slot-types stores
+ *
+ * ค่าตั้งค่าสาขาและค่าจอด runtime อยู่ที่ key autoparking:v1:settings
+ * จำนวนช่องที่ผู้ดูแลกำหนดถูกแยกเก็บที่ autoparking:v1:slot-capacities;
+ * totalSlotsByType ยังคงอยู่ใน API เพื่อไม่ให้หน้าเดิมต้องรู้เรื่องการแยก store
+ * createStore() เป็นผู้ทำงานกับ localStorage และย้ายค่าจำนวนช่องจาก Settings รุ่นเก่าก่อน reset
  */
 import { useSyncExternalStore } from "react";
 

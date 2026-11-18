@@ -73,12 +73,15 @@ export function SlotTypeForm({
   error: string; // ข้อความ validation ที่ parent ตรวจพบ
   onAddIcon: () => void;
 }) {
+  // ไอคอนที่ผู้ดูแลอัปโหลดเอง; รวมกับ ICONS เพื่อให้เลือก/แสดง preview ได้ด้วย ID เดียวกัน
   const customIcons = useCustomSlotIcons();
+  // ชื่อประเภทผูกกับไอคอนที่เลือก; ใช้เติมช่องชื่อซึ่ง read-only และแสดงใน preview
   const selectedName = [...ICONS, ...customIcons].find((icon) => icon.id === draft.icon)?.name ?? draft.name;
+  // เก็บ ID ไอคอน พร้อมชื่อและสีเริ่มต้นของไอคอนกลับไปยัง draft ใน parent
   function selectIcon(icon: { id: string; name: string; color: string }) {
     onChange({ ...draft, icon: icon.id, name: icon.name, color: icon.color });
   }
-  // ใช้ token ของสีปัจจุบันใน preview; เมื่อเปลี่ยนสี parent ส่ง draft ใหม่มาให้
+  // หา token สีจาก ID ใน draft; ใช้กับ preview โดยไม่บันทึกค่าสี hex ลงข้อมูล
   const color = getColor(draft.color);
   return (
     <div className="mt-4 flex flex-col gap-4">

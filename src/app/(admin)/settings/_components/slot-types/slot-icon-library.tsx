@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * คลังไอคอนช่องจอดที่ผู้ดูแลเพิ่มเอง และ dialog สำหรับเพิ่ม/แก้ไขไอคอน
+ * ไฟล์ SVG ถูกตรวจ/ทำความสะอาดก่อนส่งให้ saveCustomSlotIcon()
+ * ฟังก์ชัน store จะ persist รายการใน localStorage domain "slot-icons"
+ * component นี้ถือเฉพาะ draft ชั่วคราว; ปิด dialog โดยไม่บันทึกจะไม่เปลี่ยนข้อมูลถาวร
+ */
 import { ImagePlus, Pencil, Plus, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/tailgrids/core/button";
@@ -15,6 +21,7 @@ import { logSettingsAction } from "../setting-functions";
 
 export type IconEditorTarget = CustomSlotIcon | "new" | null;
 
+/** รายการไอคอนที่แสดงใน card และค่าที่ใช้เปิด dialog เพิ่มหรือแก้ไข */
 export function SlotIconLibrary({ actor, role, onSaved, editing, onEdit }: {
   actor: string;
   role: "Superadmin" | "Admin";
@@ -57,9 +64,12 @@ function SlotIconEditor({ icon, actor, role, onClose, onSaved }: {
   const [color, setColor] = useState(icon?.color ?? "type-general");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
+  // ref ของ input ที่ซ่อนไว้; ปุ่มเลือกไฟล์เรียก click() ผ่าน ref นี้
   const fileInput = useRef<HTMLInputElement>(null);
+  // เลขรุ่นของการอ่านไฟล์ ป้องกันผลจากไฟล์เก่ามาทับ draft เมื่อผู้ใช้เลือกไฟล์ใหม่เร็ว ๆ
   const readVersion = useRef(0);
 
+  /** ตรวจนามสกุล/ขนาดและ sanitize SVG ก่อนนำข้อความไปแสดงใน preview หรือบันทึก */
   async function readFile(file: File | undefined) {
     const version = ++readVersion.current;
     setError("");
@@ -79,6 +89,7 @@ function SlotIconEditor({ icon, actor, role, onClose, onSaved }: {
     } finally { if (version === readVersion.current) setReading(false); }
   }
 
+  /** ตรวจและ persist draft ผ่าน domain store จากนั้นลง Audit และปิด dialog */
   function save() {
     if (reading) return;
     try {
