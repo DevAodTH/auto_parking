@@ -1,9 +1,14 @@
+/**
+ * รายชื่อธนาคารที่อนุญาตใน Mobile Banking mock ตาม Customer frame 17.10
+ * banks.json เก็บ ID และชื่อสำหรับเลือก/บันทึก payment; โลโก้ไฟล์อยู่ใน public/banks
+ * PayMethodView ใช้ getBanks() เพื่อสร้างตัวเลือก และ payments schema ตรวจ bank ID จากรายการนี้
+ */
 import data from "./banks.json";
 
 export type Bank = {
-  /** Short bank code, e.g. "KBANK" */
+  /** รหัสคงที่ใน banks.json; ใช้เป็น key ของโลโก้, query bank และ Payment.bank */
   id: string;
-  /** Thai display name */
+  /** ชื่อไทยที่แสดงในตัวเลือกและปุ่มยืนยันของ Customer */
   name: string;
 };
 
@@ -31,6 +36,7 @@ export function loadBanks(input: unknown): readonly Bank[] {
 
 export const BANKS: readonly Bank[] = loadBanks(data);
 
+/** คืนรายการธนาคาร seed แบบ immutable; ไม่มีรายการธนาคาร runtime */
 export function getBanks(): readonly Bank[] {
   return BANKS;
 }

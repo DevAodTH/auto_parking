@@ -1,3 +1,8 @@
+/**
+ * API อ่าน session seed สำหรับหน้า Admin และจุดตรวจ schema ฝั่ง server
+ * ข้อมูลเริ่มจาก sessions.json; Customer รวม customer seed/runtime ผ่าน customer-store
+ * การสร้างหรือแก้ session ที่เกิดระหว่างใช้งานต้องผ่าน sessions-store.ts
+ */
 import data from "./sessions.json";
 import { loadSessions } from "./session-schema";
 import type { Session } from "./session-schema";
@@ -12,10 +17,12 @@ export type { Gate, Session, VehicleType } from "./session-schema";
 
 const SESSIONS: readonly Session[] = loadSessions(data);
 
+/** คืน seed รถหลักแบบ immutable; ไม่รวมรายการที่เกิดใน browser store */
 export function getSessions(): readonly Session[] {
   return SESSIONS;
 }
 
+/** session ที่ exitAt เป็น null คือรถที่ยังจอดอยู่ ตามสถานะรถที่ระบบรองรับ */
 export function isParked(session: Session): boolean {
   return session.exitAt === null;
 }

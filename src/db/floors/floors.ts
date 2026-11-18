@@ -1,3 +1,8 @@
+/**
+ * Schema, seed reader และ helper ของผังที่จอดจาก floors.json
+ * Settings ใช้นับประเภทช่อง; Kiosk และ Customer อ่านผังที่ผู้ดูแลบันทึกผ่าน parking-layout-store
+ * getFloors() คืน seed สำหรับ validation/server เท่านั้น ไม่ใช่ API อ่านผังใน UI
+ */
 import { SLOT_TYPES } from "@/db/slot-types/slot-types";
 import data from "./floors.json";
 
@@ -12,12 +17,12 @@ export type Slot = {
   id: string;
   /** A slot-type id from slot-types.json */
   type: string;
-  x: number;
-  y: number;
-  width: number;
-  length: number;
-  rotation: number;
-  status: SlotStatus;
+  x: number; // ตำแหน่งซ้ายจากขอบชั้น หน่วยเมตร
+  y: number; // ตำแหน่งบนจากขอบชั้น หน่วยเมตร
+  width: number; // ความกว้างช่องจอด หน่วยเมตร
+  length: number; // ความยาวช่องจอด หน่วยเมตร
+  rotation: number; // มุมหมุนของช่องในผัง หน่วยองศา
+  status: SlotStatus; // สถานะที่มาจาก seed/การตั้งค่า; "free" ถูกนับเป็นว่างใน Kiosk
   note?: string;
 };
 
@@ -129,6 +134,7 @@ export function getFloors(): readonly Building[] {
 }
 
 /** Slots per slot-type id; types with no slot on the floor are absent. */
+/** นับช่องในชั้นตาม slot.type; ผลลัพธ์มีเฉพาะประเภทที่มีช่องอยู่จริงในชั้นนั้น */
 export function countSlotsByType(floor: Floor): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of floor.slots) out[s.type] = (out[s.type] ?? 0) + 1;
@@ -153,6 +159,7 @@ export function hasSlot(buildings: readonly Building[], floorId: string, slotId:
   return slotOf(buildings, floorId, slotId) !== undefined;
 }
 
+/** สรุปสถานะช่องตาม sensor/mock status ในผัง; Kiosk ใช้แสดงจำนวนช่องที่ว่าง */
 export function countSlotsByStatus(floor: Floor): Record<SlotStatus, number> {
   const out: Record<SlotStatus, number> = { free: 0, occupied: 0, disabled: 0, unknown: 0 };
   for (const s of floor.slots) out[s.status] += 1;

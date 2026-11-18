@@ -1,7 +1,12 @@
 "use client";
 
+/**
+ * ข้อมูลสาขาตาม System Settings เฟรม 10 และ flow อัปโหลดโลโก้ 10.4–10.6
+ * ค่าเดิมมาจาก settings/settings.json หรือ Settings store ผ่าน useSettings()
+ * ฟอร์มเก็บ draft ใน component ก่อน; save() จึงเขียน setSettings() และลง Audit
+ * SettingsView เป็นผู้เรียก component นี้และแสดง toast ผ่าน onSaved หลังบันทึก
+ */
 import Image from "next/image";
-import { Building2, Upload, X } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
@@ -119,7 +124,7 @@ function BrandMark({
       {logo ? (
         <Image src={logo} alt="" fill unoptimized sizes="64px" className="object-contain" />
       ) : (
-        <Building2 size={22} aria-hidden />
+        <i className="bi bi-building text-h3 leading-none" aria-hidden="true" />
       )}
     </span>
   );
@@ -334,7 +339,8 @@ export function BranchSettingsTab({
                 onChange={handleLogoFileChange}
               />
               {/* ปุ่มนี้เปิด file picker ของ input ที่ซ่อนไว้ */}
-              <Button variant="secondary" size="sm" icon={Upload} onClick={openLogoPicker}>
+              <Button variant="secondary" size="sm" onClick={openLogoPicker}>
+                <i className="bi bi-upload text-control leading-none" aria-hidden="true" />
                 อัปโหลดโลโก้
               </Button>
               {/* แสดงปุ่มลบเมื่อมีโลโก้; ถ้าไม่มีให้บอกสถานะปัจจุบัน */}
@@ -342,9 +348,9 @@ export function BranchSettingsTab({
                 <Button
                   variant="ghost"
                   size="sm"
-                  icon={X}
                   onClick={removeLogo}
                 >
+                  <i className="bi bi-x-lg text-control leading-none" aria-hidden="true" />
                   ลบโลโก้
                 </Button>
               ) : (

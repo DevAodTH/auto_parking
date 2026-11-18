@@ -1,9 +1,14 @@
 "use client";
 
+/**
+ * Flow Kiosk ทางออกสำหรับ mode=operate ตาม Figma 16.1–16.4
+ * อ่าน parked sessions, payments และ Settings จาก browser stores; saveExit บันทึก payment/session/Audit
+ * initialTime/initialStep มาจาก route server; step ใน URL คืนสถานะ waiting/edit/saved หลัง refresh
+ * การอ่านป้าย, QR และการชำระเป็น mock ไม่สั่งกล้องหรือไม้กั้นจริง
+ */
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-import { THAI_PROVINCES } from "@/components/functions";
 import { audit } from "@/db/audit/audit";
 import { useCustomerSessions } from "@/db/customer/customer-store";
 import {
@@ -18,35 +23,36 @@ import {
 } from "@/db/settings/settings";
 import { GATES, type Session } from "@/db/sessions/sessions";
 import {
-  createSession,
   updateSession,
 } from "@/db/sessions/sessions-store";
 
-import { EntryEditView } from "./entry/entry-edit-view";
-import { EntrySavedView } from "./entry/entry-saved-view";
-import { EntryWaitingView } from "./entry/entry-waiting-view";
 import { ExitEditView } from "./exit/exit-edit-view";
 import { ExitSavedView } from "./exit/exit-saved-view";
 import { ExitWaitingView } from "./exit/exit-waiting-view";
-import type { KioskMode, KioskStep } from "./kiosk-screen-shell";
+import type { KioskStep } from "./kiosk-screen-shell";
 
+// จำกัด step จาก query ให้ตรงกับหน้าที่ KioskGateView แสดงได้
 function getStep(value: string): KioskStep {
   if (value === "edit" || value === "saved") return value;
   return "waiting";
 }
 
+// เติมศูนย์ให้ส่วนวันที่และเวลาใน string ที่เก็บลง session store
 function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+// serialize Date เป็นรูปแบบ session schema "YYYY-MM-DD HH:MM" ตามเวลา local
 function stamp(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// serialize Date เป็นรูปแบบที่ input type=datetime-local ต้องการ
 function dateTimeInput(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// parse และตรวจ query/input datetime-local; คืน null หากวันหรือเวลานอกช่วงจริง
 function parseDateTimeInput(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) return null;
@@ -71,10 +77,12 @@ function parseDateTimeInput(value: string): Date | null {
   return date;
 }
 
+// session/payment store ใช้ช่องว่างคั่นวันและเวลา; แปลงกลับเป็น input format ก่อน parse
 function sessionDateTime(value: string): Date | null {
   return parseDateTimeInput(value.replace(" ", "T"));
 }
 
+// แสดงยอดเงินบาทในหน้าจอ Kiosk; ค่าที่เก็บใน store ยังคงเป็น number
 function formatMoney(value: number): string {
   return new Intl.NumberFormat("th-TH", {
     minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
@@ -82,6 +90,7 @@ function formatMoney(value: number): string {
   }).format(value);
 }
 
+// หา payment ล่าสุดของ session; ใช้เวลาเป็นหลักเพื่อหากำหนดออกหลังชำระ
 function latestPayment(
   sessionId: string,
   payments: readonly Payment[],
@@ -91,6 +100,7 @@ function latestPayment(
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt))[0];
 }
 
+// คิดยอดก่อนออก: ถ้ามี payment ใช้เวลาหลังจ่ายล่าสุด, ถ้ายังไม่จ่ายคิดจาก entryAt
 function calculateExitAmount(
   session: Session,
   payments: readonly Payment[],
@@ -123,34 +133,40 @@ function calculateExitAmount(
 }
 
 export function KioskGateView({
-  mode,
   initialTime,
   initialStep,
 }: {
-  mode: KioskMode;
   initialTime: string;
   initialStep: string;
 }) {
+  // router เปลี่ยน step ใน query; route คง mode=operate ไว้ระหว่างการทำรายการ
   const router = useRouter();
+  // settings เป็นกติกาค่าจอด; sessions รวม customer seed กับ runtime store; payments รวม seed/runtime
   const settings = useSettings();
   const sessions = useCustomerSessions();
   const payments = usePayments();
+  // ID ที่เลือกใน select; ว่างหมายถึงให้ใช้ parked session ตัวแรกเป็นค่าเริ่มต้น
   const [selectedSessionId, setSelectedSessionId] = useState("");
+  // clock ใช้แสดงเวลาสดใน shell และคำนวณเวลาออกรถ
   const [clock, setClock] = useState(() => new Date(initialTime));
-  const [plate, setPlate] = useState("ผบ 9371");
-  const [province, setProvince] = useState(THAI_PROVINCES[0]);
+  // เวลาเข้า/ออกเป็น draft ของ input; ยังไม่เปลี่ยน session จนกดบันทึก
   const [entryTime, setEntryTime] = useState(() =>
     dateTimeInput(new Date(initialTime)),
   );
+  // เก็บ ID รถที่ผู้ใช้แก้เวลาเข้าเอง เพื่อแยก draft จากเวลาเข้าเดิมของรถที่เลือก
   const [entryTimeSessionId, setEntryTimeSessionId] = useState("");
   const [exitTime, setExitTime] = useState(() => dateTimeInput(new Date(initialTime)));
+  // error และ isSaving ใช้ feedback ของฟอร์ม; ไม่ใช่สถานะใน DB
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  // ค่าชั่วคราวสำหรับหน้า success หลัง save; plate ไม่ต้องอ่านจาก session หลัง navigate
   const [exitWasPaid, setExitWasPaid] = useState(false);
-  const isEntry = mode === "entry";
+  const [exitedPlate, setExitedPlate] = useState<string>();
+  // step มาจาก query; route เป็นฐาน URL สำหรับกลับไปหน้า edit/saved
   const step = getStep(initialStep);
-  const route = `/kiosk/${mode}`;
+  const route = "/kiosk/exit?mode=operate";
 
+  // เฉพาะ session ที่ยังไม่มี exitAt เป็นตัวเลือกได้; เรียงเวลาล่าสุดไว้ก่อน
   const parkedSessions = useMemo(
     () =>
       sessions
@@ -158,22 +174,26 @@ export function KioskGateView({
         .sort((a, b) => b.entryAt.localeCompare(a.entryAt)),
     [sessions],
   );
+  // ใช้ ID ที่เลือกถ้ายังอยู่ในรายการ มิฉะนั้น fallback รถคันแรกหรือ null
   const selectedSession =
     parkedSessions.find((session) => session.id === selectedSessionId) ??
     parkedSessions[0] ??
     null;
   const shownEntryTime =
-    !isEntry && selectedSession && entryTimeSessionId !== selectedSession.id
+    selectedSession && entryTimeSessionId !== selectedSession.id
       ? selectedSession.entryAt.replace(" ", "T")
       : entryTime;
 
   useEffect(() => {
+    // อัปเดต clock ทุกวินาที; timer ถูกเคลียร์เมื่อออกจากหน้า
     const timer = window.setInterval(() => setClock(new Date()), 1_000);
     return () => window.clearInterval(timer);
   }, []);
 
+  // parsed times เป็น null จนกว่าค่าฟอร์มจะ parse ถูกต้อง; helper ด้านล่างใช้ค่านี้แทน raw string
   const parsedEntryTime = parseDateTimeInput(shownEntryTime);
   const parsedExitTime = parseDateTimeInput(exitTime);
+  // paymentStatus เปรียบเทียบ payment ล่าสุดกับเวลาที่กำลังจะออกและ grace period ใน Settings
   const paymentStatus =
     selectedSession && parsedExitTime
       ? getSessionPaymentStatus(
@@ -184,6 +204,7 @@ export function KioskGateView({
           parsedExitTime,
         )
       : "unpaid";
+  // คำนวณยอดจากเวลาที่แก้ในฟอร์ม; ถ้าข้อมูลเวลาไม่ครบให้ยังไม่แสดงยอด
   const exitAmount =
     selectedSession && parsedEntryTime && parsedExitTime
       ? calculateExitAmount(
@@ -194,95 +215,35 @@ export function KioskGateView({
           parsedExitTime,
         )
       : 0;
+  // ต้องรับชำระเฉพาะเมื่อสถานะไม่ paid และยอดที่คำนวณได้มากกว่าศูนย์
   const needsPayment = paymentStatus === "unpaid" && exitAmount > 0;
+  // status เป็น input ให้ shared shell เลือกข้อความ/สีในกล้องและ recognition summary
+  const exitScreenStatus = !selectedSession
+    ? "waiting"
+    : needsPayment
+      ? "unpaid"
+      : paymentStatus === "paid"
+        ? "paid"
+        : "detected";
+  // ข้อความประกอบสถานะ payment ในฟอร์ม; ไม่ใช้แทน paymentStatus สำหรับ logic
   const paymentMessage = needsPayment
     ? "ยังไม่ได้ชำระ หรือเกินเวลาออกที่กำหนด"
     : paymentStatus === "paid"
       ? "ชำระแล้ว สามารถบันทึกเวลาออกได้"
       : "ไม่มียอดค้างชำระ";
 
+  // แสดง validation/storage error และคืนปุ่มจาก saving state ให้ผู้ใช้ลองใหม่ได้
   function showError(message: string) {
     setError(message);
     setIsSaving(false);
   }
 
+  // เปลี่ยน URL ไปหน้าสรุปหลัง session/payment ถูกบันทึกแล้ว
   function goToSaved() {
-    router.push(`${route}?step=saved`);
+    router.push(`${route}&step=saved`);
   }
 
-  function saveEntry() {
-    const cleanPlate = plate.trim();
-    const entryStamp = parsedEntryTime ? stamp(parsedEntryTime) : "";
-
-    if (!cleanPlate) {
-      showError("กรุณากรอกทะเบียนรถ");
-      return;
-    }
-    if (!THAI_PROVINCES.includes(province)) {
-      showError("กรุณาเลือกจังหวัดจากรายการ");
-      return;
-    }
-    if (!parsedEntryTime) {
-      showError("กรุณาเลือกเวลาเข้า");
-      return;
-    }
-
-    const normalizePlate = (value: string) =>
-      value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
-    const sameVehicle = sessions.filter(
-      (session) =>
-        normalizePlate(session.plate) === normalizePlate(cleanPlate) &&
-        session.province === province,
-    );
-
-    if (sameVehicle.some((session) => session.exitAt === null)) {
-      showError("รถทะเบียนและจังหวัดนี้ยังไม่ออกจากลานจอด");
-      return;
-    }
-    if (
-      sameVehicle.some(
-        (session) => session.exitAt !== null && session.exitAt > entryStamp,
-      )
-    ) {
-      showError("เวลาเข้าต้องอยู่หลังเวลาออกของรอบก่อน");
-      return;
-    }
-
-    try {
-      setIsSaving(true);
-      const session = createSession({
-        plate: cleanPlate,
-        province,
-        vehicleType: null,
-        floor: null,
-        slot: null,
-        entryAt: entryStamp,
-        exitAt: null,
-        entryGate: GATES[0],
-        exitGate: null,
-        entryImage: null,
-        fee: null,
-      });
-      audit({
-        ip: "127.0.0.1",
-        actor: "ระบบ",
-        role: null,
-        action: "สร้าง",
-        page: "Kiosk ทางเข้า",
-        detail: `บันทึกเวลาเข้ารถทะเบียน ${session.plate}`,
-        target: session.id,
-        device: "CAM-ENTRY-01",
-        result: "สำเร็จ",
-        title: "บันทึกเวลาเข้า",
-      });
-      goToSaved();
-    } catch (saveError) {
-      showError(saveError instanceof Error ? saveError.message : "บันทึกข้อมูลไม่สำเร็จ");
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
+  // ตรวจ session/เวลา/ช่วงซ้ำ แล้ว persist payment (ถ้าจำเป็น), session และ Audit
   function saveExit() {
     if (!selectedSession) {
       showError("ไม่พบรถที่ยังจอดอยู่");
@@ -297,10 +258,13 @@ export function KioskGateView({
       return;
     }
 
+    // รูปแบบเวลาที่จะเขียนลง session store หลัง validation ผ่าน
     const entryStamp = stamp(parsedEntryTime);
     const exitStamp = stamp(parsedExitTime);
+    // normalize ใช้ตรวจว่าทะเบียนเดียวกันในจังหวัดเดียวกันมี visit ทับช่วงนี้หรือไม่
     const normalizePlate = (value: string) =>
       value.replace(/\s+/g, "").toLocaleUpperCase("th-TH");
+    // กันข้อมูล session ผิด timeline เมื่อแก้เวลาเข้า/ออกย้อนหลังในฟอร์มจำลอง
     const overlapsAnotherVisit = sessions.some(
       (session) =>
         session.id !== selectedSession.id &&
@@ -314,6 +278,7 @@ export function KioskGateView({
       return;
     }
 
+    // อ่านสถานะล่าสุดก่อน write เพื่อป้องกันบันทึกซ้ำหากรถออกไปแล้วในอีกแท็บ
     const currentSession = sessions.find(
       (session) => session.id === selectedSession.id,
     );
@@ -324,8 +289,10 @@ export function KioskGateView({
 
     try {
       setIsSaving(true);
+      // จำว่ามีการชำระ/ยืนยันยอดแล้วหรือไม่เพื่อเลือกข้อความหน้า ExitSavedView
       setExitWasPaid(needsPayment || paymentStatus === "paid");
       if (needsPayment) {
+        // Kiosk ทางออกใช้ QR mock เท่านั้น; recordMockPayment อัปเดต payments, session fee และ audit
         recordMockPayment({
           sessionId: selectedSession.id,
           amount: exitAmount,
@@ -334,11 +301,15 @@ export function KioskGateView({
           source: "kiosk",
         });
       }
+      // ปิด session และบันทึก gate ทางออกหลัง payment (ถ้าต้องชำระ) สำเร็จ
       const exited = updateSession(selectedSession.id, {
         entryAt: entryStamp,
         exitAt: exitStamp,
         exitGate: GATES[0],
       });
+      // เก็บทะเบียนสำหรับหน้าสรุปหลัง component navigates
+      setExitedPlate(exited.plate);
+      // Audit นี้บันทึกเหตุการณ์ออกจากลาน; payment audit เกิดแยกใน recordMockPayment
       audit({
         ip: "127.0.0.1",
         actor: "ระบบ",
@@ -353,58 +324,42 @@ export function KioskGateView({
       });
       goToSaved();
     } catch (saveError) {
+      // โชว์ error จาก store โดยตรง ไม่แสดง success หาก persist ล้มเหลว
       showError(saveError instanceof Error ? saveError.message : "บันทึกข้อมูลไม่สำเร็จ");
     } finally {
       setIsSaving(false);
     }
   }
 
+  // submit handler ป้องกัน browser reload และเริ่มขั้นตอนตรวจ/บันทึก
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setIsSaving(true);
-    if (isEntry) {
-      saveEntry();
-    } else {
-      saveExit();
-    }
+    saveExit();
   }
 
+  // เริ่มรายการใหม่หลังหน้า success โดยไม่ลบข้อมูล session ที่บันทึกไปแล้ว
   function resetForm() {
     const now = new Date();
     setSelectedSessionId("");
-    setPlate("");
-    setProvince(THAI_PROVINCES[0]);
     setEntryTime(dateTimeInput(now));
     setEntryTimeSessionId("");
     setExitTime(dateTimeInput(now));
     setError("");
     setExitWasPaid(false);
+    setExitedPlate(undefined);
   }
 
   if (step === "waiting") {
-    return isEntry
-      ? <EntryWaitingView now={clock} />
-      : <ExitWaitingView now={clock} />;
+    return <ExitWaitingView now={clock} />;
   }
 
   if (step === "edit") {
-    return isEntry ? (
-      <EntryEditView
-        now={clock}
-        plate={plate}
-        onPlateChange={setPlate}
-        province={province}
-        onProvinceChange={setProvince}
-        entryTime={shownEntryTime}
-        onEntryTimeChange={setEntryTime}
-        error={error}
-        isSaving={isSaving}
-        onSubmit={handleSave}
-      />
-    ) : (
+    return (
       <ExitEditView
         now={clock}
+        status={exitScreenStatus}
         parkedSessions={parkedSessions}
         selectedSession={selectedSession}
         onSessionChange={(id) => {
@@ -428,9 +383,12 @@ export function KioskGateView({
     );
   }
 
-  return isEntry ? (
-    <EntrySavedView now={clock} onReset={resetForm} />
-  ) : (
-    <ExitSavedView now={clock} wasPaid={exitWasPaid} onReset={resetForm} />
+  return (
+    <ExitSavedView
+      now={clock}
+      wasPaid={exitWasPaid}
+      plate={exitedPlate}
+      onReset={resetForm}
+    />
   );
 }

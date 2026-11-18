@@ -515,13 +515,13 @@ Flow: 17 → 17.1 (กรอกทะเบียน + เลือกจัง�
 ทางเข้า: [18 รอรถ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44453) · [18.1 อ่านป้าย](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44618) · [18.2 บันทึกเวลาเข้า](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44790) · [18.3 อ่านไม่สำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-44978) · [18.4 ที่จอดเต็ม](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=239-45160)
 ทางออก: [16 รอรถ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43291) · [16.1 อ่านป้าย](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43413) · [16.2 ค่าจอด + QR](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43541) · [16.3 ชำระสำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43684) · [16.4 ชำระทางเว็บแล้ว](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43817) · [16.5 อ่านไม่สำเร็จ](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=234-43950) · [Components · Kiosk](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=220-42845)
 
-- ☑ **Flow ปัจจุบัน (ตามคำสั่งล่าสุด):** ขั้นแรกแสดงว่ายังไม่มีรถพร้อมลูกศรขวา · ขั้นสองเป็นข้อมูลจำลองที่แก้ไขได้ · ขั้นสามยืนยันการบันทึกและมีปุ่มกลับหน้าแรก · ใช้ `?step=edit|saved` กับ `Link`
-- โค้ดแยกตามหน้าจอเป็น 3 component ต่อฝั่ง: ทางเข้าอยู่ใน `src/app/kiosk/_components/entry/` · ทางออกอยู่ใน `src/app/kiosk/_components/exit/` · `kiosk-gate-view.tsx` ดูแล state และการบันทึกข้อมูลร่วมกัน
+- ☑ **Flow ทางเข้า (ตัวอย่างหน้าจอ):** แสดง 3 สถานะด้วย pagination เท่านั้น — รอรถ · อ่านทะเบียนสำเร็จ/แสดง QR · อ่านทะเบียนไม่สำเร็จ · เปลี่ยนหน้าด้วย pagination ภายในหน้า ไม่มีการแก้ไขหรือบันทึกข้อมูล
+- โค้ดแยกตามหน้าจออยู่ใน `src/app/kiosk/_components/entry/` และ `src/app/kiosk/_components/exit/` · `EntryPreviewView` ดูแล pagination ของตัวอย่างทางเข้า · `kiosk-gate-view.tsx` ดูแล state และการบันทึกข้อมูลทางออก
 - ☑ **ขนาดจอหลัก Kiosk:** 21.5 นิ้วแนวนอน สัดส่วน 16:9 (เป้าหมาย 1920×1080) · หน้า Entry Waiting วางกล้องและข้อมูล AI/ช่องว่างทางซ้าย ส่วนข้อมูลรถและคำต้อนรับอยู่ทางขวา
 - หน้าจออื่นยังใช้ layout responsive ตามเฟรม [Kiosk · Responsive](https://www.figma.com/design/AoPiNS1OO38plLtnHvInSz/ParkPlan?node-id=587-51177) · รองรับแนวตั้ง 1080×1920 และ 5:4 1280×1024
-- **ทางเข้า:** หน้าแรกไม่มีรถ · หน้าสองแก้ทะเบียน จังหวัดจาก `THAI_PROVINCES` และเวลาเข้าได้ · บันทึกเป็น session จริงใน mock store ด้วย `vehicleType`, `floor`, `slot` เป็น `null` และ gate เริ่มต้นเป็น gate 1 · หน้า 3 ยืนยันว่าบันทึกแล้ว
+- **ทางเข้า:** ทั้ง 3 หน้าเป็น mock สำหรับแสดงภาพเท่านั้น · ไม่มีการอ่านทะเบียนจริง เปิดไม้กั้นจริง หรือสร้าง session / audit log
 - **ทางออก:** หน้าแรกไม่มีรถที่ทางออก · หน้าสองเลือกได้เฉพาะ session ที่ `exitAt === null` และแก้เวลาเข้า/ออกได้ · แสดงสถานะชำระและคำนวณยอดจาก Settings · ถ้าต้องจ่ายแสดง QR จำลอง และปุ่มบันทึกจะเพิ่ม mock payment ก่อนกำหนด `exitAt` · หน้า 3 ยืนยันผล
-- session, payment และ Audit Log บันทึกผ่าน store กลาง · หน้า Customer ค้น session ที่สร้างจาก Kiosk ได้ · กล้องเว้นพื้นที่ไว้ใส่รูป
+- ทางออกบันทึกการเปลี่ยนแปลง session, payment และ Audit Log ผ่าน store กลาง · หน้า Customer อ่านข้อมูลจาก seed และ store เดียวกัน · กล้องและ QR เป็น mock
 - ☑ **ไม่มีปุ่มเรียกพนักงาน** · ไม่มี hover · ธีมสว่างเท่านั้น
 - หมายเหตุ: กล้องและ QR เป็น mock สำหรับทดสอบ ไม่เชื่อม CCTV, payment gateway หรือรับชำระเงินจริง
 

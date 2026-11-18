@@ -1,3 +1,10 @@
+/**
+ * แหล่งข้อมูลกลางของค่าตั้งค่า Settings
+ * โหลดค่าเริ่มต้นจาก settings.json, เก็บการแก้ไขผ่าน createStore ใน domain settings
+ * และเปิด hook/helper ให้หน้า Settings กับ Customer ใช้อ่านราคาและคำนวณค่าจอดร่วมกัน
+ * Kiosk ใช้ useSettings() อ่านอัตราและกติกาออกด้วย; UI ทั้งสามส่วนไม่อ่าน JSON/localStorage โดยตรง
+ * ฟิลด์ราคาแยกอาคารและจำนวนช่องทั้งหมดอ้างอิง ID จาก parking-lot-types/slot-types stores
+ */
 import { useSyncExternalStore } from "react";
 
 import data from "./settings.json";
@@ -5,21 +12,24 @@ import { createStore } from "../store";
 import { getSlotCapacities, setSlotCapacities, useSlotCapacities } from "@/db/slot-capacities/slot-capacities-store";
 import { getSlotCapacitySeed, isSlotCapacities as isCountMap, type SlotCapacities } from "@/db/slot-capacities/slot-capacities";
 
-/** Shared branch and parking-charge settings. */
+/**
+ * รูปแบบ Settings ที่หน้า Admin แก้ไขและ Customer ใช้อ่านร่วมกัน
+ * ค่าอัตราต่อชั่วโมงถูกเลือกตาม ID ประเภทลานจอด ส่วน Settings อื่นกำหนดกติกาคิดยอด/ออกจากลาน
+ */
 export type Settings = {
   branchName: string; // ชื่อสาขาที่แสดงใน Sidebar, หน้าเข้าสู่ระบบ และหน้าที่เกี่ยวข้อง
   branchLogo: string | null; // โลโก้รูปแบบ data URL; null หมายถึงใช้ไอคอนสำรอง
-  /** Fallback baht per started hour. Greater than 0, at most 2 decimals. */
+  /** ราคาตั้งต้นต่อชั่วโมง; ใช้เมื่ออาคารไม่มีราคาเฉพาะ ต้องมากกว่า 0 และทศนิยมไม่เกิน 2 ตำแหน่ง */
   pricePerHour: number; // ราคาตั้งต้นเมื่ออาคารไม่มีราคาเฉพาะ
-  /** Optional per-parking-lot-type hourly rates; missing entries use pricePerHour. */
+  /** ราคาเฉพาะอาคาร โดย key คือ parkingLotTypeId; ไม่มี key หมายถึงใช้ pricePerHour */
   pricePerHourByParkingLotType: Readonly<Record<string, number>>; // ราคาแยกตาม ID อาคาร
   /** Total parking spaces configured for each slot type. */
   totalSlotsByType: Readonly<Record<string, number>>; // API เดิม; ข้อมูลจริงอยู่ใน store slot-capacities
   /** Initial hours free per parking session. Zero preserves the existing rate behavior. */
   freeParkingHours: number; // จำนวนชั่วโมงแรกที่ไม่คิดค่าจอด
-  /** Minutes a car may take to leave after paying. */
+  /** นาทีที่รถออกได้หลังจ่าย; ใช้คำนวณ deadline ที่แสดงใน Customer Pay */
   exitGraceMinutes: number; // เวลาที่อนุญาตให้ออกจากที่จอดหลังจ่าย
-  /** Charge again, from the last payment, when a car leaves after the grace period. */
+  /** เมื่อเปิด จะคิดยอดใหม่จากเวลาจ่ายล่าสุดหากออกหลัง deadline */
   recalcOvertime: boolean; // เปิด/ปิดการคิดค่าจอดใหม่เมื่อออกเกินเวลา
 };
 
@@ -116,7 +126,7 @@ export function isSettings(value: unknown): value is StoredSettings {
   );
 }
 
-/** Checks the JSON seed and throws, naming the file, when it is invalid. */
+/** ตรวจ seed หรือข้อมูลนำเข้า แล้ว normalize ให้เป็นรูปแบบ Settings ปัจจุบัน */
 export function loadSettings(input: unknown): Settings {
   if (!isSettings(input)) throw new Error("settings.json is invalid");
   return normalizeSettings(input);
@@ -156,7 +166,7 @@ const store = createStore<StoredSettings>({
   validate: isSettings,
 });
 
-// Server-safe seed read. Client components should call useSettings() instead.
+// อ่าน seed คงที่สำหรับฝั่ง server; component ฝั่ง browser ต้องใช้ useSettings เพื่อ subscribe กับ store
 export function getSettings(): Settings {
   // คืนสำเนาระดับบนของ seed; ใช้สำหรับอ่านฝั่ง server ไม่อ่าน browser storage
   return { ...SEED, totalSlotsByType: getSlotCapacitySeed() };
@@ -176,6 +186,7 @@ export function initializeSlotCapacities(usage: Readonly<Record<string, number>>
 
 // Subscribe กับ store เพื่อให้หน้า Settings และหน้าอื่นอัปเดตเมื่อค่าถูกเปลี่ยน
 export function useSettings(): Settings {
+  // createStore ให้ snapshot ปลอดภัยกับ SSR; normalize เติม optional field ของข้อมูลรุ่นเก่า
   const stored = useSyncExternalStore(
     store.subscribe,
     store.get,
@@ -229,6 +240,7 @@ export function getPricePerHourForParkingLotType(
   settings: Settings,
   parkingLotTypeId: string | null,
 ): number {
+  // helper กลางนี้ถูกใช้เมื่อคำนวณค่าจอด เพื่อให้ Settings และ Customer เลือกราคาแบบเดียวกัน
   return (
     // ถ้ามี ID อาคารและมีราคาเฉพาะ ให้ใช้ราคานั้นก่อน
     (parkingLotTypeId
@@ -239,7 +251,7 @@ export function getPricePerHourForParkingLotType(
   );
 }
 
-/** @deprecated Use getPricePerHourForParkingLotType with a parking-lot type ID. */
+/** @deprecated ราคาผูกกับประเภทลานจอดแล้ว; เก็บ helper นี้ไว้รองรับ call site เก่าชั่วคราว */
 export function getPricePerHourForSlotType(
   settings: Settings,
   slotTypeId: string | null,

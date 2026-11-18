@@ -1,6 +1,10 @@
 "use client";
 
-import { CheckCircle2, Clock } from "lucide-react";
+/**
+ * สถานะพิเศษของ Customer Checkout: ยอดเป็นศูนย์ (Figma 17.7) และ session ที่ชำระแล้ว/เกินเวลา
+ * Parent PayCheckoutView ส่ง session, เวลา, ยอดและ callbacks ที่คำนวณจาก session/payment/settings stores
+ * component เหล่านี้ไม่เขียนข้อมูล; การจ่ายยอดเพิ่มกลับไปที่ parent เพื่อใช้ QR mock เดิม
+ */
 import { Button } from "@/components/tailgrids/core/button";
 import { DetailRow, formatMoney, ParkingDetails } from "@/components/functions";
 import type { Session } from "@/db/sessions/sessions";
@@ -12,16 +16,16 @@ export function FreeParkingView({
   freeParkingHours,
   onHome,
 }: {
-  session: Session;
-  durationLabel: string;
-  freeParkingHours: number;
-  onHome: () => void;
+  session: Session; // รถที่ค้นพบจาก seed/runtime session
+  durationLabel: string; // เวลาจอดที่ PayCheckoutView คำนวณและจัดรูปแบบแล้ว
+  freeParkingHours: number; // ชั่วโมงฟรีจาก Settings ที่ใช้ประกอบข้อความ
+  onHome: () => void; // callback กลับหน้าเริ่มค้นหา
 }) {
   return (
     <main className="flex flex-1 flex-col gap-5 px-5 pb-6 pt-8">
       <section className="flex flex-col items-center gap-3 text-center">
         <span className="grid size-22 place-items-center rounded-full bg-success-soft text-success">
-          <CheckCircle2 size={54} aria-hidden />
+          <i className="bi bi-check-circle-fill text-kpi leading-none" aria-hidden="true" />
         </span>
         <h2 className="text-h1 font-bold text-success">ไม่มียอดค้างชำระ</h2>
         <p className="text-h3 font-semibold text-fg">
@@ -63,18 +67,18 @@ export function PaidDetailView({
   onPayOvertime,
   onHome,
 }: {
-  session: Session;
-  entryTimeLabel: string;
-  durationLabel: string;
-  overtime: { amount: number; billableHours: number };
-  graceMinutes: number;
-  pricePerHour: number;
-  paidAmount: number;
-  lastPaidAtLabel: string;
-  exitDeadline: string;
-  showExitReminder: boolean;
-  onPayOvertime: () => void;
-  onHome: () => void;
+  session: Session; // รถที่มี payment อยู่แล้ว
+  entryTimeLabel: string; // เวลาเข้าที่ checkout จัดรูปแบบสำหรับ ParkingDetails
+  durationLabel: string; // ระยะเวลาจอดรวมจนถึงเวลาปัจจุบัน
+  overtime: { amount: number; billableHours: number }; // ยอด/ชั่วโมงเพิ่มหลังพ้นเวลาผ่อนผัน
+  graceMinutes: number; // ระยะเวลาออกหลังจ่ายที่ตั้งใน Settings
+  pricePerHour: number; // ราคาของอาคารที่ checkout เลือกให้รถคันนี้
+  paidAmount: number; // ยอดชำระครั้งล่าสุด คำนวณจากเวลาจ่ายเดิม
+  lastPaidAtLabel: string; // เวลาชำระล่าสุดในรูปแบบข้อความสำหรับหน้ารายละเอียด
+  exitDeadline: string; // เวลาสุดท้ายที่ออกได้โดยไม่คิดเพิ่ม
+  showExitReminder: boolean; // true เมื่อรถยังไม่ออกและยังอยู่ในช่วงเวลาหลังชำระ
+  onPayOvertime: () => void; // ให้ parent เปิด QR เพื่อจ่ายยอดส่วนเกิน
+  onHome: () => void; // callback กลับหน้าเริ่มค้นหา
 }) {
   return (
     <main className="flex flex-1 flex-col gap-4 px-5 pb-6 pt-5">
@@ -94,7 +98,7 @@ export function PaidDetailView({
         <>
           <section className="flex flex-col gap-2 rounded-2xl border border-warning bg-warning-soft p-4.5">
             <div className="flex items-center gap-2.5 text-h3 font-bold text-warning">
-              <Clock size={24} aria-hidden />
+              <i className="bi bi-clock text-h2 leading-none" aria-hidden="true" />
               ต้องชำระค่าจอดเพิ่ม
             </div>
             <p className="text-lead text-fg-2">
@@ -120,7 +124,7 @@ export function PaidDetailView({
         <>
           <section className="flex flex-col gap-2 rounded-2xl border border-success bg-success-soft p-4.5">
             <div className="flex items-center gap-2.5 text-h3 font-bold text-success">
-              <CheckCircle2 size={24} aria-hidden />
+              <i className="bi bi-check-circle-fill text-h2 leading-none" aria-hidden="true" />
               {showExitReminder ? "ชำระเงินเรียบร้อย" : "ไม่มียอดค้างชำระ"}
             </div>
             <p className="text-lead text-fg-2">

@@ -1,18 +1,23 @@
+/**
+ * Customer frame 17.3: รายละเอียด session และยอดก่อนเริ่มชำระ
+ * ทุกค่าคำนวณ/จัดรูปแบบมาจาก PayCheckoutView; component นี้แสดงผลและเรียก onPay/onSearchAgain เท่านั้น
+ * session shape มาจาก sessions/session-schema.ts, ราคาและชั่วโมงฟรีมาจาก settings store
+ */
 import { Button } from "@/components/tailgrids/core/button";
 import type { Session } from "@/db/sessions/sessions";
 import { ParkingDetails } from "@/components/functions";
 
 type Props = {
-  session: Session;
-  entryTimeLabel: string;
-  durationLabel: string;
-  freeParkingHours: number;
-  billedHours: number;
-  amount: string;
-  pricePerHour: string;
-  calculatedAt: string;
-  onPay: () => void;
-  onSearchAgain: () => void;
+  session: Session; // ข้อมูลรถที่ค้นเจอจาก seed หรือ runtime session
+  entryTimeLabel: string; // เวลาเข้าที่ parent แปลงเป็นข้อความไทยแล้ว
+  durationLabel: string; // ระยะเวลาจอดที่ parent คำนวณถึงเวลาปัจจุบัน
+  freeParkingHours: number; // ชั่วโมงฟรีจาก Settings
+  billedHours: number; // ชั่วโมงที่คิดเงินหลังหักชั่วโมงฟรีและปัดขึ้น
+  amount: string; // ยอดรวมที่ parent format เป็นข้อความเงินบาท
+  pricePerHour: string; // ราคาต่อชั่วโมงที่ parent เลือกจาก Settings
+  calculatedAt: string; // เวลาที่ใช้คิดยอด เพื่อให้ผู้ใช้เห็นเวลาที่อ้างอิง
+  onPay: () => void; // ให้ parent ไปเลือกวิธีชำระ
+  onSearchAgain: () => void; // ให้ parent กลับไปค้นหารถใหม่
 };
 
 // แสดงข้อมูลรถและยอดก่อนจ่าย; ค่าที่คำนวณส่งมาจาก PayCheckoutView

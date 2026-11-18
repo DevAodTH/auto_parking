@@ -1,19 +1,27 @@
+/**
+ * ฟอร์มทางออกที่ใช้เฉพาะ mode=operate; รับรายการรถ/ยอด/สถานะจาก KioskGateView
+ * อินพุตและการ submit ส่งค่ากลับ parent; ไฟล์นี้ไม่เรียก DB เพื่อให้ parent คุม validation/persist
+ * QR ที่แสดงเป็นลายจำลองจาก session ID ไม่ใช่ PromptPay QR ที่ใช้จ่ายเงินจริงได้
+ */
 import type { FormEventHandler } from "react";
-import { Clock3 } from "lucide-react";
 
 import { Button } from "@/components/tailgrids/core/button";
 import { Input } from "@/components/tailgrids/core/input";
 import type { Session } from "@/db/sessions/sessions";
-import { KioskBackLink, KioskScreenShell } from "../kiosk-screen-shell";
+import { EntryScreenShell } from "../entry/entry-screen-shell";
+import { KioskBackLink } from "../kiosk-screen-shell";
 
 function QrPattern({ reference }: { reference: string }) {
+  // size เป็นจำนวน cell ของภาพจำลอง; seed จาก reference ทำให้ลายคงที่ต่อ session
   const size = 29;
   const seed = Array.from(reference).reduce(
     (total, character) => total + character.charCodeAt(0),
     0,
   );
+  // cells เก็บพิกัด cell สีเข้มที่ SVG จะวาดเป็นรูป QR mock
   const cells: [number, number][] = [];
   const isFinderCell = (x: number, y: number, left: number, top: number) => {
+    // dx/dy เป็นพิกัดเทียบกับมุม finder pattern; รูปสามตำแหน่งคงที่เหมือน QR
     const dx = x - left;
     const dy = y - top;
     return (
@@ -59,6 +67,7 @@ function QrPattern({ reference }: { reference: string }) {
 
 export function ExitEditView({
   now,
+  status,
   parkedSessions,
   selectedSession,
   onSessionChange,
@@ -74,6 +83,7 @@ export function ExitEditView({
   onSubmit,
 }: {
   now: Date;
+  status: "waiting" | "detected" | "unpaid" | "paid";
   parkedSessions: readonly Session[];
   selectedSession: Session | null;
   onSessionChange: (id: string) => void;
@@ -89,15 +99,15 @@ export function ExitEditView({
   onSubmit: FormEventHandler<HTMLFormElement>;
 }) {
   return (
-    <KioskScreenShell
-      mode="exit"
-      step="edit"
+    <EntryScreenShell
       now={now}
-      plate={selectedSession?.plate ?? ""}
+      mode="exit"
+      status={status}
+      plate={selectedSession?.plate}
     >
       <form
         onSubmit={onSubmit}
-        className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
+        className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6"
       >
         <div>
           <h2 className="text-title font-bold text-fg">ตรวจสอบข้อมูลรถออก</h2>
@@ -170,16 +180,16 @@ export function ExitEditView({
         {error && <p role="alert" className="text-body text-danger">{error}</p>}
 
         <div className="mt-2 flex items-center justify-between gap-3">
-          <KioskBackLink href="/kiosk/exit" />
+          <KioskBackLink href="/kiosk/exit?mode=operate" />
           <Button
             type="submit"
             disabled={isSaving || !selectedSession}
-            icon={Clock3}
           >
+            <i className="bi bi-clock text-control leading-none" aria-hidden="true" />
             {isSaving ? "กำลังบันทึก..." : needsPayment ? "ชำระเสร็จสิ้น" : "บันทึกเวลาออก"}
           </Button>
         </div>
       </form>
-    </KioskScreenShell>
+    </EntryScreenShell>
   );
 }

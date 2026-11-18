@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * Browser store ของผังที่ผู้ดูแลกดบันทึกจาก Parking Layout
+ * Settings/Kiosk/Customer อ่าน snapshot ผ่าน useParkingLayout(); ห้ามใช้ getFloors() ใน UI
+ * Seed มาจาก floors.json และยังใช้ตรวจโครงสร้าง ส่วนการแก้ไขเก็บใน store domain "floors"
+ */
 import { useSyncExternalStore } from "react";
 
 import { createStore } from "@/db/store";
@@ -27,6 +32,7 @@ const text = (value: unknown): value is string =>
 export function isParkingLayout(value: unknown): value is readonly Building[] {
   if (!Array.isArray(value) || value.length === 0) return false;
 
+  // validator seed ตรวจได้เฉพาะ slot type เดิม; สำเนานี้ใช้ตรวจ shape โดยคงข้อมูลจริงไม่เปลี่ยน
   const validationCopy: unknown = value.map((building: unknown) => {
     if (!record(building) || !Array.isArray(building.floors)) return building;
     return {
