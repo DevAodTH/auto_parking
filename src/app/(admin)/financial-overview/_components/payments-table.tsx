@@ -15,11 +15,8 @@ const PAGE_SIZE = 10;
 const TH = "h-11 px-4 text-left text-label font-semibold text-fg-2";
 const TD = "h-14 px-4 text-body text-fg";
 
-/**
- * `total` is the payment count Figma prints ("แสดง 1–10 จาก 161"); the pages come from the rows the seed has,
- * which are fewer (Figma 13 shows 3 pages for 161 payments).
- */
-export function PaymentsTable({ rows, total, note }: { rows: readonly PaymentRow[]; total: number; note: string }) {
+/** Lists the payments that have a row (the seed has fewer than the KPI count of its stored frame); the count is the rows shown. */
+export function PaymentsTable({ rows, note }: { rows: readonly PaymentRow[]; note: string }) {
   // `note` (the period) keys the page: a new period starts on page 1 without an effect.
   const [state, setState] = useState({ key: note, page: 1 });
   const page = state.key === note ? state.page : 1;
@@ -87,7 +84,7 @@ export function PaymentsTable({ rows, total, note }: { rows: readonly PaymentRow
       <footer className="flex items-center gap-3 px-5 py-3">
         <p className="text-label text-fg-3">ค่าจอดคิดตามชั่วโมง ปัดเศษขึ้น (ตัวอย่าง)</p>
         <p className="ml-auto text-body text-fg-2 tabular-nums">
-          {rows.length === 0 ? "แสดง 0 จาก 0" : `แสดง ${start + 1}–${start + visible.length} จาก ${total}`}
+          {rows.length === 0 ? "แสดง 0 จาก 0" : `แสดง ${start + 1}–${start + visible.length} จาก ${rows.length}`}
         </p>
         {rows.length > 0 && (
           <Pagination
