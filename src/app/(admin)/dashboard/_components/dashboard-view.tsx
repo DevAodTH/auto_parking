@@ -21,10 +21,9 @@ import { THAI_MONTHS } from "@/utils/thai-date";
 
 import { AlertsCard } from "./alerts-card";
 import { CompareCard } from "./compare-card";
-import { freeByType, recentActivity, slotAlerts, slotCounts } from "./dashboard-data";
+import { freeByType, slotAlerts, slotCounts } from "./dashboard-data";
 import { buildRange, revenueByDay, type DashboardRangeId, type Kpi } from "./dashboard-stats";
 import { InOutChart, InOutLegend } from "./in-out-chart";
-import { RecentActivityCard } from "./recent-activity-card";
 import { Revenue14DaysCard } from "./revenue-14d-card";
 import { SlotStatusCard } from "./slot-status-card";
 
@@ -80,7 +79,6 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
   const alerts = slotAlerts(buildings);
   const sessions = useAllSessions();
   const payments = usePayments();
-  const rows = useMemo(() => recentActivity(sessions), [sessions]);
   // A range of your own never runs past today, and its start never passes its end.
   const customRange = useMemo(() => {
     if (!custom) return null;
@@ -199,8 +197,6 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
       </div>
 
       <CompareCard />
-
-      <RecentActivityCard rows={rows} today={now.slice(0, 10)} description={`รถเข้า–ออกทุกช่วงเวลา · ${formatInt(rows.length)} รายการ`} />
     </div>
   );
 }
