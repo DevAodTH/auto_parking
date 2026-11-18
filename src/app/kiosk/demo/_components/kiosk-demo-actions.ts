@@ -1,7 +1,7 @@
 "use client";
 
 import { THAI_PROVINCES } from "@/components/functions";
-import { claimDemoParkingSlot, releaseDemoParkingSlot } from "@/db/floors/demo-parking-store";
+import { pickDemoParkingSlot } from "@/db/floors/demo-parking-store";
 import { slotTypePreference } from "@/db/floors/demo-slot-match";
 import type { Payment } from "@/db/payments/payments";
 import { getFreshStoredPayments, recordMockPayment } from "@/db/payments/payments-store";
@@ -65,7 +65,7 @@ export function saveDemoEntry(input: {
 
   // Refresh cache ก่อน createSession; store ตรวจ schema/timeline กับทั้ง runtime และ Customer seed
   getFreshStoredSessions();
-  const claim = claimDemoParkingSlot(slotTypePreference(input.vehicleType));
+  const spot = pickDemoParkingSlot(slotTypePreference(input.vehicleType));
   let session: Session;
   try {
     session = createSession({
@@ -73,9 +73,9 @@ export function saveDemoEntry(input: {
       province: input.province,
       entryAt,
       vehicleType: input.vehicleType,
-      floor: claim.floorId,
-      slot: claim.slotId,
-      demoParking: claim,
+      floor: spot.floorId,
+      slot: spot.slotId,
+      demoParking: spot,
       exitAt: null,
       entryGate: GATES[0],
       exitGate: null,
@@ -83,7 +83,6 @@ export function saveDemoEntry(input: {
       fee: null,
     });
   } catch (error) {
-    releaseDemoParkingSlot(claim);
     if (error instanceof Error && error.message !== "Cannot create an invalid parking session") throw error;
     throw new DemoFormError("บันทึกไม่สำเร็จ: ทะเบียนและจังหวัดนี้มีรอบจอดทับซ้อนกัน กรุณาตรวจสอบเวลาเข้าและรอบจอดเดิม", "plate");
   }

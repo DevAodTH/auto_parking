@@ -11,10 +11,10 @@ import { createStore } from "@/db/store";
 import { newSessionId } from "@/utils/id";
 import { getFloors, hasSlot } from "@/db/floors/floors";
 import { getParkingLayout } from "@/db/floors/parking-layout-store";
+import { parkedSlotKeys } from "@/db/floors/occupancy";
 import { createSessionListValidator } from "./session-schema";
 import { getSessions } from "./sessions";
 import type { Session } from "./session-schema";
-import { releaseDemoParkingSlot } from "@/db/floors/demo-parking-store";
 
 // A stored session may point at a slot that was later deleted from the edited layout, or at one
 // that only the edited layout has. Accept both, so editing the layout never resets the sessions.
@@ -46,6 +46,8 @@ export function getFreshStoredSessions(): readonly Session[] {
   return store.getFresh();
 }
 
+export const subscribeSessions = store.subscribe;
+
 export function useSessions(): readonly Session[] {
   return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
 }
@@ -63,7 +65,13 @@ export function createSession(input: Omit<Session, "id">): Session {
   // ID สุ่มถูกสร้างใน store action (ไม่ใช่ระหว่าง React render)
   const session: Session = Object.freeze({ ...input, id: newSessionId() });
   // อ่านจาก storage ล่าสุดก่อนเขียน เพื่อไม่ทับรถที่อีกแท็บเพิ่งบันทึก
-  const next = [...store.getFresh(), session];
+  const current = store.getFresh();
+  // อีกแท็บอาจเพิ่งให้รถคันอื่นจอดช่องเดียวกัน: ช่องหนึ่งมีรถจอดได้คันเดียว
+  const spot = session.demoParking;
+  if (spot && parkedSlotKeys(getParkingLayout(), current).has(`${spot.buildingId}/${spot.floorId}/${spot.slotId}`)) {
+    throw new Error(`ช่อง ${spot.slotId} มีรถจอดอยู่แล้ว กรุณาลองใหม่`);
+  }
+  const next = [...current, session];
   if (!isStoredSessionList(next)) throw new Error("Cannot create an invalid parking session");
   if (session.demoParking) {
     if (!store.setPersisted(next)) throw new Error("บันทึก Session ลง Browser Storage ไม่สำเร็จ");
@@ -85,12 +93,9 @@ export function updateSession(
   );
   if (!isStoredSessionList(next)) throw new Error("Cannot save an invalid parking session");
   const closesDemo = sessions[index].exitAt === null && updated.exitAt !== null && updated.demoParking;
+  // รถ Demo ที่ออกต้องบันทึกลง storage ได้จริง เพราะช่องในผังว่างตาม session นี้
   if (closesDemo) {
     if (!store.setPersisted(next)) throw new Error("บันทึก Session ลง Browser Storage ไม่สำเร็จ");
   } else store.set(next);
-  if (closesDemo && updated.demoParking) {
-    try { releaseDemoParkingSlot(updated.demoParking); }
-    catch (error) { store.set(sessions); throw error; }
-  }
   return updated;
 }

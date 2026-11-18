@@ -18,6 +18,10 @@ import { removeLegacyRoads } from "./layout-migrations";
 import { layoutGeometryError } from "./layout-collision";
 import { layoutsEqual } from "./layout-merge";
 import { getStoredSettings } from "@/db/settings/settings";
+import { getSessions } from "@/db/sessions/sessions";
+import { getFreshStoredSessions, getStoredSessions, subscribeSessions } from "@/db/sessions/sessions-store";
+import { applyOccupancy, parkedSlotKeys } from "./occupancy";
+import { clearDemoOccupancy } from "./demo-occupancy";
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -50,8 +54,6 @@ export function isParkingLayout(value: unknown): value is readonly Building[] {
   });
 
   if (!isBuildingList(validationCopy)) return false;
-  const claims = (value as Building[]).flatMap((building) => building.floors.flatMap((floor) => floor.slots.map((slot) => slot.demoClaimId))).filter((claim) => claim !== undefined);
-  if (claims.some((claim) => !text(claim)) || new Set(claims).size !== claims.length) return false;
   const validated: readonly Building[] = validationCopy;
   return validated.every((building) =>
     text(building.id) &&
@@ -82,7 +84,8 @@ const store = createStore<readonly Building[]>({
   domain: "floors",
   seed: getFloors(),
   validate: isParkingLayout,
-  migrate: removeLegacyRoads,
+  // ผังที่เก็บโดยรุ่นเก่ามี demoClaimId และช่อง occupied ที่ Demo จอง: ล้างทิ้ง เพราะตอนนี้ช่องไม่ว่างมาจากรถ
+  migrate: (value) => clearDemoOccupancy(removeLegacyRoads(value)),
 });
 
 /** Read from an event handler, effect, or external-store subscription only. */
@@ -104,8 +107,33 @@ const subscribe = (listener: () => void) => {
   return () => unsubscribe.forEach((stop) => stop());
 };
 
-export function useParkingLayout(): readonly Building[] {
+/** The layout as the admin saved it: no slot is shown occupied because of a parked car. Editors build on this. */
+export function useStoredParkingLayout(): readonly Building[] {
   return useSyncExternalStore(subscribe, getParkingLayout, () => serverLayout);
+}
+
+// The saved layout with the parked cars shown as occupied slots. Cached per (layout, sessions) pair so the snapshot is stable.
+const serverLive = applyOccupancy(serverLayout, getSessions());
+let lastLiveLayout: readonly Building[] | undefined;
+let lastLiveSessions: ReturnType<typeof getStoredSessions> | undefined;
+let lastLive = serverLive;
+/** For display only: never save the result back. Read it from a handler, an effect or a subscription. */
+export function getLiveParkingLayout(): readonly Building[] {
+  const layout = getParkingLayout(), sessions = getStoredSessions();
+  if (layout !== lastLiveLayout || sessions !== lastLiveSessions) {
+    lastLiveLayout = layout; lastLiveSessions = sessions;
+    lastLive = applyOccupancy(layout, sessions);
+  }
+  return lastLive;
+}
+const subscribeLive = (listener: () => void) => {
+  const stops = [subscribe(listener), subscribeSessions(listener)];
+  return () => stops.forEach((stop) => stop());
+};
+
+/** The layout for every page that shows occupancy: it follows the cars in real time, in every tab. */
+export function useParkingLayout(): readonly Building[] {
+  return useSyncExternalStore(subscribeLive, getLiveParkingLayout, () => serverLive);
 }
 
 export function resolveParkingLayout(source: readonly Building[]): readonly Building[] {
@@ -118,24 +146,18 @@ export function getLatestParkingLayout(): readonly Building[] {
   return getParkingLayout();
 }
 
-type ClaimSpot = { buildingId: string; floorId: string; slotId: string };
-
 /**
- * A slot that holds a parked car (it carries a `demoClaimId`) must stay on its floor until the car leaves.
- * Renaming keeps the claim, and releasing it on exit leaves the slot itself in place, so both stay allowed.
+ * A slot that holds a parked car must stay where it is until the car leaves: the car's session names the
+ * floor and the slot number, so deleting, renaming or moving the slot would leave the car in a slot that no
+ * longer exists. Looking only at the cars means seed cars and Demo cars are guarded alike.
  */
-function claimedSlotError(before: readonly Building[], after: readonly Building[]): string | null {
-  const claims = new Map<string, ClaimSpot>();
-  const slotsAfter = new Set<string>();
-  for (const building of after) for (const floor of building.floors) for (const slot of floor.slots) {
-    slotsAfter.add(`${building.id}/${floor.id}/${slot.id}`);
-    if (slot.demoClaimId) claims.set(slot.demoClaimId, { buildingId: building.id, floorId: floor.id, slotId: slot.id });
-  }
+function parkedSlotError(before: readonly Building[], after: readonly Building[]): string | null {
+  const parked = parkedSlotKeys(before, getFreshStoredSessions());
+  if (parked.size === 0) return null;
+  const kept = new Set(after.flatMap((building) => building.floors.flatMap((floor) => floor.slots.map((slot) => `${building.id}/${floor.id}/${slot.id}`))));
   for (const building of before) for (const floor of building.floors) for (const slot of floor.slots) {
-    if (!slot.demoClaimId) continue;
-    const moved = claims.get(slot.demoClaimId);
-    const stillThere = moved ? moved.buildingId === building.id && moved.floorId === floor.id : slotsAfter.has(`${building.id}/${floor.id}/${slot.id}`);
-    if (!stillThere) return `ช่อง ${slot.id} (ชั้น ${floor.name}) มีรถจอดอยู่ ลบหรือย้ายไม่ได้จนกว่ารถจะออก`;
+    const key = `${building.id}/${floor.id}/${slot.id}`;
+    if (parked.has(key) && !kept.has(key)) return `ช่อง ${slot.id} (ชั้น ${floor.name}) มีรถจอดอยู่ ลบ ย้าย หรือเปลี่ยนเลขช่องไม่ได้จนกว่ารถจะออก`;
   }
   return null;
 }
@@ -146,8 +168,8 @@ export function parkingLayoutChangeError(before: readonly Building[], after: rea
   for (const building of after) for (const floor of building.floors) {
     if (new Set(floor.slots.map((slot) => slot.id.toUpperCase())).size !== floor.slots.length) return `เลขช่องจอดซ้ำในชั้น ${floor.name}`;
   }
-  const claimError = claimedSlotError(before, after);
-  if (claimError) return claimError;
+  const parkedError = parkedSlotError(before, after);
+  if (parkedError) return parkedError;
   if (slotTypeBuildingViolation(after, getStoredSlotTypes(), getParkingLotTypes())) return SLOT_TYPE_BUILDING_ERROR;
   const limit = capacityViolation(before, after, getStoredSettings().totalSlotsByType, restoredDefaults);
   if (limit) return `จำนวนช่องจอดประเภทนี้ถึงขีดจำกัดแล้ว (${limit.building}: ${limit.requested} / ${limit.limit} ช่อง)`;

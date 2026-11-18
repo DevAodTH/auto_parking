@@ -39,8 +39,8 @@ export type Session = {
   entryImage: string | null;
   /** Total baht paid for the session, or null before the first payment */
   fee: number | null;
-  /** ช่องที่ Demo จับคู่ไว้ พร้อม token ยืนยันว่าเป็นผู้ครอบครองช่องเดิม */
-  demoParking?: { buildingId: string; floorId: string; slotId: string; claimId: string };
+  /** ช่องที่ Demo เลือกให้รถคันนี้ (ระบุอาคารด้วย); session เก่าอาจมี claimId เพิ่มมา ซึ่งไม่ใช้แล้ว */
+  demoParking?: { buildingId: string; floorId: string; slotId: string };
 };
 
 const rec = (value: unknown): value is Record<string, unknown> =>
@@ -63,7 +63,7 @@ export type SlotKnown = (floor: string, slot: string) => boolean;
 function isSession(value: unknown, slotKnown: SlotKnown): value is Session {
   const demo = rec(value) ? value.demoParking : undefined;
   const validDemo = rec(value) && rec(demo) &&
-    ["buildingId", "floorId", "slotId", "claimId"].every((key) => isText(demo[key])) &&
+    ["buildingId", "floorId", "slotId"].every((key) => isText(demo[key])) &&
     value.floor === demo.floorId && value.slot === demo.slotId;
   return (
     rec(value) &&

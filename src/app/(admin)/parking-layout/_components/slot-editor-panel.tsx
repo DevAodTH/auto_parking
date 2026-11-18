@@ -29,6 +29,7 @@ import { MAX_SLOT_ID_LENGTH } from "@/db/floors/layout-settings";
 export function SlotEditorPanel({
   floor,
   slot,
+  storedStatus,
   slotTypes,
   onUpdate,
   onClose,
@@ -38,6 +39,8 @@ export function SlotEditorPanel({
 }: {
   floor: Floor;
   slot: Slot;
+  /** The status the admin saved; `slot.status` may show "occupied" only because a car is parked there. */
+  storedStatus: SlotStatus;
   slotTypes: readonly SlotType[];
   onUpdate: (patch: Partial<Slot>) => void;
   onClose: () => void;
@@ -48,7 +51,7 @@ export function SlotEditorPanel({
   const slotType = slotTypes.find((type) => type.id === slot.type);
   const [name, setName] = useState(slot.id);
   const [nameError, setNameError] = useState("");
-  const sensorStatus = useRef<SlotStatus>(slot.status === "disabled" ? "unknown" : slot.status);
+  const sensorStatus = useRef<SlotStatus>(storedStatus === "disabled" ? "unknown" : storedStatus);
 
   const saveName = () => {
     const next = name.trim();
@@ -68,7 +71,7 @@ export function SlotEditorPanel({
 
   const changeDisabled = (disabled: boolean) => {
     if (disabled) {
-      if (slot.status !== "disabled") sensorStatus.current = slot.status;
+      if (storedStatus !== "disabled") sensorStatus.current = storedStatus;
       onUpdate({ status: "disabled" });
     } else {
       onUpdate({ status: sensorStatus.current });
