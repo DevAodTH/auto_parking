@@ -35,7 +35,7 @@ function load<T>(file: string, input: unknown, isValid: (v: unknown) => v is T):
 export const HEAT_MAP_PERIODS = ["7d", "30d", "90d"] as const;
 export type HeatMapPeriod = (typeof HEAT_MAP_PERIODS)[number];
 
-/** `hours` and `rate` exist for 30 days only. `rate` is the whole percent shown in the 15.3 cell. */
+/** `rate` is a whole percent; `rateExact` keeps the one-decimal value for display. */
 export type HeatSlot = { count: number; hours?: number; rate?: number };
 type Range = { min: number; max: number };
 
@@ -55,7 +55,7 @@ export type HeatMapData = {
   total: number;
   legend: { count: Range; hours?: Range; rate?: Range };
   slots: Readonly<Record<string, HeatSlot>>;
-  /** One-decimal rates that Figma prints for some slots (hover, panel, lists). 30 days only. */
+  /** One-decimal rates used for hover, panel, lists, and heat-map color levels. */
   rateExact?: Readonly<Record<string, number>>;
   panels: Readonly<Record<string, HeatPanel>>;
 };
@@ -85,7 +85,7 @@ function isPanel(v: unknown): v is HeatPanel {
 function isHeatMapData(v: unknown, period: HeatMapPeriod, slotIds: readonly string[]): v is HeatMapData {
   if (!rec(v) || !isText(v.header) || !isInt(v.total)) return false;
   if (!rec(v.legend) || !isRange(v.legend.count)) return false;
-  const full = period === "30d"; // only 30 days carries hours and rate
+  const full = period === "30d"; // the seed has full per-slot metrics for 30 days; other ranges are derived below
   if (full ? !isRange(v.legend.hours) || !isRange(v.legend.rate) : "hours" in v.legend || "rate" in v.legend) return false;
   if (!rec(v.slots) || !sameKeys(v.slots, slotIds)) return false;
   const slotOk = (s: unknown) =>
@@ -109,7 +109,40 @@ function isHeatMapFile(v: unknown): v is HeatMapFile {
 }
 
 export function loadHeatMap(input: unknown): HeatMapFile {
-  return load("heat-map.json", input, isHeatMapFile);
+  const source = load("heat-map.json", input, isHeatMapFile);
+  const periods = { ...source.periods };
+  const baseline = source.periods["30d"];
+
+  for (const [period, days] of [["7d", 7], ["90d", 90]] as const) {
+    const data = source.periods[period];
+    const slots: Record<string, HeatSlot> = {};
+    const rateExact: Record<string, number> = {};
+
+    for (const [id, slot] of Object.entries(data.slots)) {
+      const base = baseline.slots[id];
+      const hours =
+        base?.hours !== undefined && base.count > 0
+          ? Math.round((slot.count * base.hours) / base.count)
+          : 0;
+      const exactRate = Math.round((hours / (days * 24)) * 1000) / 10;
+      slots[id] = { ...slot, hours, rate: Math.round(exactRate) };
+      rateExact[id] = exactRate;
+    }
+
+    const values = Object.values(slots);
+    const rangeOf = (metric: "hours" | "rate"): Range => {
+      const numbers = values.map((slot) => slot[metric] ?? 0);
+      return { min: Math.min(...numbers), max: Math.max(...numbers) };
+    };
+    periods[period] = {
+      ...data,
+      legend: { ...data.legend, hours: rangeOf("hours"), rate: rangeOf("rate") },
+      slots,
+      rateExact,
+    };
+  }
+
+  return deepFreeze({ periods });
 }
 
 const HEAT_MAP = loadHeatMap(heatMapData);
@@ -121,7 +154,7 @@ export function getHeatMap(period: string): HeatMapData | null {
 
 export type HeatMetric = "count" | "hours" | "rate";
 export type HeatQuery = {
-  /** Default "count". "hours" and "rate" (whole percent) exist for 30 days only. */
+  /** Default "count". */
   metric?: HeatMetric;
   /** Slot-type id from slot-types.json (the type filter of 15.7), e.g. "ev". */
   type?: string;
@@ -182,23 +215,22 @@ export function getSlotRank(
 }
 
 /**
- * Average stay per visit in minutes. 30 days: hours / count. Other periods have no per-slot hours,
- * so only the slots with a card carry the printed value; everything else is null.
+ * Average stay per visit in minutes, based on the period's hours and visit count.
  */
 export function getAverageStayMinutes(period: string, slotId: string): number | null {
   const data = getHeatMap(period);
   if (!data) return null;
+  if (period !== "30d" && data.panels[slotId]) return data.panels[slotId].avgStayMin;
   const slot = data.slots[slotId];
-  if (period === "30d" && slot?.hours !== undefined && slot.count > 0) return Math.round((slot.hours * 60) / slot.count);
+  if (slot?.hours !== undefined && slot.count > 0) return Math.round((slot.hours * 60) / slot.count);
   return data.panels[slotId]?.avgStayMin ?? null;
 }
 
 /**
- * 30-day usage rate in percent. `exact` is true when Figma prints one decimal (hover, cards, lists);
- * otherwise it is the whole percent from the 15.3 cell.
+ * Usage rate in percent. `exact` is true when a one-decimal value is available.
  */
-export function getSlotRate(slotId: string): { pct: number; exact: boolean } | null {
-  const data = HEAT_MAP.periods["30d"];
+export function getSlotRate(slotId: string, period: HeatMapPeriod = "30d"): { pct: number; exact: boolean } | null {
+  const data = HEAT_MAP.periods[period];
   const exact = data.rateExact?.[slotId];
   if (exact !== undefined) return { pct: exact, exact: true };
   const rate = data.slots[slotId]?.rate;
