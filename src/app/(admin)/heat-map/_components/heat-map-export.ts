@@ -1,8 +1,7 @@
 import type { Floor } from "@/db/floors/floors";
-import type { HeatMapData, HeatMapPeriod } from "@/db/reports/reports";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
-import { getSlotStats } from "./heat-map-model";
+import { getSlotStats, type HeatMapData, type HeatMapPeriod } from "./heat-map-model";
 import { slotTypeOf } from "./slot-type-chip";
 
 /** Column headers of the exported sheet, in order. */
@@ -23,18 +22,18 @@ export function exportRows(
   period: HeatMapPeriod,
   type: string | null,
   slotTypes: readonly SlotType[],
-  data?: HeatMapData | null,
+  data: HeatMapData,
 ): ExportRow[] {
   return floor.slots
     .filter((s) => type === null || s.type === type)
     .map((s) => {
-      const stats = getSlotStats(period, s.id, data);
+      const stats = getSlotStats(data, s.id);
       return {
         ช่องจอด: s.id,
         ประเภทช่อง: slotTypeOf(s.type, slotTypes)?.name ?? s.type,
         จำนวนครั้ง: stats.count,
         ชั่วโมงจอดรวม: stats.hours,
-        "อัตราการใช้ (%)": stats.rate.pct,
+        "อัตราการใช้ (%)": stats.rate,
         "จอดเฉลี่ย (นาที)": stats.avgStayMin ?? "",
       };
     });

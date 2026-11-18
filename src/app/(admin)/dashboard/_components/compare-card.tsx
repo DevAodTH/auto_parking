@@ -17,12 +17,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
 import { useDemoNow } from "@/db/clock/use-demo-now";
 import { usePayments } from "@/db/payments/payments-store";
-import { shiftDate } from "@/db/reports/live";
 import { ACTIVITY_VEHICLE_TYPES, type ActivityVehicleType } from "@/db/reports/reports";
 import { useAllSessions } from "@/db/sessions/all-sessions";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt, formatMinutes, signed } from "@/utils/format";
-import { shortDate } from "@/utils/thai-date";
+import { shiftDate, shortDate } from "@/utils/thai-date";
 
 import { AXIS_LINE, AXIS_TICK, GRID, bahtAxis, niceTicks } from "./chart-utils";
 import { TYPE_META } from "../../activity-log/_components/activity-stats";

@@ -1,14 +1,13 @@
 import type { Slot } from "@/db/floors/floors";
 import {
+  formatMetric,
   getRowAverages,
   leastUsedSlots,
   mostUsedSlots,
   type HeatMapData,
-  type HeatMapPeriod,
   type HeatMetric,
   type RankedSlot,
-} from "@/db/reports/reports";
-import { formatMetric } from "./heat-map-model";
+} from "./heat-map-model";
 import { SlotTypeChip } from "./slot-type-chip";
 
 /** Bars never reach the end of the track: the longest one fills 92 % (as in the Figma frame). */
@@ -27,10 +26,10 @@ function RankRow({ slot, metric, rank }: { slot: RankedSlot; metric: HeatMetric;
 
 const EMPTY = <p className="px-5 py-4 text-body text-fg-3">ไม่มีช่องจอดตามตัวกรองนี้</p>;
 
-type CardProps = { slots: readonly Slot[]; period: HeatMapPeriod; metric: HeatMetric; type: string | null; data: HeatMapData };
+type CardProps = { slots: readonly Slot[]; metric: HeatMetric; type: string | null; data: HeatMapData };
 
-export function MostUsedCard({ slots, period, metric, type, data }: CardProps) {
-  const list = mostUsedSlots(period, slots, { metric, type: type ?? undefined }, data);
+export function MostUsedCard({ slots, metric, type, data }: CardProps) {
+  const list = mostUsedSlots(data, slots, { metric, type: type ?? undefined });
   return (
     <section className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
       <div className="border-b border-line px-5 py-4">
@@ -49,10 +48,10 @@ export function MostUsedCard({ slots, period, metric, type, data }: CardProps) {
   );
 }
 
-export function LeastUsedCard({ slots, period, metric, type, data }: CardProps) {
+export function LeastUsedCard({ slots, metric, type, data }: CardProps) {
   const query = { metric, type: type ?? undefined };
-  const list = leastUsedSlots(period, slots, query, data);
-  const rows = getRowAverages(period, slots, query, data).filter((r) => r.slots > 0);
+  const list = leastUsedSlots(data, slots, query);
+  const rows = getRowAverages(data, slots, query).filter((r) => r.slots > 0);
   const top = Math.max(0, ...rows.map((r) => r.mean));
   return (
     <section className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">

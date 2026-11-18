@@ -11,11 +11,11 @@ import { exportHeatMapInfo } from "@/db/audit/audit-actions";
 import { useDemoNow } from "@/db/clock/use-demo-now";
 import { countSlotsByType } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
-import { useLiveDelta } from "@/db/reports/live-store";
+import { useAllSessions } from "@/db/sessions/all-sessions";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 
-import { applyHeatDelta, liveVisits } from "./heat-live";
+import { buildHeatData, heatVisits } from "./heat-data";
 import { SWATCH, HeatMapCanvas } from "./heat-map-canvas";
 import { downloadHeatMapXlsx, exportFileName, exportRows } from "./heat-map-export";
 import {
@@ -25,7 +25,6 @@ import {
   effectiveType,
   floorOf,
   formatMetric,
-  heatDataFor,
   METRIC_OPTIONS,
   PERIOD_OPTIONS,
   scopeText,
@@ -61,14 +60,12 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
   const building = buildingOf(buildings, state.buildingId);
   const floors = [...building.floors].sort((a, b) => a.order - b.order);
   const floor = floorOf(building, state.floorName);
-  // The stored heat data of the floor plus the live cars; a floor with no stored data is drawn from the live cars alone.
-  const live = useLiveDelta();
+  // The heat data of the floor, computed from every car (seed and live) that stayed in one of its slots in the period.
+  const sessions = useAllSessions();
   const now = useDemoNow();
-  const stored = heatDataFor(floor, state.period);
-  const visits = liveVisits(live.sessions, building, floor, buildings, state.period, now.slice(0, 10));
-  const data = floor.slots.length > 0 ? applyHeatDelta(stored, state.period, floor, visits, now) : null;
+  const data = floor.slots.length > 0 ? buildHeatData(floor, state.period, heatVisits(sessions, building, floor, buildings, state.period, now.slice(0, 10)), now) : null;
   const metric = state.metric;
-  const slotId = floor.slots.some((s) => s.id === state.slot) ? state.slot : defaultSlotId(floor, stored ?? data);
+  const slotId = floor.slots.some((s) => s.id === state.slot) ? state.slot : data ? defaultSlotId(floor, data) : null;
 
   const onFloor = countSlotsByType(floor);
   // The edited layout may no longer have a slot of the type in the URL; fall back to all types.
@@ -198,14 +195,8 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
                   <span>{formatMetric(metric, range.max)}</span>
                 </div>
               </div>
-              {state.period !== "30d" && (
-                <p className="text-label text-fg-3">
-                  ชั่วโมงจอดรวมและอัตราการใช้เป็นค่าประมาณจากข้อมูล 30 วัน
-                </p>
-              )}
               <HeatMapCanvas
                 floor={floor}
-                period={state.period}
                 data={data}
                 metric={metric}
                 type={type}
@@ -221,9 +212,9 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
 
       {data && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <SlotDetailCard floor={floor} slots={floor.slots} period={state.period} metric={metric} type={type} slotId={slotId} data={data} />
-          <MostUsedCard slots={floor.slots} period={state.period} metric={metric} type={type} data={data} />
-          <LeastUsedCard slots={floor.slots} period={state.period} metric={metric} type={type} data={data} />
+          <SlotDetailCard floor={floor} slots={floor.slots} metric={metric} type={type} slotId={slotId} data={data} />
+          <MostUsedCard slots={floor.slots} metric={metric} type={type} data={data} />
+          <LeastUsedCard slots={floor.slots} metric={metric} type={type} data={data} />
         </div>
       )}
 

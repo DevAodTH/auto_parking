@@ -11,3 +11,8 @@ export function datesEndingOn(endDate: string, days: number): string[] {
   const end = Date.parse(`${endDate}T00:00:00Z`);
   return Array.from({ length: days }, (_, i) => new Date(end - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10));
 }
+
+/** The date `days` days after `date` (before, when negative); both are "YYYY-MM-DD". */
+export function shiftDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
