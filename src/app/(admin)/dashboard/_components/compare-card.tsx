@@ -2,7 +2,7 @@
 
 import { parseDate } from "@internationalized/date";
 import { ArrowDown, Calendar, ChevronDown, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Dialog, Popover } from "react-aria-components";
 import { CartesianGrid, Line, LabelList, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -16,16 +16,18 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/tailgrids/core/dropdown";
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
 import { useDemoNow } from "@/db/clock/use-demo-now";
-import { useLiveDelta } from "@/db/reports/live-store";
-import { ACTIVITY_VEHICLE_TYPES, getActivity, type ActivityVehicleType } from "@/db/reports/reports";
+import { usePayments } from "@/db/payments/payments-store";
+import { shiftDate } from "@/db/reports/live";
+import { ACTIVITY_VEHICLE_TYPES, type ActivityVehicleType } from "@/db/reports/reports";
 import { useAllSessions } from "@/db/sessions/all-sessions";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt, formatMinutes, signed } from "@/utils/format";
 import { shortDate } from "@/utils/thai-date";
 
 import { AXIS_LINE, AXIS_TICK, GRID, bahtAxis, niceTicks } from "./chart-utils";
-import { applyActivityDelta, defaultCriteria, liveRevenueByType } from "../../activity-log/_components/activity-stats";
-import { TYPE_COLOR, typeRevenue } from "./dashboard-data";
+import { TYPE_META } from "../../activity-log/_components/activity-stats";
+import { TYPE_COLOR } from "./dashboard-data";
+import { compareData } from "./dashboard-stats";
 
 type Metric = "entries" | "stay" | "revenue";
 const METRICS = [
@@ -43,13 +45,12 @@ type Row = {
   entries: number;
   sharePct: number;
   stay: number;
-  revenue?: number;
-  perVehicle?: number;
+  revenue: number;
+  perVehicle: number;
 };
 
 const TH = "h-11 px-5 text-left text-label font-semibold text-fg-2";
 const TD = "h-14 px-5 text-body text-fg tabular-nums";
-const NO_DATA = <span className="text-fg-3">ไม่มีข้อมูล</span>;
 
 const pct = (diff: number, base: number) => (base > 0 ? `(${signed(Math.round((diff / base) * 1000) / 10, (n) => `${n.toFixed(1)}%`)})` : "");
 const diffMinutes = (d: number) => signed(d, (n) => (n < 60 ? `${n} น.` : formatMinutes(n)));
@@ -89,74 +90,33 @@ function CompareTooltip({ active, datum, rows, metric }: { active?: boolean; dat
   );
 }
 
-type TypeRevenue = Partial<Record<ActivityVehicleType, { revenue: number; perVehicle: number }>>;
-
-/** The stored revenue of a type plus its live payments; the per-car rate follows. Types the fixture has no revenue for stay without. */
-function withLiveRevenue(stored: TypeRevenue, activity: { types: readonly { id: ActivityVehicleType; vehicles: number }[] } | null, base: ReturnType<typeof getActivity>, live: Partial<Record<ActivityVehicleType, number>>): TypeRevenue {
-  const out: TypeRevenue = {};
-  for (const id of ACTIVITY_VEHICLE_TYPES) {
-    const rate = stored[id];
-    if (!rate) continue;
-    const extra = live[id] ?? 0;
-    const vehicles = activity?.types.find((t) => t.id === id)?.vehicles ?? base?.types.find((t) => t.id === id)?.vehicles ?? 0;
-    const revenue = rate.revenue + extra;
-    out[id] = extra === 0 || vehicles === 0 ? rate : { revenue, perVehicle: Math.round(revenue / vehicles) };
-  }
-  return out;
-}
-
 /** "เปรียบเทียบตามประเภทรถ": 2–4 vehicle types over a date range, as a chart and a summary table. */
 export function CompareCard() {
   const [types, setTypes] = useState<ActivityVehicleType[]>(["sedan", "suv"]);
   const [metric, setMetric] = useState<Metric>("entries");
-  // null = the default range, the 7 days that end today (the only range the data covers); it follows the day.
+  // null = the default range, the 7 days that end today; it follows the day.
   const [picked, setPicked] = useState<DateRange | null>(null);
   const today = useDemoNow().slice(0, 10);
-  const live = useLiveDelta();
   const sessions = useAllSessions();
+  const payments = usePayments();
   const dataEnd = parseDate(today);
-  const defaults = defaultCriteria(today);
-  const range: DateRange = picked ?? { start: parseDate(defaults.from), end: dataEnd };
+  const range: DateRange = picked ?? { start: parseDate(shiftDate(today, -6)), end: dataEnd };
   const [pickerOpen, setPickerOpen] = useState(false);
   const rangeRef = useRef<HTMLButtonElement>(null);
 
-  const isDefaultRange = range.start.toString() === defaults.from && range.end.toString() === defaults.to;
-  const stored = getActivity();
-  const activity = isDefaultRange && stored ? applyActivityDelta(stored, live, today) : null;
-  const revenue = withLiveRevenue(typeRevenue(), activity, stored, liveRevenueByType(live, sessions, today));
-  const rows: Row[] = activity
-    ? types.flatMap((id) => {
-        const t = activity.types.find((x) => x.id === id);
-        return t ? [{ id, label: t.label, entries: t.vehicles, sharePct: t.sharePct, stay: t.avgStayMin, ...revenue[id] }] : [];
-      })
-    : [];
-  // Sorted by the metric on show, largest first; a type without revenue goes last.
-  const sorted = [...rows].sort((a, b) =>
-    metric === "entries" ? b.entries - a.entries : metric === "stay" ? b.stay - a.stay : (b.revenue ?? -1) - (a.revenue ?? -1),
-  );
+  const data = useMemo(() => compareData(sessions, payments, range.start.toString(), range.end.toString()), [sessions, payments, range.start, range.end]);
+  const hasData = data.types.some((t) => t.entries > 0 || t.revenue > 0);
+  const rows: Row[] = types.flatMap((id) => data.types.filter((t) => t.id === id));
+  // Sorted by the metric on show, largest first.
+  const sorted = [...rows].sort((a, b) => (metric === "entries" ? b.entries - a.entries : metric === "stay" ? b.stay - a.stay : b.revenue - a.revenue));
   const [first, second] = sorted;
   const addable = ACTIVITY_VEHICLE_TYPES.filter((id) => !types.includes(id));
-  const typeLabel = (id: ActivityVehicleType) => getActivity()?.types.find((t) => t.id === id)?.label ?? id;
+  const typeLabel = (id: ActivityVehicleType) => TYPE_META[id].label;
 
-  const daily: Datum[] = (activity?.dailyByType ?? []).map((d) => ({ label: shortDate(d.date), ...d }));
-  let totalRate = 0;
-  let rateCount = 0;
-  for (const rate of Object.values(revenue)) {
-    if (rate) {
-      totalRate += rate.perVehicle;
-      rateCount += 1;
-    }
-  }
-  const averageRate = rateCount > 0 ? totalRate / rateCount : 0;
-  const chartData: Datum[] = daily.map((day) => {
-    const point: Datum = { label: day.label };
-    for (const id of types) {
-      const row = rows.find((item) => item.id === id);
-      const entries = day[id] ?? 0;
-      if (metric === "entries") point[id] = entries;
-      if (metric === "stay") point[id] = row?.stay ?? 0;
-      if (metric === "revenue") point[id] = Math.round(entries * (revenue[id]?.perVehicle ?? averageRate));
-    }
+  const daily = data.days;
+  const chartData: Datum[] = daily.map((d) => {
+    const point: Datum = { label: shortDate(d.date) };
+    for (const id of types) point[id] = metric === "entries" ? d.entries[id] : metric === "stay" ? d.stay[id] : d.revenue[id];
     return point;
   });
   const max = Math.max(0, ...chartData.flatMap((d) => types.map((id) => d[id] ?? 0)));
@@ -284,10 +244,9 @@ export function CompareCard() {
         </Popover>
       </div>
 
-      {!activity ? (
+      {!hasData ? (
         <div className="flex flex-col items-center gap-1 py-18">
           <p className="text-lead font-semibold text-fg">ไม่มีข้อมูลในช่วงที่เลือก</p>
-          <p className="text-body text-fg-2">ตัวอย่างนี้มีข้อมูลเฉพาะ {formatDateRange(parseDate(defaults.from), dataEnd)}</p>
         </div>
       ) : (
         <>
@@ -295,7 +254,7 @@ export function CompareCard() {
             <div className="flex items-center">
               <h3 className="text-body font-semibold text-fg">{CHART_TITLE[metric]}</h3>
               <span className="ml-auto text-label text-fg-3 tabular-nums">
-                {rangeText} · รายวัน{metric === "entries" ? "" : " · ค่าประมาณ"}
+                {rangeText} · รายวัน
               </span>
             </div>
             <div role="img" aria-label={`${CHART_TITLE[metric]} ${rangeText}`} className="h-72 w-full">
@@ -380,8 +339,8 @@ export function CompareCard() {
                   <td className={cn(TD, metric === "entries" && "font-semibold")}>{formatInt(r.entries)} คัน</td>
                   <td className={TD}>{r.sharePct.toFixed(1)}%</td>
                   <td className={cn(TD, metric === "stay" && "font-semibold")}>{formatMinutes(r.stay)}</td>
-                  <td className={cn(TD, metric === "revenue" && "font-semibold")}>{r.revenue === undefined ? NO_DATA : formatBaht(r.revenue)}</td>
-                  <td className={TD}>{r.perVehicle === undefined ? NO_DATA : formatBaht(r.perVehicle)}</td>
+                  <td className={cn(TD, metric === "revenue" && "font-semibold")}>{formatBaht(r.revenue)}</td>
+                  <td className={TD}>{formatBaht(r.perVehicle)}</td>
                 </tr>
               ))}
             </tbody>
@@ -402,24 +361,12 @@ export function CompareCard() {
                     {diffMinutes(first.stay - second.stay)} <span className="font-normal text-fg-3">{pct(first.stay - second.stay, second.stay)}</span>
                   </td>
                   <td className={cn(TD, "font-semibold")}>
-                    {first.revenue === undefined || second.revenue === undefined ? (
-                      NO_DATA
-                    ) : (
-                      <>
-                        {signed(first.revenue - second.revenue, formatBaht)}{" "}
-                        <span className="font-normal text-fg-3">{pct(first.revenue - second.revenue, second.revenue)}</span>
-                      </>
-                    )}
+                    {signed(first.revenue - second.revenue, formatBaht)}{" "}
+                    <span className="font-normal text-fg-3">{pct(first.revenue - second.revenue, second.revenue)}</span>
                   </td>
                   <td className={cn(TD, "font-semibold")}>
-                    {first.perVehicle === undefined || second.perVehicle === undefined ? (
-                      NO_DATA
-                    ) : (
-                      <>
-                        {signed(first.perVehicle - second.perVehicle, formatBaht)}{" "}
-                        <span className="font-normal text-fg-3">{pct(first.perVehicle - second.perVehicle, second.perVehicle)}</span>
-                      </>
-                    )}
+                    {signed(first.perVehicle - second.perVehicle, formatBaht)}{" "}
+                    <span className="font-normal text-fg-3">{pct(first.perVehicle - second.perVehicle, second.perVehicle)}</span>
                   </td>
                 </tr>
               </tfoot>

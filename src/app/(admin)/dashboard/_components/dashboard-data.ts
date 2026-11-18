@@ -1,5 +1,5 @@
 import type { Building, SlotStatus } from "@/db/floors/floors";
-import { getVehicleComparison, type ActivityVehicleType } from "@/db/reports/reports";
+import type { ActivityVehicleType } from "@/db/reports/reports";
 import type { Session } from "@/db/sessions/session-schema";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
@@ -81,13 +81,6 @@ export function recentActivity(sessions: readonly Session[]): ActivityRow[] {
   const at = (r: ActivityRow) => (r.event === "entry" ? r.entryAt : (r.exitAt ?? ""));
   // The id breaks ties so the order is stable; an exit sorts above the entry of the same minute.
   return rows.sort((a, b) => at(b).localeCompare(at(a)) || (a.event === b.event ? a.id.localeCompare(b.id) : a.event === "exit" ? -1 : 1));
-}
-
-/** Revenue per type exists for Sedan and SUV only (the Figma comparison card). */
-export function typeRevenue(): Partial<Record<ActivityVehicleType, { revenue: number; perVehicle: number }>> {
-  const out: Partial<Record<ActivityVehicleType, { revenue: number; perVehicle: number }>> = {};
-  for (const t of getVehicleComparison().types) out[t.id] = { revenue: t.revenue, perVehicle: t.perVehicle };
-  return out;
 }
 
 /** Chart colour of a vehicle type; the colour follows the type, not its rank (DESIGN-STYLE 11). */

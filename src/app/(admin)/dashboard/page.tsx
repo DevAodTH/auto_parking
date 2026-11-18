@@ -28,7 +28,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const start = date(first(query.from));
   const end = date(first(query.to));
   // A custom range needs both dates, in order; anything else falls back to today.
-  const custom = start && end && end.compare(start) >= 0 ? { start, end } : null;
+  // Plain strings cross to the client: a CalendarDate is a class instance, which a Server Component cannot pass.
+  const custom = start && end && end.compare(start) >= 0 ? { from: start.toString(), to: end.toString() } : null;
   const range: RangeId = RANGES.includes(asked as RangeId) && (asked !== "custom" || custom) ? (asked as RangeId) : "today";
   return <DashboardView initialRange={range} initialCustom={custom} />;
 }
