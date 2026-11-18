@@ -37,7 +37,6 @@ export const SWATCH = [
   "bg-heat-5",
   "bg-heat-6",
 ] as const;
-const INK_LOW = "fill-black";
 const INK_HIGH = "fill-heat-ink-high";
 
 const px = (m: number) => m * PIXELS_PER_METRE;
@@ -274,10 +273,7 @@ export function HeatMapCanvas({
                 x={x + w / 2}
                 y={y + h / 2 - 8}
                 textAnchor="middle"
-                className={cn(
-                  "text-micro font-semibold",
-                  level === 1 ? INK_LOW : INK_HIGH,
-                )}
+                className={cn("text-micro font-semibold", INK_HIGH)}
               >
                 {s.id}
               </text>
@@ -285,10 +281,7 @@ export function HeatMapCanvas({
                 x={x + w / 2}
                 y={y + h / 2 + 10}
                 textAnchor="middle"
-                className={cn(
-                  "text-micro tabular-nums",
-                  level === 1 ? INK_LOW : INK_HIGH,
-                )}
+                className={cn("text-micro tabular-nums", INK_HIGH)}
               >
                 {metric === "rate" ? `${value}%` : value}
               </text>
