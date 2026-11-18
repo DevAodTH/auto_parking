@@ -12,6 +12,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { siteConfig } from "@/config/site";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useParkingLotTypes } from "@/db/parking-lot-types/parking-lot-types-store";
 import { useSettings } from "@/db/settings/settings";
@@ -55,6 +56,7 @@ const TYPE_COLORS: Record<string, string> = {
   "type-ev": "text-type-ev",
   "type-accessible": "text-type-accessible",
   "type-vip": "text-type-vip",
+  success: "text-success", danger: "text-danger", warning: "text-warning", primary: "text-primary",
 };
 
 // ข้อความ overlay ใน camera mock; key ต้องครอบคลุมสถานะทุกแบบที่ shell รับได้
@@ -329,7 +331,9 @@ function SlotAvailability({ status, compact }: { status: EntryFrameStatus; compa
                       className={cn("inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1", compact && "gap-1")}
                     >
                       {status !== "waiting" && (
-                        <i className={cn("bi text-control leading-none", iconClass, colorClass)} aria-hidden="true" />
+                        type.icon.startsWith("svg-")
+                          ? <SlotIcon icon={type.icon} size={18} className={colorClass} aria-hidden />
+                          : <i className={cn("bi text-control leading-none", iconClass, colorClass)} aria-hidden="true" />
                       )}
                       <span className="text-control text-fg-2">{type.name}</span>
                       <span className="text-control font-semibold tabular-nums text-fg">

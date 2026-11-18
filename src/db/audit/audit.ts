@@ -106,6 +106,8 @@ const store = createStore<readonly AuditEntry[]>({
   domain: "audit", // แยก key ของ Audit Log ใน localStorage ตามกฎ autoparking:v1:<domain>
   seed: [], // seed จาก Figma ถูกรวมแยกใน AUDIT_SEED ไม่เขียนซ้ำลง store
   validate: isAuditLog, // ตรวจข้อมูล runtime ก่อนนำไปใช้ในหน้า Audit Logs
+  // Demo รุ่นเก่าเคยลง log; ตัดเฉพาะแหล่งนี้ออกตามนโยบายใหม่ ไม่แตะ Audit ของผู้ดูแล
+  migrate: (value) => Array.isArray(value) ? value.filter((entry) => entry?.page !== "Kiosk Demo") : value,
 });
 
 // Stored entries come first, then the Figma seed. Memoised per stored snapshot so

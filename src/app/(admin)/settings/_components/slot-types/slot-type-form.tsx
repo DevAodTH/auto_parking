@@ -7,36 +7,23 @@
  * component นี้ไม่เขียน DB เอง เพื่อให้ parent เป็นเจ้าของ validation, Audit และการบันทึก
  */
 import {
-  Accessibility, Bike, CarFront, Crown, Info, SquareParking, Truck, Zap,
-  type LucideIcon,
+  Info, Plus,
 } from "lucide-react";
-import { createElement } from "react";
+import { Button as AriaButton, Dialog, DialogTrigger, OverlayArrow, Popover } from "react-aria-components";
+import { Button } from "@/components/tailgrids/core/button";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tailgrids/core/tooltip";
+import { BUILTIN_SLOT_ICONS, SLOT_ICON_COLORS } from "@/db/slot-icons/slot-icons";
+import { useCustomSlotIcons } from "@/db/slot-icons/slot-icons-store";
 import { Input } from "@/components/tailgrids/core/input";
 import type { SlotType } from "@/db/slot-types/slot-types";
 import { cn } from "@/utils/cn";
 
 // ตัวเลือกไอคอนมี ID ที่บันทึกใน SlotType และ component อื่นใช้ ID เดิมเพื่อแสดงสัญลักษณ์
-export const ICONS: readonly { id: string; icon: LucideIcon; label: string }[] = [
-  { id: "car", icon: CarFront, label: "รถยนต์ทั่วไป" },
-  { id: "zap", icon: Zap, label: "EV" },
-  { id: "accessibility", icon: Accessibility, label: "ผู้พิการ" },
-  { id: "crown", icon: Crown, label: "VIP" },
-  { id: "truck", icon: Truck, label: "รถตู้ / รถใหญ่" },
-  { id: "bike", icon: Bike, label: "มอเตอร์ไซค์" },
-  { id: "parking", icon: SquareParking, label: "ที่จอดรถ" },
-];
+export const ICONS = BUILTIN_SLOT_ICONS;
 
 // สีใช้ design token เท่านั้น; ID ที่เลือกถูกบันทึกและนำไปใช้วาดประเภทบนผังจอด
-export const COLORS = [
-  { id: "type-general", label: "เทา", dot: "bg-type-general", text: "text-type-general" },
-  { id: "type-ev", label: "ฟ้า", dot: "bg-type-ev", text: "text-type-ev" },
-  { id: "type-accessible", label: "ม่วง", dot: "bg-type-accessible", text: "text-type-accessible" },
-  { id: "type-vip", label: "ส้ม", dot: "bg-type-vip", text: "text-type-vip" },
-  { id: "success", label: "เขียว", dot: "bg-success", text: "text-success" },
-  { id: "danger", label: "แดง", dot: "bg-danger", text: "text-danger" },
-  { id: "warning", label: "น้ำตาลส้ม", dot: "bg-warning", text: "text-warning" },
-  { id: "primary", label: "น้ำเงิน", dot: "bg-primary", text: "text-primary" },
-] as const;
+export const COLORS = SLOT_ICON_COLORS;
 
 export type SlotTypeDraft = {
   name: string; // ชื่อที่ผู้ดูแลพิมพ์; parent ตรวจชื่อซ้ำและบันทึก
@@ -49,7 +36,7 @@ export type SlotTypeDraft = {
 
 // ค่าเริ่มต้นของแบบฟอร์มเพิ่มใหม่; ไม่ได้เขียนลง store จนกว่า parent จะบันทึก
 export const EMPTY_DRAFT: SlotTypeDraft = {
-  name: "",
+  name: "รถยนต์ทั่วไป",
   icon: "car",
   color: "type-general",
   width: "2.5",
@@ -58,10 +45,6 @@ export const EMPTY_DRAFT: SlotTypeDraft = {
 };
 
 // แปลง ID ที่เก็บใน SlotType เป็น component icon; fallback กัน ID เก่าหรือผิดรูปแบบ
-export function getIcon(id: string): LucideIcon {
-  return ICONS.find((item) => item.id === id)?.icon ?? SquareParking;
-}
-
 // คืนคลาสสีที่ตรงกับ ID ที่บันทึกไว้; ใช้ค่าแรกเป็น fallback สำหรับข้อมูลที่ไม่รู้จัก
 export function getColor(id: string) {
   return COLORS.find((item) => item.id === id) ?? COLORS[0];
@@ -83,11 +66,18 @@ export function SlotTypeForm({
   draft,
   onChange,
   error,
+  onAddIcon,
 }: {
   draft: SlotTypeDraft; // ค่าปัจจุบันของทุกช่องในฟอร์ม
   onChange: (draft: SlotTypeDraft) => void; // ส่ง draft ใหม่กลับไปเก็บใน parent
   error: string; // ข้อความ validation ที่ parent ตรวจพบ
+  onAddIcon: () => void;
 }) {
+  const customIcons = useCustomSlotIcons();
+  const selectedName = [...ICONS, ...customIcons].find((icon) => icon.id === draft.icon)?.name ?? draft.name;
+  function selectIcon(icon: { id: string; name: string; color: string }) {
+    onChange({ ...draft, icon: icon.id, name: icon.name, color: icon.color });
+  }
   // ใช้ token ของสีปัจจุบันใน preview; เมื่อเปลี่ยนสี parent ส่ง draft ใหม่มาให้
   const color = getColor(draft.color);
   return (
@@ -98,11 +88,12 @@ export function SlotTypeForm({
         ชื่อประเภท <span className="text-danger">*</span>
         <Input
           aria-label="ชื่อประเภท"
-          value={draft.name}
+          value={selectedName}
           maxLength={32}
-          onChange={(event) => onChange({ ...draft, name: event.target.value })}
-          placeholder="เช่น รถบรรทุก"
+          readOnly
+          aria-describedby="slot-type-name-hint"
         />
+        <span id="slot-type-name-hint" className="text-label font-normal text-fg-3">ชื่อประเภทมาจากไอคอนที่เลือก</span>
       </label>
 
 
@@ -111,23 +102,41 @@ export function SlotTypeForm({
         <legend className="text-body font-medium text-fg">ไอคอน <span className="text-danger">*</span></legend>
         <div className="flex flex-wrap gap-2">
 
-          {ICONS.map(({ id, icon: OptionIcon, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-label={label}
-              aria-pressed={draft.icon === id}
-              onClick={() => onChange({ ...draft, icon: id })}
+          {ICONS.map((icon) => (
+            <Tooltip key={icon.id}>
+            <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              aria-label={icon.name}
+              aria-pressed={draft.icon === icon.id}
+              onClick={() => selectIcon(icon)}
               className={cn(
-                "grid size-9 place-items-center rounded-lg border",
-                draft.icon === id ? "border-primary bg-primary-soft text-primary" : "border-line text-fg-2",
+                "grid size-9 place-items-center rounded-lg border p-0",
+                draft.icon === icon.id ? "border-primary bg-primary-soft text-primary" : "border-line text-fg-2",
               )}
             >
-              <OptionIcon size={18} aria-hidden />
-            </button>
+              <SlotIcon icon={icon.id} size={18} aria-hidden />
+            </Button>
+            </TooltipTrigger>
+            <TooltipContent className="z-50 text-label">{icon.name}</TooltipContent>
+            </Tooltip>
           ))}
+          <DialogTrigger>
+            <AriaButton aria-label="ไอคอนเพิ่มเติม" className={cn("grid size-9 place-items-center rounded-lg border border-line text-fg-2 hover:bg-subtle", draft.icon.startsWith("svg-") && "border-primary bg-primary-soft text-primary")}><Plus size={18} aria-hidden /></AriaButton>
+            <Popover placement="bottom" className="group z-50 w-56 rounded-pop border border-line bg-surface p-3 shadow-pop">
+              <OverlayArrow><svg width="12" height="12" viewBox="0 0 12 12" className="block fill-surface stroke-line group-data-[placement=bottom]:rotate-180"><path d="M0 0L6 6L12 0" /></svg></OverlayArrow>
+              <Dialog aria-label="ไอคอนที่เพิ่มเอง" className="outline-none">
+                {({ close }) => <div className="flex flex-col gap-3">
+                  {customIcons.length > 0 && <div className="grid grid-cols-3 gap-2">{customIcons.map((icon) => (
+                    <Tooltip key={icon.id}><TooltipTrigger asChild><Button variant="ghost" aria-label={icon.name} aria-pressed={draft.icon === icon.id} onClick={() => { selectIcon(icon); close(); }} className={cn("size-10 p-0", getColor(icon.color).text, draft.icon === icon.id && "bg-primary-soft ring-1 ring-primary")}><SlotIcon icon={icon.id} size={22} aria-hidden /></Button></TooltipTrigger><TooltipContent className="z-50">{icon.name}</TooltipContent></Tooltip>
+                  ))}</div>}
+                  {customIcons.length < 9 && <Button size="sm" variant="secondary" icon={Plus} onClick={() => { close(); onAddIcon(); }}>เพิ่มไอคอน</Button>}
+                </div>}
+              </Dialog>
+            </Popover>
+          </DialogTrigger>
         </div>
-        <p className="text-nano text-fg-3">เลือกจากไอคอน lucide</p>
+        <p className="text-label text-fg-3">เลือกไอคอนเพื่อกำหนดชื่อประเภท หรือกด + เพื่อเลือกไอคอนที่เพิ่มเอง</p>
       </fieldset>
 
 
@@ -208,8 +217,8 @@ export function SlotTypeForm({
         <span className="min-w-0 flex-1">
           ตัวอย่างบนผัง
           <span className="ml-2 inline-flex items-center gap-1 rounded border border-success bg-success-soft px-2 py-1">
-            {createElement(getIcon(draft.icon), { size: 14, className: color.text, "aria-hidden": true })}
-            <span className="text-fg">{draft.name || "ประเภทรถ"}</span>
+            <SlotIcon icon={draft.icon} size={14} className={color.text} aria-hidden />
+            <span className="text-fg">{selectedName || "ประเภทรถ"}</span>
           </span>
         </span>
         <span className="text-label tabular-nums text-fg-3">{draft.width || "0"} × {draft.length || "0"} ม.</span>

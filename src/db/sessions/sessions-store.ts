@@ -15,6 +15,7 @@ import { getParkingLayout } from "@/db/floors/parking-layout-store";
 import data from "./sessions.json";
 import { createSessionListValidator, loadSessions } from "./session-schema";
 import type { Session } from "./session-schema";
+import { releaseDemoParkingSlot } from "@/db/floors/demo-parking-store";
 
 // A stored session may point at a slot that was later deleted from the edited layout, or at one
 // that only the edited layout has. Accept both, so editing the layout never resets the sessions.
@@ -45,6 +46,11 @@ const store = createStore<readonly Session[]>({
 
 export function getStoredSessions(): readonly Session[] {
   return store.get();
+}
+
+/** อ่าน storage ล่าสุดก่อนคำสั่ง Demo เผื่อ event จากอีกแท็บยังมาไม่ถึง */
+export function getFreshStoredSessions(): readonly Session[] {
+  return store.getFresh();
 }
 
 export function ensureCustomerSession(sessionId: string): Session {
@@ -83,7 +89,9 @@ export function createSession(input: Omit<Session, "id">): Session {
   const session: Session = Object.freeze({ ...input, id: newSessionId() });
   const next = [...store.get(), session];
   if (!isStoredSessionList(next)) throw new Error("Cannot create an invalid parking session");
-  store.set(next);
+  if (session.demoParking) {
+    if (!store.setPersisted(next)) throw new Error("บันทึก Session ลง Browser Storage ไม่สำเร็จ");
+  } else store.set(next);
   return session;
 }
 
@@ -100,6 +108,13 @@ export function updateSession(
     currentIndex === index ? updated : session,
   );
   if (!isStoredSessionList(next)) throw new Error("Cannot save an invalid parking session");
-  store.set(next);
+  const closesDemo = sessions[index].exitAt === null && updated.exitAt !== null && updated.demoParking;
+  if (closesDemo) {
+    if (!store.setPersisted(next)) throw new Error("บันทึก Session ลง Browser Storage ไม่สำเร็จ");
+  } else store.set(next);
+  if (closesDemo && updated.demoParking) {
+    try { releaseDemoParkingSlot(updated.demoParking); }
+    catch (error) { store.set(sessions); throw error; }
+  }
   return updated;
 }

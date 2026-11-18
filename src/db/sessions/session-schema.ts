@@ -39,6 +39,8 @@ export type Session = {
   entryImage: string | null;
   /** Total baht paid for the session, or null before the first payment */
   fee: number | null;
+  /** ช่องที่ Demo จับคู่ไว้ พร้อม token ยืนยันว่าเป็นผู้ครอบครองช่องเดิม */
+  demoParking?: { buildingId: string; floorId: string; slotId: string; claimId: string };
 };
 
 const rec = (value: unknown): value is Record<string, unknown> =>
@@ -59,6 +61,10 @@ const isFee = (value: unknown): value is number =>
 export type SlotKnown = (floor: string, slot: string) => boolean;
 
 function isSession(value: unknown, slotKnown: SlotKnown): value is Session {
+  const demo = rec(value) ? value.demoParking : undefined;
+  const validDemo = rec(value) && rec(demo) &&
+    ["buildingId", "floorId", "slotId", "claimId"].every((key) => isText(demo[key])) &&
+    value.floor === demo.floorId && value.slot === demo.slotId;
   return (
     rec(value) &&
     isText(value.id) &&
@@ -70,7 +76,7 @@ function isSession(value: unknown, slotKnown: SlotKnown): value is Session {
     (value.slot === null ||
       (isText(value.slot) &&
         isText(value.floor) &&
-        slotKnown(value.floor, value.slot))) &&
+        (slotKnown(value.floor, value.slot) || validDemo))) &&
     isTime(value.entryAt) &&
     (value.exitAt === null ||
       (isTime(value.exitAt) && value.exitAt >= value.entryAt)) &&
@@ -80,6 +86,7 @@ function isSession(value: unknown, slotKnown: SlotKnown): value is Session {
       : isGate(value.exitGate)) &&
     (value.entryImage === null || isText(value.entryImage)) &&
     (value.fee === null || isFee(value.fee))
+    && (demo === undefined || validDemo)
   );
 }
 

@@ -24,6 +24,8 @@ export type Slot = {
   rotation: number; // มุมหมุนของช่องในผัง หน่วยองศา
   status: SlotStatus; // สถานะที่มาจาก seed/การตั้งค่า; "free" ถูกนับเป็นว่างใน Kiosk
   note?: string;
+  /** Lease ของ Kiosk Demo; คืนได้เฉพาะรถที่มี claimId ตรงกัน */
+  demoClaimId?: string;
 };
 
 export type LayoutObject = {

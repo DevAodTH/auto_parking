@@ -50,6 +50,8 @@ export function isParkingLayout(value: unknown): value is readonly Building[] {
   });
 
   if (!isBuildingList(validationCopy)) return false;
+  const claims = (value as Building[]).flatMap((building) => building.floors.flatMap((floor) => floor.slots.map((slot) => slot.demoClaimId))).filter((claim) => claim !== undefined);
+  if (claims.some((claim) => !text(claim)) || new Set(claims).size !== claims.length) return false;
   const validated: readonly Building[] = validationCopy;
   return validated.every((building) =>
     text(building.id) &&

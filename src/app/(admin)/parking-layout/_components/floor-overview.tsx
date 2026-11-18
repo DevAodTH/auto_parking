@@ -1,35 +1,19 @@
 "use client";
 
 import {
-  Accessibility,
-  Bike,
-  Car,
-  Crown,
   History,
   Search,
-  SquareParking,
-  Truck,
-  Zap,
-  type LucideIcon,
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 import { Card } from "@/components/tailgrids/core/card";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
 import { Input } from "@/components/tailgrids/core/input";
 import { useAuditLog } from "@/db/audit/audit";
 import { countSlotsByStatus, type Floor, type SlotStatus } from "@/db/floors/floors";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 
-const TYPE_ICONS: Record<string, LucideIcon> = {
-  car: Car,
-  zap: Zap,
-  accessibility: Accessibility,
-  crown: Crown,
-  truck: Truck,
-  bike: Bike,
-  parking: SquareParking,
-};
 
 const TYPE_COLORS: Record<string, string> = {
   "type-general": "text-type-general",
@@ -88,9 +72,9 @@ export function SlotTypeIcon({
   className?: string;
 }) {
   const slotType = useSlotTypes().find((item) => item.id === type);
-  const Icon = TYPE_ICONS[slotType?.icon ?? "parking"] ?? SquareParking;
   return (
-    <Icon
+    <SlotIcon
+      icon={slotType?.icon ?? "parking"}
       size={size}
       aria-hidden
       className={cn("shrink-0", TYPE_COLORS[slotType?.color ?? ""] ?? "text-fg-2", className)}

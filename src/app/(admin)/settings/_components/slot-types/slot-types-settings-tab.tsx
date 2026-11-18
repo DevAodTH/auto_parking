@@ -1,7 +1,11 @@
 "use client";
 
 import { Building2, SquareParking, Trash2 } from "lucide-react";
-import { createElement, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { SlotIcon } from "@/components/tailgrids/core/slot-icon";
+import { BUILTIN_SLOT_ICONS } from "@/db/slot-icons/slot-icons";
+import { getCustomSlotIcons } from "@/db/slot-icons/slot-icons-store";
+import { SlotIconLibrary, type IconEditorTarget } from "./slot-icon-library";
 
 import { ConfirmDialog } from "@/components/tailgrids/core/dialog";
 import {
@@ -33,7 +37,6 @@ import type { SlotType } from "@/db/slot-types/slot-types";
 import {
   EMPTY_DRAFT,
   getColor,
-  getIcon,
   SlotTypeForm,
   type SlotTypeDraft,
   typeToDraft,
@@ -175,6 +178,8 @@ export function SlotTypesSettingsTab({
   // draft/error ใช้เฉพาะ dialog ประเภทช่องจอด; ค่าจะยังไม่เปลี่ยนใน store จน saveType
   const [draft, setDraft] = useState<SlotTypeDraft>(EMPTY_DRAFT);
   const [error, setError] = useState("");
+  const [iconEditing, setIconEditing] = useState<IconEditorTarget>(null);
+  const [returnToType, setReturnToType] = useState<SlotTypeDialogState | null>(null);
   // targets เก็บรายการที่ผู้ใช้ยืนยันจะลบ เพื่อให้ dialog แสดงชื่อและรอการยืนยัน
   const [deleteTarget, setDeleteTarget] = useState<SlotType | null>(null);
   const [slotTypeDialog, setSlotTypeDialog] =
@@ -340,7 +345,8 @@ export function SlotTypesSettingsTab({
       return;
     }
     // ช่องตัวเลขเก็บเป็น string ระหว่างพิมพ์; แปลงครั้งเดียวก่อนตรวจและ persist
-    const name = draft.name.trim();
+    const selectedIcon = [...BUILTIN_SLOT_ICONS, ...getCustomSlotIcons()].find((icon) => icon.id === draft.icon);
+    const name = selectedIcon?.name ?? draft.name.trim();
     const width = Number(draft.width);
     const length = Number(draft.length);
     const totalSlots = Number(draft.totalSlots);
@@ -371,7 +377,7 @@ export function SlotTypesSettingsTab({
     );
     // ชื่อประเภทไม่ซ้ำภายในอาคารที่เลือก; ตอนแก้ยกเว้น ID ของรายการเดิม
     if (duplicate) {
-      setError("มีชื่อประเภทนี้แล้ว กรุณาใช้ชื่ออื่น");
+      setError("มีประเภทนี้ในอาคารแล้ว กรุณาเลือกไอคอนประเภทอื่นหรือแก้ไขประเภทเดิม");
       return;
     }
     // อ่านจำนวนเดิมก่อนบันทึกเพื่อให้ Audit แสดง before/after ได้ถูกต้อง
@@ -620,7 +626,7 @@ export function SlotTypesSettingsTab({
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <span className="grid size-9 place-items-center rounded-lg bg-subtle">
-                          {createElement(getIcon(slotType.icon), { size: 18, className: color.text, "aria-hidden": true })}
+                          <SlotIcon icon={slotType.icon} size={18} className={color.text} aria-hidden />
                         </span>
                         <span className="font-medium">{slotType.name}</span>
                       </div>
@@ -675,6 +681,14 @@ export function SlotTypesSettingsTab({
         </footer>
       </section>
 
+
+      <SlotIconLibrary actor={actor} role={role} onSaved={onSaved} editing={iconEditing} onEdit={(target) => {
+        setIconEditing(target);
+        if (target === null && returnToType) {
+          setSlotTypeDialog(returnToType);
+          setReturnToType(null);
+        }
+      }} />
 
       {/* Dialog อาคาร: saveBuilding ตรวจชื่อ, เขียน store, ลง Audit และแจ้ง parent */}
       <ConfirmDialog
@@ -733,7 +747,11 @@ export function SlotTypesSettingsTab({
         showCloseButton
         className="w-140 max-h-dvh overflow-y-auto"
       >
-        <SlotTypeForm draft={draft} onChange={setDraft} error={error} />
+        <SlotTypeForm draft={draft} onChange={setDraft} error={error} onAddIcon={() => {
+          setReturnToType(slotTypeDialog);
+          setSlotTypeDialog(null);
+          setIconEditing("new");
+        }} />
       </ConfirmDialog>
 
 
