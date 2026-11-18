@@ -11,8 +11,11 @@ import { restoreSavedUsers } from "@/db/user/restore-saved-users";
 const POLL_MS = 5_000;
 const MAX_WAIT_MS = 60_000;
 
-/** The wait before the next check: 5 s, doubling after each failed check (10, 20, 40 s) up to 60 s. */
-export const delayAfter = (failures: number) => (failures === 0 ? POLL_MS : Math.min(MAX_WAIT_MS, POLL_MS * 2 ** failures));
+/**
+ * The wait before the next check: 5 s, and still 5 s after the first failed check (a restarting server is usually back
+ * in a few seconds), then doubling (10, 20, 40 s) up to 60 s.
+ */
+export const delayAfter = (failures: number) => (failures <= 1 ? POLL_MS : Math.min(MAX_WAIT_MS, POLL_MS * 2 ** (failures - 1)));
 
 /**
  * Renders nothing. Keeps this browser's demo stores in step with the server process:

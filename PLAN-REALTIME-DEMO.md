@@ -297,8 +297,8 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · merge �
 
 | ID | งาน | ไฟล์ | ขนาด | Acceptance |
 |---|---|---|---|---|
-| P5-1 | `BootSync` เช็ก boot ID ทุก 5 วินาที + `visibilitychange` · เจอเปลี่ยน → `resetStore()` + `location.reload()` (D6) | `src/app/_components/boot-sync.tsx` · `src/db/store.ts` | M | restart `next start` ขณะเปิด 4 แท็บ → ทุกแท็บกลับ seed ภายใน ≤ 10 วินาที · ไม่ลูป reload | · **สถานะ 18 พ.ย.: ทำแล้ว (PR Phase 5)** — `boot-sync.tsx` (`delayAfter`) + `reload-page.ts` · เช็กเฉพาะแท็บที่เห็นอยู่ + ทันทีตอนแสดง · reload เต็มหน้า ไม่มี Toast · ทดสอบจริง: restart ที่ server ดับ ~1 วินาที → แท็บที่เห็นอยู่ reload ภายในราว 10 วินาที · server ดับ 12 วินาที → 20 วินาทีหลังกลับมา (เพราะถอยจังหวะ)
-| P5-2 | กรณี server ดับ/ช้า: ไม่ reset · ไม่ spam คำขอ (backoff) | เดียวกัน | S | ปิด server แล้วเปิดคืน → ไม่ error ใน console | · **สถานะ 18 พ.ย.: ทำแล้ว** — ถอย 10 → 20 → 40 → 60 วินาที · ไม่ reset ไม่มี error ใน console
+| P5-1 | `BootSync` เช็ก boot ID ทุก 5 วินาที + `visibilitychange` · เจอเปลี่ยน → `resetStore()` + `location.reload()` (D6) | `src/app/_components/boot-sync.tsx` · `src/db/store.ts` | M | restart `next start` ขณะเปิด 4 แท็บ → ทุกแท็บกลับ seed ภายใน ≤ 10 วินาที · ไม่ลูป reload | · **สถานะ 18 พ.ย.: ทำแล้ว (PR Phase 5)** — `boot-sync.tsx` (`delayAfter`) + `reload-page.ts` · เช็กเฉพาะแท็บที่เห็นอยู่ + ทันทีตอนแสดง · reload เต็มหน้า ไม่มี Toast · ทดสอบจริง (2 รอบ): restart ที่ server ดับ ~1 วินาที → แท็บที่เห็นอยู่ reload ภายในราว 6 วินาทีหลังสั่งเปิด server (ล้มครั้งแรกลองซ้ำที่ 5 วินาที) · ถ้า server ดับนานจนถอยจังหวะ อาจนานถึง 60 วินาที
+| P5-2 | กรณี server ดับ/ช้า: ไม่ reset · ไม่ spam คำขอ (backoff) | เดียวกัน | S | ปิด server แล้วเปิดคืน → ไม่ error ใน console | · **สถานะ 18 พ.ย.: ทำแล้ว** — ล้มครั้งแรกลองซ้ำที่ 5 วินาที แล้วถอย 10 → 20 → 40 → 60 วินาที · ไม่ reset ไม่มี error ใน console
 | P5-3 | คำเตือนใน README ข้อ 1: เดโมต้องรัน `npm run build && npm run start` process เดียว (boot ID ต่อ process) | `README.md` | S | — | · **สถานะ 18 พ.ย.: ทำแล้ว** (README ข้อ 1 + ตาราง restart · AGENTS)
 
 ### Phase 6 — Hardening และ QA (ทุกคน)
