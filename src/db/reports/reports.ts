@@ -321,7 +321,7 @@ export function loadActivity(input: unknown): ActivityData {
 
 const ACTIVITY = loadActivity(activityData);
 
-/** Defaults to the stored 11–17 Oct range; any other range returns `null`. */
+/** Defaults to the stored 10–16 Nov range; any other range returns `null`. */
 export function getActivity(from: string = ACTIVITY.period.from, to: string = ACTIVITY.period.to): ActivityData | null {
   return from === ACTIVITY.period.from && to === ACTIVITY.period.to ? ACTIVITY : null;
 }
@@ -347,11 +347,11 @@ export type FinancialPeriod =
   | { kind: "year"; year: number };
 
 export const FINANCIAL_PERIODS: readonly FinancialPeriod[] = [
-  { kind: "day", date: "2026-10-17" },
-  { kind: "day", date: "2026-10-16" },
-  { kind: "day", date: "2026-10-15" },
+  { kind: "day", date: "2026-11-16" },
+  { kind: "day", date: "2026-11-15" },
+  { kind: "day", date: "2026-11-14" },
+  { kind: "month", month: "2026-11" },
   { kind: "month", month: "2026-10" },
-  { kind: "month", month: "2026-09" },
   { kind: "year", year: 2026 },
   { kind: "year", year: 2025 },
 ];
@@ -371,7 +371,7 @@ export type FinancialDurationId = (typeof FINANCIAL_DURATIONS)[number];
 
 export type FinancialData = {
   period: FinancialPeriod;
-  /** The period label printed in the header, e.g. "ส. 17 ต.ค. 2026". */
+  /** The period label printed in the header, e.g. "จ. 16 พ.ย. 2026". */
   label: string;
   kpis: {
     /** Baht. */

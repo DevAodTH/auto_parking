@@ -35,6 +35,8 @@ import { SegmentedControl } from "@/components/tailgrids/core/segmented-control"
 import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportFinancialInfo } from "@/db/audit/audit-actions";
+import { getCustomerSessions } from "@/db/customer/customer";
+import { usePayments } from "@/db/payments/payments-store";
 import {
   FINANCIAL_SLOT_TYPES,
   getFinancial,
@@ -42,12 +44,15 @@ import {
   type FinancialSlotType,
 } from "@/db/reports/reports";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { useSessions } from "@/db/sessions/sessions-store";
+import type { Session } from "@/db/sessions/session-schema";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt } from "@/utils/format";
 
 import { BreakdownList, type BreakdownRow } from "./breakdown-card";
 import { downloadFinancialXlsx, exportFileName } from "./financial-export";
+import { buildFinancialData } from "./financial-live-data";
 import { paymentRows } from "./payment-rows";
 import { PaymentsTable } from "./payments-table";
 import {
@@ -80,13 +85,15 @@ const ICON_BUTTON = "size-8 px-0";
 export function FinancialOverviewView({ initialView, initialKey }: { initialView: View; initialKey?: string }) {
   const slotTypes = useSlotTypes();
   const buildings = useParkingLayout();
+  const paymentsData = usePayments();
+  const storedSessions = useSessions();
   const [state, setState] = useState<{ view: View; period: FinancialPeriod }>(() => ({
     view: initialView,
     period: resolvePeriod(initialView, initialKey),
   }));
   const { view, period } = state;
-  const data = getFinancial(period);
-  const payments = paymentRows(period, slotTypes, buildings);
+  const sessionList: readonly Session[] = [...getCustomerSessions(), ...storedSessions];
+  const paymentList = paymentRows(period, slotTypes, buildings, paymentsData, sessionList);
 
   const [exportToast, setExportToast] = useState({ open: false, done: false, description: "" });
   const [exporting, setExporting] = useState(false);
@@ -105,7 +112,9 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   const older = list[index + 1];
   const newer = index > 0 ? list[index - 1] : undefined;
 
-  if (!data) return null;
+  const seedData = getFinancial(period);
+  if (!seedData) return null;
+  const data = buildFinancialData(seedData, period, view, paymentsData, sessionList, buildings);
   const { kpis } = data;
 
   const slotNames = new Map(slotTypes.map((t) => [t.id, t.name]));
@@ -127,7 +136,7 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
     if (exportingRef.current) return;
     exportingRef.current = true;
     setExporting(true);
-    const count = formatInt(payments.length);
+    const count = formatInt(paymentList.length);
     const fileName = exportFileName(data);
     setExportToast({ open: true, done: false, description: `${count} รายการชำระ · ${data.label}` });
     try {
@@ -136,7 +145,7 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
         setExportToast((t) => ({ ...t, open: false }));
         return;
       }
-      await downloadFinancialXlsx(view, data, payments, fileName);
+      await downloadFinancialXlsx(view, data, paymentList, fileName);
       audit({
         actor: info.actor,
         role: info.role,
@@ -289,7 +298,7 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
         </Card>
       </div>
 
-      <PaymentsTable rows={payments} total={kpis.payments} note={dateNote} />
+      <PaymentsTable rows={paymentList} total={kpis.payments} note={dateNote} />
 
       <Toast
         open={exportToast.open}
