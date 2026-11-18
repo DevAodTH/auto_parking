@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDate } from "@internationalized/date";
+import { parseDate } from "@internationalized/date";
 import { ArrowDown, Calendar, ChevronDown, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Dialog, Popover } from "react-aria-components";
@@ -15,12 +15,16 @@ import {
 } from "@/components/tailgrids/core/date-range-picker";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/tailgrids/core/dropdown";
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
+import { useDemoNow } from "@/db/clock/use-demo-now";
+import { useLiveDelta } from "@/db/reports/live-store";
 import { ACTIVITY_VEHICLE_TYPES, getActivity, type ActivityVehicleType } from "@/db/reports/reports";
+import { useAllSessions } from "@/db/sessions/all-sessions";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt, formatMinutes, signed } from "@/utils/format";
 import { shortDate } from "@/utils/thai-date";
 
 import { AXIS_LINE, AXIS_TICK, GRID, bahtAxis, niceTicks } from "./chart-utils";
+import { applyActivityDelta, defaultCriteria, liveRevenueByType } from "../../activity-log/_components/activity-stats";
 import { TYPE_COLOR, typeRevenue } from "./dashboard-data";
 
 type Metric = "entries" | "stay" | "revenue";
@@ -32,9 +36,6 @@ const METRICS = [
 const CHART_TITLE: Record<Metric, string> = { entries: "รถเข้า (คันต่อวัน)", stay: "เวลาจอดเฉลี่ย", revenue: "รายรับ" };
 const MIN_TYPES = 2;
 const MAX_TYPES = 4;
-/** The range the seed has; the picker is capped at the latest day of the data. */
-const DATA_END = new CalendarDate(2026, 11, 16);
-const DEFAULT_RANGE: DateRange = { start: new CalendarDate(2026, 11, 10), end: DATA_END };
 
 type Row = {
   id: ActivityVehicleType;
@@ -88,16 +89,41 @@ function CompareTooltip({ active, datum, rows, metric }: { active?: boolean; dat
   );
 }
 
+type TypeRevenue = Partial<Record<ActivityVehicleType, { revenue: number; perVehicle: number }>>;
+
+/** The stored revenue of a type plus its live payments; the per-car rate follows. Types the fixture has no revenue for stay without. */
+function withLiveRevenue(stored: TypeRevenue, activity: { types: readonly { id: ActivityVehicleType; vehicles: number }[] } | null, base: ReturnType<typeof getActivity>, live: Partial<Record<ActivityVehicleType, number>>): TypeRevenue {
+  const out: TypeRevenue = {};
+  for (const id of ACTIVITY_VEHICLE_TYPES) {
+    const rate = stored[id];
+    if (!rate) continue;
+    const extra = live[id] ?? 0;
+    const vehicles = activity?.types.find((t) => t.id === id)?.vehicles ?? base?.types.find((t) => t.id === id)?.vehicles ?? 0;
+    const revenue = rate.revenue + extra;
+    out[id] = extra === 0 || vehicles === 0 ? rate : { revenue, perVehicle: Math.round(revenue / vehicles) };
+  }
+  return out;
+}
+
 /** "เปรียบเทียบตามประเภทรถ": 2–4 vehicle types over a date range, as a chart and a summary table. */
 export function CompareCard() {
   const [types, setTypes] = useState<ActivityVehicleType[]>(["sedan", "suv"]);
   const [metric, setMetric] = useState<Metric>("entries");
-  const [range, setRange] = useState<DateRange>(DEFAULT_RANGE);
+  // null = the default range, the 7 days that end today (the only range the data covers); it follows the day.
+  const [picked, setPicked] = useState<DateRange | null>(null);
+  const today = useDemoNow().slice(0, 10);
+  const live = useLiveDelta();
+  const sessions = useAllSessions();
+  const dataEnd = parseDate(today);
+  const defaults = defaultCriteria(today);
+  const range: DateRange = picked ?? { start: parseDate(defaults.from), end: dataEnd };
   const [pickerOpen, setPickerOpen] = useState(false);
   const rangeRef = useRef<HTMLButtonElement>(null);
 
-  const activity = getActivity(range.start.toString(), range.end.toString());
-  const revenue = typeRevenue();
+  const isDefaultRange = range.start.toString() === defaults.from && range.end.toString() === defaults.to;
+  const stored = getActivity();
+  const activity = isDefaultRange && stored ? applyActivityDelta(stored, live, today) : null;
+  const revenue = withLiveRevenue(typeRevenue(), activity, stored, liveRevenueByType(live, sessions, today));
   const rows: Row[] = activity
     ? types.flatMap((id) => {
         const t = activity.types.find((x) => x.id === id);
@@ -238,9 +264,9 @@ export function CompareCard() {
           <Dialog aria-label="ช่วงวันที่" className="outline-none">
             <DateRangePicker
               value={range}
-              today={DATA_END}
+              today={dataEnd}
               onApply={(r) => {
-                setRange(r);
+                setPicked(r);
                 setPickerOpen(false);
               }}
               onCancel={() => setPickerOpen(false)}
@@ -261,7 +287,7 @@ export function CompareCard() {
       {!activity ? (
         <div className="flex flex-col items-center gap-1 py-18">
           <p className="text-lead font-semibold text-fg">ไม่มีข้อมูลในช่วงที่เลือก</p>
-          <p className="text-body text-fg-2">ตัวอย่างนี้มีข้อมูลเฉพาะ {formatDateRange(DEFAULT_RANGE.start, DEFAULT_RANGE.end)}</p>
+          <p className="text-body text-fg-2">ตัวอย่างนี้มีข้อมูลเฉพาะ {formatDateRange(parseDate(defaults.from), dataEnd)}</p>
         </div>
       ) : (
         <>

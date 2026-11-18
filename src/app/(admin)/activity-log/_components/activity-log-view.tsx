@@ -29,12 +29,13 @@ import { audit } from "@/db/audit/audit";
 import { exportActivityInfo } from "@/db/audit/audit-actions";
 import { ACTIVITY_VEHICLE_TYPES } from "@/db/reports/reports";
 import { useDemoNow } from "@/db/clock/use-demo-now";
+import { useLiveDelta } from "@/db/reports/live-store";
 import { useAllSessions } from "@/db/sessions/all-sessions";
 import type { Session } from "@/db/sessions/sessions";
 import { cn } from "@/utils/cn";
 
 import {
-  DEFAULT_CRITERIA,
+  defaultCriteria,
   PAGE_SIZE,
   TYPE_ID,
   TYPE_META,
@@ -120,7 +121,8 @@ function StatusBadge({ parked }: { parked: boolean }) {
 const exitText = (s: Session) =>
   s.exitAt === null ? null : s.exitAt.slice(0, 10) === s.entryAt.slice(0, 10) ? s.exitAt.slice(11) : s.exitAt;
 
-export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: number }) {
+/** `today` comes from the server, the same day the criteria were parsed with, so the first paint already shows the live default view. */
+export function ActivityLogView({ criteria, page, today }: { criteria: Criteria; page: number; today: string }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Criteria>(criteria);
   const [order, setOrder] = useState<"desc" | "asc">("desc");
@@ -133,8 +135,9 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
 
   const now = useDemoNow();
   const filtered = filterSessions(useAllSessions(), criteria);
-  const summary = getSummary(filtered, criteria);
-  const total = totalRows(filtered, criteria, summary);
+  const live = useLiveDelta();
+  const summary = getSummary(filtered, criteria, live, today);
+  const total = totalRows(filtered, criteria, summary, today);
   const rows = sortSessions(filtered, order);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
@@ -144,7 +147,7 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
   const SortIcon = order === "desc" ? ArrowDown : ArrowUp;
   const periodText = formatPeriodWithTime(criteria);
 
-  const go = (c: Criteria, p = 1) => router.push(`/activity-log${toQuery(c, p)}`, { scroll: false });
+  const go = (c: Criteria, p = 1) => router.push(`/activity-log${toQuery(c, p, today)}`, { scroll: false });
   const search = () => {
     // Times are whole-hour options, so a reversed pair is swapped rather than left to match nothing.
     const [fromTime, toTime] =
@@ -152,12 +155,12 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
     go({ ...draft, fromTime, toTime, q: draft.q.trim() });
   };
   const clear = () => {
-    setDraft(DEFAULT_CRITERIA);
-    go(DEFAULT_CRITERIA);
+    setDraft(defaultCriteria(today));
+    go(defaultCriteria(today));
   };
 
   const showToday = () => {
-    const c = todayCriteria(now.slice(0, 10));
+    const c = todayCriteria(today);
     setDraft(c);
     go(c);
   };
@@ -210,8 +213,8 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
   };
 
   const { kpis } = summary;
-  const reference = parseDate(now.slice(0, 10));
-  const today = new CalendarDate(reference.year, reference.month, reference.day);
+  const reference = parseDate(today);
+  const calendarToday = new CalendarDate(reference.year, reference.month, reference.day);
 
   return (
     <div className="flex min-h-full flex-col gap-4">
@@ -262,7 +265,7 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
             <Dialog aria-label="ช่วงวันที่" className="outline-none">
               <DateRangePicker
                 value={range}
-                today={today}
+                today={calendarToday}
                 onApply={applyRange}
                 onCancel={() => setPickerOpen(false)}
                 label="ช่วงวันที่"
@@ -309,7 +312,7 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
         <div className="flex items-baseline gap-3 border-t border-line px-5 py-3 text-body">
           <span className="font-semibold text-fg tabular-nums">{formatInt(total)} รายการ</span>
           <span className="text-fg-2 tabular-nums">{periodText}</span>
-          <span className="text-label text-fg-3">ค่าตั้งต้น: 7 วันของข้อมูลตั้งต้น · กดปุ่มวันนี้เพื่อดูรถที่เพิ่งเข้า</span>
+          <span className="text-label text-fg-3">ค่าตั้งต้น: 7 วันล่าสุด</span>
         </div>
       </section>
 
