@@ -1,6 +1,6 @@
 /**
  * API อ่าน session seed สำหรับหน้า Admin และจุดตรวจ schema ฝั่ง server
- * ข้อมูลเริ่มจาก sessions.json; Customer รวม customer seed/runtime ผ่าน customer-store
+ * ข้อมูลเริ่มจาก sessions.json (รวมรถ Customer 22 คัน); หน้าใช้งานอ่านผ่าน useSessions()
  * การสร้างหรือแก้ session ที่เกิดระหว่างใช้งานต้องผ่าน sessions-store.ts
  */
 import data from "./sessions.json";

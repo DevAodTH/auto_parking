@@ -2,7 +2,7 @@
 
 /**
  * หน้าค้นหาทะเบียน/จังหวัดตาม Customer frames 17, 17.1, 17.2 และจังหวัด 17.14–17.15
- * ตัวเลือกจังหวัดมาจาก THAI_PROVINCES; รถมาจาก customer-store (Customer seed รวม runtime sessions)
+ * ตัวเลือกจังหวัดมาจาก THAI_PROVINCES; รถมาจาก useSessions() (seed รวม runtime sessions)
  * Payments/Settings stores ใช้เปิดสถานะจ่ายล่าสุดและแสดงชื่อสาขา/อัตราค่าจอด
  * ค้นด้วยทะเบียนและจังหวัดที่ตรงกันทั้งคู่ เพื่อไม่เปิดเผยรถคันอื่นที่ทะเบียนคล้ายกัน
  */
@@ -31,7 +31,7 @@ import {
   useCurrentDateTime,
 } from "@/components/functions";
 import { siteConfig } from "@/config/site";
-import { useCustomerSessions } from "@/db/customer/customer-store";
+import { useSessions } from "@/db/sessions/sessions-store";
 import type { Payment } from "@/db/payments/payments";
 import { usePayments } from "@/db/payments/payments-store";
 import { useSettings } from "@/db/settings/settings";
@@ -152,7 +152,7 @@ export function PaySearchView() {
   // Settings แสดงชื่อ/โลโก้สาขาและข้อมูลราคาใน footer
   const settings = useSettings(); // ชื่อ/โลโก้สาขาและอัตราค่าจอดจาก Settings
   // session รวม Customer seed กับรายการที่สร้างใน browser ระหว่าง demo
-  const sessions = useCustomerSessions(); // seed รถลูกค้ารวมกับ session ที่สร้างระหว่างใช้งาน
+  const sessions = useSessions(); // seed รถลูกค้ารวมกับ session ที่สร้างระหว่างใช้งาน
   // ใช้ payment ล่าสุดของ session ที่พบ เพื่อเปิดหน้า checkout ในสถานะที่ถูกต้อง
   const payments = usePayments(); // รายการชำระจาก seed และ payment store ใน browser
   // เวลาแถบหัวหน้าแสดงจากนาฬิกา client

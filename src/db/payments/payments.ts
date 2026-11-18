@@ -4,7 +4,6 @@
  * โมดูลนี้ตรวจ schema, สร้างเลขอ้างอิง และคำนวณสถานะจ่ายของ session
  */
 import { BANKS } from "@/db/banks/banks";
-import { getCustomerSessions } from "@/db/customer/customer";
 import { getSessions } from "@/db/sessions/sessions";
 import type { Session } from "@/db/sessions/sessions";
 import data from "./payments.json";
@@ -116,7 +115,7 @@ function isPayment(v: unknown, sessions: readonly Session[]): v is Payment {
 // ตรวจทั้ง array รวม reference ที่ไม่ซ้ำ; โดยปกติรวม session จาก seed ทั้งสองฝั่ง
 export function isPaymentList(
   value: unknown,
-  sessions: readonly Session[] = [...getCustomerSessions(), ...getSessions()],
+  sessions: readonly Session[] = getSessions(),
 ): value is readonly Payment[] {
   return (
     // ทุกแถวต้องผ่าน schema และอ้างถึง session ที่มีอยู่

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 
 import { Button } from "@/components/tailgrids/core/button";
-import { useCustomerSessions } from "@/db/customer/customer-store";
+import { useSessions } from "@/db/sessions/sessions-store";
 import { isParked } from "@/db/sessions/sessions";
 import { PayCheckoutView } from "./pay-checkout-view";
 
@@ -38,7 +38,7 @@ export function PaySessionCheckoutView(props: Props) {
     getServerHydration,
   );
   // sessions รวม seed และข้อมูล runtime; ใช้ vehicleId หา session โดยไม่ค้นด้วยทะเบียน
-  const sessions = useCustomerSessions();
+  const sessions = useSessions();
   // จำกัด checkout ให้เปิดได้เฉพาะรถที่ยังจอดอยู่
   const session = sessions.find(
     (item) => item.id === props.vehicleId && isParked(item),

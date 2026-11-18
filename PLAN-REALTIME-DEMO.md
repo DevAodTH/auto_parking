@@ -97,7 +97,7 @@
 | Activity Log | KPI · ช่วงเวลาหนาแน่น · กราฟประเภทรถ | คำนวณจาก seed sessions + fixture | ❌ | `activity-stats.ts` · `reports/activity.json` |
 | Heat Map | แผนที่ / อันดับ (ตามผัง) | store `floors` (รูปทรง) + fixture `reports/heat-map.json` (จำนวนครั้ง) | ⚠️ | `heat-map-view.tsx` · `reports.ts` |
 | Heat Map | หัวกราฟ "… ครั้งที่จอด" · จำนวนครั้ง / ชั่วโมง / อัตราการใช้ | fixture | ❌ | `data.header` ใน `heat-map.json` |
-| Customer Web `/pay` | ค้นหาทะเบียน | `useCustomerSessions()` = seed Customer + store `sessions` | ✅ | `customer-store.ts` |
+| Customer Web `/pay` | ค้นหาทะเบียน | `useSessions()` = seed + store `sessions` | ✅ | `sessions-store.ts` |
 | Customer Web `/pay/checkout` (เดิม `/pay/[sessionId]`) | ตรวจ session ฝั่ง server | seed + รูปแบบ id (`sess_<uuid v4>`) ผ่าน query `vehicle` | ⚠️ (session สดผ่านด้วยรูปแบบ id) | `pay/checkout/page.tsx` · **สถานะ 16 พ.ย.:** route `[sessionId]` ถูกลบแล้ว |
 | Kiosk | ช่องว่างแยกประเภท · ค่าจอด | store `floors` · `settings` · `payments` | ✅ | `kiosk-gate-view.tsx` |
 | Audit Logs | รายการ | store `audit` | ✅ | `audit-logs-view.tsx` |
@@ -275,7 +275,7 @@ PR #68 ของ SKT-cloud (branch `feat/settings-parking-lot-types` · merge �
 | P3-1 | Activity Log ตารางใช้ `useSessions()` (เรียก `filterSessions(sessions, criteria)` ที่รับ parameter อยู่แล้ว) | `activity-log-view.tsx:132` | S | จำลองรถเข้า → แถวใหม่ในตารางทันที (แท็บอื่น) · สถานะ "จอดอยู่" | · **สถานะ 18 พ.ย.: ทำแล้ว** — อ่านผ่าน `useAllSessions()` (Customer seed ∪ store ไม่ซ้ำตาม id) · ช่วงเริ่มต้นยังเป็น 7 วันของ seed (PM เลือกคง seed ที่ 16 พ.ย.) จึงเพิ่มปุ่ม "วันนี้" ตั้งช่วงเป็นวันจริง · เวลาจอดของรถที่ยังอยู่นับถึงนาฬิกาจริง (`useDemoNow()`)
 | P3-2 | Dashboard "ความเคลื่อนไหวล่าสุด" ใช้ `useSessions()` · ตัวนับ "ทั้งหมด N รายการ" มาจากจำนวนแถวจริง (ไม่ใช่ fixture 190) | `dashboard-data.ts` (`recentActivity(sessions)`) · `dashboard-view.tsx` · `recent-activity-card.tsx` | M | แถวใหม่ขึ้นบนสุดทันที · เลขหน้ารวมถูก | · **สถานะ 18 พ.ย.: ทำแล้ว** — เรียงด้วยเวลาเต็ม (ไม่ใช่แค่ HH:mm) · แถวที่ไม่ใช่วันนี้แสดงวันที่ใต้เวลา · ตัวนับ = จำนวนแถวจริง (เลิกใช้ `getRecentActivityCount()` ในหน้า)
 | P3-3 | Financial `paymentRows(period, slotTypes, buildings, sessions, payments)` · view ใช้ `useSessions()` + `usePayments()` | `payment-rows.ts` · `financial-overview-view.tsx` | M | จ่ายที่ `/pay` → แถวใหม่ใน "รายการชำระเงิน" ของช่วงวันนี้ทันที · Export Excel มีแถวใหม่ | · **สถานะ 18 พ.ย.: ทำแล้ว** — view รวม sessions ผ่าน `useAllSessions()` · ช่วงวัน "วันนี้" (วันจริงที่หลังวัน seed ล่าสุด) อยู่ในตัวเลือก เริ่มจากตัวเลข 0 แล้วคำนวณจาก payments (`emptyDayFinancial`) · หน้าเปิดที่วัน seed ล่าสุดเหมือนเดิม · ยังไม่ได้เปลี่ยน signature ของ `paymentRows`
-| P3-4 | `/pay/[sessionId]` ฝั่ง server ไม่ต้องรู้ session สด (ผ่านด้วยรูปแบบ id) แต่ฝั่ง client ต้องหา session จาก `useCustomerSessions()` · ถ้าไม่พบหลังโหลด → state "ไม่พบ" ตามเฟรม 17.2 (ไม่ใช่ error เปล่า) | `pay-session-checkout-view.tsx` | M | รถที่ Kiosk เพิ่งสร้าง → ค้นที่ `/pay` เจอ → จ่ายได้ · session id ที่ไม่มีจริง → state ไม่พบ |
+| P3-4 | `/pay/[sessionId]` ฝั่ง server ไม่ต้องรู้ session สด (ผ่านด้วยรูปแบบ id) แต่ฝั่ง client ต้องหา session จาก `useSessions()` · ถ้าไม่พบหลังโหลด → state "ไม่พบ" ตามเฟรม 17.2 (ไม่ใช่ error เปล่า) | `pay-session-checkout-view.tsx` | M | รถที่ Kiosk เพิ่งสร้าง → ค้นที่ `/pay` เจอ → จ่ายได้ · session id ที่ไม่มีจริง → state ไม่พบ |
 | P3-5 | Activity Log / Dashboard อ่านจังหวัด / ทะเบียนที่ผ่านฟอร์ม (รูปแบบ normalize) ให้การแสดงผลไม่ต่างจาก seed (`Plate` กลาง) | `activity-log-view.tsx` (ลบ `Plate` ซ้ำ ใช้ `core/plate.tsx` ดู B-09) | S | UI เดิมไม่เปลี่ยน | · **สถานะ 18 พ.ย.: ยังไม่ทำ** — ตั้งใจไว้ Phase 4 (ลบ `Plate` ซ้ำ)
 
 ### Phase 4 — ตัวเลขสรุปขยับตามรถ (ตาล + ฟ่า + ต้น) — ตาม D1 ทางเลือก A
@@ -595,7 +595,7 @@ paymentRows(period, slotTypeList, buildings, sessions, payments): PaymentRow[];
 |---|---|
 | Store ฐาน | `src/db/store.ts` · `*-store.ts` ในแต่ละโดเมน |
 | Kiosk | `src/app/kiosk/_components/kiosk-gate-view.tsx` · `entry/page.tsx` · `exit/page.tsx` |
-| Customer | `src/app/(customer)/pay/**` · `src/db/customer/customer-store.ts` |
+| Customer | `src/app/(customer)/pay/**` · `src/db/sessions/sessions-store.ts` |
 | รายงาน | `src/db/reports/reports.ts` · `reports/*.json` |
 | ผัง | `src/db/floors/*` · `src/app/(admin)/parking-layout/**` |
 | Reset | `src/app/_components/boot-sync.tsx` · `src/db/boot/*` · `syncBootId` ใน `store.ts` |

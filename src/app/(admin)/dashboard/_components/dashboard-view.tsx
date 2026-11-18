@@ -14,7 +14,7 @@ import { SegmentedControl } from "@/components/tailgrids/core/segmented-control"
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useDemoNow } from "@/db/clock/use-demo-now";
 import { usePayments } from "@/db/payments/payments-store";
-import { useAllSessions } from "@/db/sessions/all-sessions";
+import { useSessions } from "@/db/sessions/sessions-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { formatBaht, formatInt, formatMinutes } from "@/utils/format";
 import { THAI_MONTHS } from "@/utils/thai-date";
@@ -77,7 +77,7 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
   const today = parseDate(todayIso);
   const counts = slotCounts(buildings);
   const alerts = slotAlerts(buildings);
-  const sessions = useAllSessions();
+  const sessions = useSessions();
   const payments = usePayments();
   // A range of your own never runs past today, and its start never passes its end.
   const customRange = useMemo(() => {

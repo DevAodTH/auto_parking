@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { audit } from "@/db/audit/audit";
-import { useCustomerSessions } from "@/db/customer/customer-store";
+import { useSessions } from "@/db/sessions/sessions-store";
 import {
   getSessionPaymentStatus,
   type Payment,
@@ -144,7 +144,7 @@ export function KioskGateView({
   const router = useRouter();
   // settings เป็นกติกาค่าจอด; sessions รวม customer seed กับ runtime store; payments รวม seed/runtime
   const settings = useSettings();
-  const sessions = useCustomerSessions();
+  const sessions = useSessions();
   const payments = usePayments();
   // ID ที่เลือกใน select; ว่างหมายถึงให้ใช้ parked session ตัวแรกเป็นค่าเริ่มต้น
   const [selectedSessionId, setSelectedSessionId] = useState("");

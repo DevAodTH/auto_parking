@@ -11,7 +11,7 @@ import { exportHeatMapInfo } from "@/db/audit/audit-actions";
 import { useDemoNow } from "@/db/clock/use-demo-now";
 import { countSlotsByType } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
-import { useAllSessions } from "@/db/sessions/all-sessions";
+import { useSessions } from "@/db/sessions/sessions-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 
@@ -61,7 +61,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
   const floors = [...building.floors].sort((a, b) => a.order - b.order);
   const floor = floorOf(building, state.floorName);
   // The heat data of the floor, computed from every car (seed and live) that stayed in one of its slots in the period.
-  const sessions = useAllSessions();
+  const sessions = useSessions();
   const now = useDemoNow();
   const data = floor.slots.length > 0 ? buildHeatData(floor, state.period, heatVisits(sessions, building, floor, buildings, state.period, now.slice(0, 10)), now) : null;
   const metric = state.metric;
