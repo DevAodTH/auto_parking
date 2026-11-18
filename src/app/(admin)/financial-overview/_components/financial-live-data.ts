@@ -1,6 +1,7 @@
 import type { Building } from "@/db/floors/floors";
 import { slotOf } from "@/db/floors/floors";
 import type { Payment } from "@/db/payments/payments";
+import type { LiveDelta } from "@/db/reports/live";
 import {
   FINANCIAL_PERIODS,
   FINANCIAL_SLOT_TYPES,
@@ -40,13 +41,6 @@ function previousPeriod(period: FinancialPeriod): FinancialPeriod {
   return { kind: "year", year: period.year - 1 };
 }
 
-function comparison(current: number, previous: number, label: string): FinancialDelta {
-  if (previous === 0) return { text: "ไม่มีข้อมูลช่วงก่อนหน้า" };
-  const pct = Math.round(((current - previous) / previous) * 1000) / 10;
-  const sign = pct > 0 ? "+" : "";
-  return { pct, text: `${sign}${pct.toFixed(1)}% เทียบ${label}` };
-}
-
 function minutesBetween(start: string, end: string): number {
   return Math.max(
     0,
@@ -74,42 +68,113 @@ export function emptyDayFinancial(period: Extract<FinancialPeriod, { kind: "day"
     ...base,
     period,
     label: `${weekday} ${day} ${THAI_MONTHS[month - 1]} ${year}`,
+    kpis: {
+      revenue: 0,
+      payments: 0,
+      avgFee: 0,
+      peak: { label: sliceLabel("day", 0), revenue: 0, sharePct: 0 },
+      comparison: {
+        revenue: { text: "ไม่มีข้อมูลช่วงก่อนหน้า" },
+        payments: { text: "ไม่มีข้อมูลช่วงก่อนหน้า" },
+        avgFee: { text: "ไม่มีข้อมูลช่วงก่อนหน้า" },
+      },
+    },
     series: { ...base.series, points: base.series.points.map((point) => ({ x: point.x, revenue: 0 })) },
     bySlotType: { car: 0, ev: 0, accessible: 0, vip: 0 },
     byDuration: base.byDuration.map((duration) => ({ ...duration, revenue: 0, count: 0 })),
   };
 }
 
+type Base = { revenue: number | null; payments: number | null };
+
+export type FinancialInputs = {
+  /** The Figma numbers of the period, or an empty day when Figma has no frame for it. */
+  seed: FinancialData;
+  period: FinancialPeriod;
+  /** True when `seed` is a stored frame: the payments that are already in it must not be added again. */
+  stored: boolean;
+  /** The payments to add on top of `seed`: the live ones for a stored frame, every payment for an empty day. */
+  added: readonly Payment[];
+  previous: {
+    period: FinancialPeriod;
+    /** What the period before had (null = unknown, so the stored comparison stays). */
+    base: Base;
+    added: readonly Payment[];
+  };
+};
+
+/** The value a stored percentage was measured against: value ÷ (1 + pct); null when it cannot be recovered. */
+function baseOf(value: number, delta: FinancialDelta): number | null {
+  if (delta.pct === undefined) return null;
+  const factor = 1 + delta.pct / 100;
+  return factor > 0 ? value / factor : null;
+}
+
+/**
+ * What to add to a period, and to the one before it (for the percentages). Null when Figma has no frame for the
+ * period and it is not a day (a month or a year always has one).
+ */
+export function financialInputs(period: FinancialPeriod, allPayments: readonly Payment[], live: LiveDelta): FinancialInputs | null {
+  const stored = getFinancial(period);
+  if (!stored && period.kind !== "day") return null;
+  const seed = stored ?? emptyDayFinancial(period as Extract<FinancialPeriod, { kind: "day" }>);
+  const previousPeriod_ = previousPeriod(period);
+  const previousStored = getFinancial(previousPeriod_);
+  const inPeriod = (payments: readonly Payment[], of: FinancialPeriod) => payments.filter((payment) => matchesPeriod(payment, of));
+
+  let base: Base;
+  if (stored) {
+    const { revenue, payments } = stored.kpis.comparison;
+    base = { revenue: baseOf(stored.kpis.revenue, revenue), payments: baseOf(stored.kpis.payments, payments) };
+  } else if (previousStored) base = { revenue: previousStored.kpis.revenue, payments: previousStored.kpis.payments };
+  else base = { revenue: 0, payments: 0 };
+
+  return {
+    seed,
+    period,
+    stored: stored !== null,
+    added: inPeriod(stored ? live.payments : allPayments, period),
+    previous: { period: previousPeriod_, base, added: inPeriod(previousStored ? live.payments : allPayments, previousPeriod_) },
+  };
+}
+
+const sum = (payments: readonly Payment[]) => payments.reduce((total, payment) => total + payment.amount, 0);
+
+/** The percentage of `current` against `previous`, worded like the stored one (or "เทียบ…" when there is none). */
+function compare(current: number, previous: number | null, stored: FinancialDelta, label: string): FinancialDelta {
+  if (previous === null) return stored;
+  if (previous === 0) return { text: "ไม่มีข้อมูลช่วงก่อนหน้า" };
+  const pct = Math.round(((current - previous) / previous) * 1000) / 10;
+  const suffix = stored.pct === undefined ? `เทียบ${label}` : stored.text.replace(/^[+-]?\d+(\.\d+)?%\s*/, "");
+  return { pct, text: `${pct > 0 ? "+" : ""}${pct.toFixed(1)}% ${suffix}` };
+}
+
 export function buildFinancialData(
-  seed: FinancialData,
-  period: FinancialPeriod,
+  inputs: FinancialInputs,
   view: View,
-  payments: readonly Payment[],
   sessions: readonly Session[],
   buildings: readonly Building[],
 ): FinancialData {
-  const currentPayments = payments.filter((payment) => matchesPeriod(payment, period));
-  const previous = previousPeriod(period);
-  const previousPayments = payments.filter((payment) => matchesPeriod(payment, previous));
-  const revenue = currentPayments.reduce((total, payment) => total + payment.amount, 0);
-  const previousRevenue = previousPayments.reduce((total, payment) => total + payment.amount, 0);
-  const avgFee = currentPayments.length ? Math.round(revenue / currentPayments.length) : 0;
-  const previousAvgFee = previousPayments.length
-    ? Math.round(previousRevenue / previousPayments.length)
-    : 0;
+  const { seed, period, added, previous } = inputs;
+  if (inputs.stored && added.length === 0 && previous.added.length === 0) return seed;
+
+  const base = { revenue: seed.kpis.revenue, payments: seed.kpis.payments };
+  const revenue = base.revenue + sum(added);
+  const count = base.payments + added.length;
+  const avgFee = added.length === 0 ? seed.kpis.avgFee : count ? Math.round(revenue / count) : 0;
+
+  const previousRevenue = previous.base.revenue === null ? null : previous.base.revenue + sum(previous.added);
+  const previousCount = previous.base.payments === null ? null : previous.base.payments + previous.added.length;
+  const previousAvg = previousRevenue === null || previousCount === null ? null : previousCount ? Math.round(previousRevenue / previousCount) : 0;
+  const label = period.kind === "day" ? "วันก่อนหน้า" : period.kind === "month" ? "เดือนก่อนหน้า" : "ปีก่อนหน้า";
 
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
-  const revenueBySlice = new Map<number, number>();
-  const bySlotType: Record<(typeof FINANCIAL_SLOT_TYPES)[number], number> = {
-    car: 0,
-    ev: 0,
-    accessible: 0,
-    vip: 0,
-  };
-  const durationRevenue = [0, 0, 0, 0];
-  const durationCounts = [0, 0, 0, 0];
+  const revenueBySlice = new Map(seed.series.points.map((point) => [point.x, point.revenue]));
+  const bySlotType = { ...seed.bySlotType };
+  const durationRevenue = seed.byDuration.map((duration) => duration.revenue);
+  const durationCounts = seed.byDuration.map((duration) => duration.count);
 
-  currentPayments.forEach((payment) => {
+  added.forEach((payment) => {
     const slice = sliceFor(payment, view);
     revenueBySlice.set(slice, (revenueBySlice.get(slice) ?? 0) + payment.amount);
 
@@ -129,49 +194,39 @@ export function buildFinancialData(
     durationCounts[durationIndex] += 1;
   });
 
-  const sliceNumbers = [...revenueBySlice.keys()];
-  const lastSlice = view === "day" ? Math.max(...sliceNumbers, -1) : seed.series.points.at(-1)?.x ?? 0;
-  const seriesPoints = seed.series.points
-    .map((point) => ({ x: point.x, revenue: revenueBySlice.get(point.x) ?? 0 }))
-    .filter((point) => point.x <= lastSlice);
-  sliceNumbers.forEach((x) => {
-    if (!seriesPoints.some((point) => point.x === x)) {
-      seriesPoints.push({ x, revenue: revenueBySlice.get(x) ?? 0 });
-    }
+  // An empty day (today) only draws up to the last hour that has money; a stored frame keeps its own slices.
+  const lastPaid = Math.max(-1, ...added.map((payment) => sliceFor(payment, view)));
+  const seriesPoints = [...revenueBySlice]
+    .map(([x, value]) => ({ x, revenue: value }))
+    .filter((point) => inputs.stored || view !== "day" || point.x <= lastPaid)
+    .sort((a, b) => a.x - b.x);
+
+  const peak = seriesPoints.reduce((best, point) => (point.revenue > best.revenue ? point : best), {
+    x: seriesPoints[0]?.x ?? 0,
+    revenue: 0,
   });
-  seriesPoints.sort((a, b) => a.x - b.x);
 
-  const peak = seriesPoints.reduce(
-    (best, point) => (point.revenue > best.revenue ? point : best),
-    { x: seriesPoints[0]?.x ?? 0, revenue: 0 },
-  );
-  const peakLabel = sliceLabel(view, peak.x);
-
-  const comparisonLabel = period.kind === "day" ? "วันก่อนหน้า" : period.kind === "month" ? "เดือนก่อนหน้า" : "ปีก่อนหน้า";
   return {
     ...seed,
     kpis: {
       ...seed.kpis,
       revenue,
-      payments: currentPayments.length,
+      payments: count,
       avgFee,
       peak: {
-        label: peakLabel,
+        // A month names its day with the month ("7 พ.ย."); the chart axis keeps the bare day.
+        label: period.kind === "month" ? `${peak.x} ${THAI_MONTHS[Number(period.month.slice(5, 7)) - 1]}` : sliceLabel(view, peak.x),
         revenue: peak.revenue,
         sharePct: revenue ? Math.round((peak.revenue / revenue) * 1000) / 10 : 0,
       },
       comparison: {
-        revenue: comparison(revenue, previousRevenue, comparisonLabel),
-        payments: comparison(currentPayments.length, previousPayments.length, comparisonLabel),
-        avgFee: comparison(avgFee, previousAvgFee, comparisonLabel),
+        revenue: compare(revenue, previousRevenue, seed.kpis.comparison.revenue, label),
+        payments: compare(count, previousCount, seed.kpis.comparison.payments, label),
+        avgFee: compare(avgFee, previousAvg, seed.kpis.comparison.avgFee, label),
       },
     },
     series: { ...seed.series, points: seriesPoints },
     bySlotType,
-    byDuration: seed.byDuration.map((duration, index) => ({
-      ...duration,
-      revenue: durationRevenue[index],
-      count: durationCounts[index],
-    })),
+    byDuration: seed.byDuration.map((duration, index) => ({ ...duration, revenue: durationRevenue[index], count: durationCounts[index] })),
   };
 }

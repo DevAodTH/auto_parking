@@ -36,10 +36,10 @@ import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportFinancialInfo } from "@/db/audit/audit-actions";
 import { useDemoNow } from "@/db/clock/use-demo-now";
+import { useLiveDelta } from "@/db/reports/live-store";
 import { usePayments } from "@/db/payments/payments-store";
 import {
   FINANCIAL_SLOT_TYPES,
-  getFinancial,
   type FinancialPeriod,
   type FinancialSlotType,
 } from "@/db/reports/reports";
@@ -51,7 +51,7 @@ import { formatBaht, formatInt } from "@/utils/format";
 
 import { BreakdownList, type BreakdownRow } from "./breakdown-card";
 import { downloadFinancialXlsx, exportFileName } from "./financial-export";
-import { buildFinancialData, emptyDayFinancial } from "./financial-live-data";
+import { buildFinancialData, financialInputs } from "./financial-live-data";
 import { paymentRows } from "./payment-rows";
 import { PaymentsTable } from "./payments-table";
 import {
@@ -86,6 +86,7 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   const buildings = useParkingLayout();
   const paymentsData = usePayments();
   const sessionList = useAllSessions();
+  const live = useLiveDelta();
   const today = useDemoNow().slice(0, 10);
   const [state, setState] = useState<{ view: View; period: FinancialPeriod }>(() => ({
     view: initialView,
@@ -111,10 +112,10 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   const older = list[index + 1];
   const newer = index > 0 ? list[index - 1] : undefined;
 
-  // A day after the seed days (today) has no Figma frame: it starts from zero and fills from the payments.
-  const seedData = getFinancial(period) ?? (period.kind === "day" ? emptyDayFinancial(period) : null);
-  if (!seedData) return null;
-  const data = buildFinancialData(seedData, period, view, paymentsData, sessionList, buildings);
+  // The Figma numbers plus the live payments; a day after the seed days (today) has no frame and is built from the payments.
+  const inputs = financialInputs(period, paymentsData, live);
+  if (!inputs) return null;
+  const data = buildFinancialData(inputs, view, sessionList, buildings);
   const { kpis } = data;
 
   const slotNames = new Map(slotTypes.map((t) => [t.id, t.name]));
@@ -172,7 +173,7 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   };
 
   const until = untilLabel(view, period, data.series.points);
-  const dateNote = `${formatInt(kpis.payments)} รายการ · ${data.label}`;
+  const dateNote = `${formatInt(paymentList.length)} รายการ · ${data.label}`;
 
   return (
     <div className="flex min-h-full flex-col gap-4">
@@ -298,7 +299,7 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
         </Card>
       </div>
 
-      <PaymentsTable rows={paymentList} total={kpis.payments} note={dateNote} />
+      <PaymentsTable rows={paymentList} note={dateNote} />
 
       <Toast
         open={exportToast.open}
