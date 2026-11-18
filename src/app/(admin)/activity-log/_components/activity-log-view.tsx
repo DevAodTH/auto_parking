@@ -419,7 +419,6 @@ export function ActivityLogView({ criteria, page, today }: { criteria: Criteria;
               <th scope="col" className={cn(TH, "w-32")}>เวลาออก</th>
               <th scope="col" className={cn(TH, "w-44")}>ทะเบียน</th>
               <th scope="col" className={cn(TH, "w-36")}>ประเภทรถ</th>
-              <th scope="col" className={cn(TH, "w-28")}>ช่องจอด</th>
               <th scope="col" className={TH}>ระยะเวลา</th>
               <th scope="col" className={cn(TH, "w-32 text-right")}>ค่าจอด</th>
               <th scope="col" className={cn(TH, "w-32")}>สถานะ</th>
@@ -443,7 +442,6 @@ export function ActivityLogView({ criteria, page, today }: { criteria: Criteria;
                       </span>
                     )}
                   </td>
-                  <td className={cn(TD, "text-body text-fg tabular-nums")}>{s.slot}</td>
                   <td className={cn(TD, "text-body text-fg tabular-nums")}>{formatStay(stayMinutes(s, now))}</td>
                   <td className={cn(TD, "text-right tabular-nums")}>
                     {s.fee === null ? (
@@ -460,7 +458,7 @@ export function ActivityLogView({ criteria, page, today }: { criteria: Criteria;
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={7}>
                   <div className="flex flex-col items-center gap-2.5 py-18">
                     <span className="grid size-14 place-items-center rounded-full bg-page text-fg-3">
                       <Search size={24} aria-hidden="true" />
