@@ -17,14 +17,39 @@ import { useSettings } from "@/db/settings/settings";
 import { formatInt } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
-import { amountDueFor, localDateTimeInput, payDemoExit, saveDemoEntry, saveDemoExit, sessionTimeFromInput } from "./kiosk-demo-actions";
+import { amountDueFor, DemoFormError, localDateTimeInput, payDemoExit, saveDemoEntry, saveDemoExit, sessionTimeFromInput, type DemoField } from "./kiosk-demo-actions";
 import { RuntimeSessionsTable } from "./runtime-sessions-table";
 
 const selectClass = "h-14 w-full rounded-xl border border-line bg-surface px-4 text-lead text-fg focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus disabled:opacity-50";
 const labelClass = "flex flex-col gap-1.5 text-body font-medium text-fg";
 const buttonClass = "w-full hover:bg-primary";
 
-type Feedback = { kind: "success" | "error"; message: string } | null;
+/** `field` is the form field an error is about (when it is about one): it gets aria-invalid and the focus. */
+type Feedback = { kind: "success" | "error"; message: string; field?: DemoField } | null;
+
+const FIELD_ID: Record<DemoField, string> = {
+  plate: "demo-plate",
+  province: "demo-province",
+  vehicleType: "demo-vehicle-type",
+  entryTime: "demo-entry-time",
+  exitSession: "demo-exit-session",
+  exitTime: "demo-exit-time",
+};
+
+/** The error to show for a failed save, and the field to point at. */
+function errorOf(error: unknown, fallback: string): Feedback {
+  return { kind: "error", message: error instanceof Error ? error.message : fallback, field: error instanceof DemoFormError ? error.field : undefined };
+}
+
+/** Moves focus to the field an error is about, once the form has drawn the error. */
+function focusField(feedback: Feedback) {
+  if (feedback?.field) setTimeout(() => document.getElementById(FIELD_ID[feedback.field as DemoField])?.focus(), 0);
+}
+
+/** aria-invalid and aria-describedby for a field, when the form's error is about it. */
+function invalidProps(feedback: Feedback, field: DemoField, messageId: string) {
+  return feedback?.kind === "error" && feedback.field === field ? ({ "aria-invalid": true, "aria-describedby": messageId } as const) : {};
+}
 
 function SaveFeedback({ id, feedback }: { id: string; feedback: Feedback }) {
   if (!feedback) return null;
@@ -73,7 +98,9 @@ export function KioskDemoView() {
       setVehicleType("");
       setEntryDraft(null);
     } catch (error) {
-      setEntryFeedback({ kind: "error", message: error instanceof Error ? error.message : "บันทึกรถเข้าไม่สำเร็จ กรุณาลองอีกครั้ง" });
+      const feedback = errorOf(error, "บันทึกรถเข้าไม่สำเร็จ กรุณาลองอีกครั้ง");
+      setEntryFeedback(feedback);
+      focusField(feedback);
     } finally {
       saving.current = false;
       setIsSaving(false);
@@ -88,7 +115,9 @@ export function KioskDemoView() {
       const payment = payDemoExit(selectedId, exitDraft ?? defaultTime);
       setExitFeedback({ kind: "success", message: `ชำระจำลอง ${formatInt(payment.amount)} บาท (${payment.ref}) สำเร็จ บันทึกเวลาออกได้แล้ว` });
     } catch (error) {
-      setExitFeedback({ kind: "error", message: error instanceof Error ? error.message : "ชำระจำลองไม่สำเร็จ กรุณาลองอีกครั้ง" });
+      const feedback = errorOf(error, "ชำระจำลองไม่สำเร็จ กรุณาลองอีกครั้ง");
+      setExitFeedback(feedback);
+      focusField(feedback);
     } finally {
       saving.current = false;
       setIsSaving(false);
@@ -107,7 +136,9 @@ export function KioskDemoView() {
       setSelectedId("");
       setExitDraft(null);
     } catch (error) {
-      setExitFeedback({ kind: "error", message: error instanceof Error ? error.message : "บันทึกเวลาออกไม่สำเร็จ กรุณาลองอีกครั้ง" });
+      const feedback = errorOf(error, "บันทึกเวลาออกไม่สำเร็จ กรุณาลองอีกครั้ง");
+      setExitFeedback(feedback);
+      focusField(feedback);
     } finally {
       saving.current = false;
       setIsSaving(false);
@@ -136,22 +167,22 @@ export function KioskDemoView() {
             <CardBody>
               <form aria-label="บันทึกรถเข้า" onSubmit={saveEntry} noValidate className="flex flex-col gap-4">
                 <label className={cn(labelClass)} htmlFor="demo-plate">ทะเบียนรถ
-                  <Input id="demo-plate" size="lg" placeholder="กรอกทะเบียนรถ" autoComplete="off" value={plate} onChange={(event) => { setPlate(event.target.value); setEntryFeedback(null); }} required className="tabular-nums" />
+                  <Input id="demo-plate" {...invalidProps(entryFeedback, "plate", "demo-entry-feedback")} error={entryFeedback?.field === "plate"} size="lg" placeholder="กรอกทะเบียนรถ" autoComplete="off" value={plate} onChange={(event) => { setPlate(event.target.value); setEntryFeedback(null); }} required className="tabular-nums" />
                 </label>
                 <label className={cn(labelClass)} htmlFor="demo-province">จังหวัด
-                  <select id="demo-province" value={province} onChange={(event) => { setProvince(event.target.value); setEntryFeedback(null); }} className={cn(selectClass)} required>
+                  <select id="demo-province" {...invalidProps(entryFeedback, "province", "demo-entry-feedback")} value={province} onChange={(event) => { setProvince(event.target.value); setEntryFeedback(null); }} className={cn(selectClass)} required>
                     <option value="">เลือกจังหวัด</option>
                     {THAI_PROVINCES.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
                 </label>
                 <label className={cn(labelClass)} htmlFor="demo-vehicle-type">ประเภทรถ
-                  <select id="demo-vehicle-type" value={vehicleType} onChange={(event) => { setVehicleType(event.target.value); setEntryFeedback(null); }} className={cn(selectClass)} required>
+                  <select id="demo-vehicle-type" {...invalidProps(entryFeedback, "vehicleType", "demo-entry-feedback")} value={vehicleType} onChange={(event) => { setVehicleType(event.target.value); setEntryFeedback(null); }} className={cn(selectClass)} required>
                     <option value="">เลือกประเภทรถ</option>
                     {VEHICLE_TYPES.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
                 </label>
                 <label className={cn(labelClass)} htmlFor="demo-entry-time">เวลาเข้า
-                  <Input id="demo-entry-time" size="lg" type="datetime-local" value={entryDraft ?? defaultTime} onChange={(event) => { setEntryDraft(event.target.value); setEntryFeedback(null); }} required className="tabular-nums" />
+                  <Input id="demo-entry-time" {...invalidProps(entryFeedback, "entryTime", "demo-entry-feedback")} error={entryFeedback?.field === "entryTime"} size="lg" type="datetime-local" value={entryDraft ?? defaultTime} onChange={(event) => { setEntryDraft(event.target.value); setEntryFeedback(null); }} required className="tabular-nums" />
                 </label>
                 <SaveFeedback id="demo-entry-feedback" feedback={entryFeedback} />
                 <Button type="submit" size="lg" icon={LogIn} disabled={isSaving || !now} className={cn(buttonClass)}>บันทึกรถเข้า</Button>
@@ -164,7 +195,7 @@ export function KioskDemoView() {
             <CardBody>
               <form aria-label="บันทึกรถออก" onSubmit={saveExit} noValidate className="flex flex-col gap-4">
                 <label className={cn(labelClass)} htmlFor="demo-exit-session">รถที่ยังจอดอยู่
-                  <select id="demo-exit-session" value={selected?.id ?? ""} onChange={(event) => { setSelectedId(event.target.value); setExitDraft(null); setExitFeedback(null); }} disabled={parked.length === 0} className={cn(selectClass, "tabular-nums")} required>
+                  <select id="demo-exit-session" {...invalidProps(exitFeedback, "exitSession", "demo-exit-feedback")} value={selected?.id ?? ""} onChange={(event) => { setSelectedId(event.target.value); setExitDraft(null); setExitFeedback(null); }} disabled={parked.length === 0} className={cn(selectClass, "tabular-nums")} required>
                     <option value="">{parked.length === 0 ? "ไม่มีรถที่ยังจอดอยู่" : "เลือกรถที่ต้องการบันทึกเวลาออก"}</option>
                     {parked.map((session) => <option key={session.id} value={session.id}>{session.plate} · {session.province} · {session.entryAt}</option>)}
                   </select>
@@ -178,7 +209,7 @@ export function KioskDemoView() {
                   </dl>
                 ) : <p className="rounded-xl bg-subtle p-4 text-body text-fg-3">{parked.length === 0 ? "ยังไม่มีรถ Runtime ที่จอดอยู่ เพิ่มรถเข้าก่อนเพื่อทดลองบันทึกเวลาออก" : "เลือกรถเพื่อแสดงทะเบียน จังหวัด และเวลาเข้า"}</p>}
                 <label className={cn(labelClass)} htmlFor="demo-exit-time">เวลาออก
-                  <Input id="demo-exit-time" size="lg" type="datetime-local" min={selected?.entryAt.replace(" ", "T")} value={exitDraft ?? defaultTime} onChange={(event) => { setExitDraft(event.target.value); setExitFeedback(null); }} disabled={!selected} required className="tabular-nums" />
+                  <Input id="demo-exit-time" {...invalidProps(exitFeedback, "exitTime", "demo-exit-feedback")} error={exitFeedback?.field === "exitTime"} size="lg" type="datetime-local" min={selected?.entryAt.replace(" ", "T")} value={exitDraft ?? defaultTime} onChange={(event) => { setExitDraft(event.target.value); setExitFeedback(null); }} disabled={!selected} required className="tabular-nums" />
                 </label>
                 <SaveFeedback id="demo-exit-feedback" feedback={exitFeedback} />
                 {due !== null && due > 0 && <Button type="button" size="lg" variant="secondary" disabled={isSaving} onClick={payExit} className={cn(buttonClass)}>ชำระจำลอง (QR) {formatInt(due)} บาท</Button>}
