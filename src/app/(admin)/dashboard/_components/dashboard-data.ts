@@ -1,6 +1,6 @@
 import type { Building, SlotStatus } from "@/db/floors/floors";
 import { getVehicleComparison, type ActivityVehicleType } from "@/db/reports/reports";
-import { getSessions } from "@/db/sessions/sessions";
+import type { Session } from "@/db/sessions/session-schema";
 import type { SlotType } from "@/db/slot-types/slot-types";
 
 export type SlotCounts = Record<SlotStatus, number> & { total: number };
@@ -50,9 +50,10 @@ export function slotAlerts(buildings: readonly Building[]): SlotAlert[] {
 export type ActivityRow = {
   id: string;
   event: "entry" | "exit";
-  entryTime: string;
+  /** "YYYY-MM-DD HH:mm" */
+  entryAt: string;
   /** null = still parked. */
-  exitTime: string | null;
+  exitAt: string | null;
   plate: string;
   province: string;
   vehicleType: string | null;
@@ -60,44 +61,26 @@ export type ActivityRow = {
   fee: number | null;
 };
 
-/** One row per movement; exited sessions have both an entry and an exit event. */
-export function recentActivity(): ActivityRow[] {
+/** One row per movement, newest first; exited sessions have both an entry and an exit event. */
+export function recentActivity(sessions: readonly Session[]): ActivityRow[] {
   const rows: ActivityRow[] = [];
 
-  for (const session of getSessions()) {
-    const entryTime = session.entryAt.slice(11, 16);
-    const exitTime = session.exitAt ? session.exitAt.slice(11, 16) : null;
-
-    rows.push({
-      id: `${session.id}:entry`,
-      event: "entry",
-      entryTime,
-      exitTime,
+  for (const session of sessions) {
+    const common = {
+      entryAt: session.entryAt,
+      exitAt: session.exitAt,
       plate: session.plate,
       province: session.province,
       vehicleType: session.vehicleType,
       fee: session.fee,
-    });
-
-    if (exitTime) {
-      rows.push({
-        id: `${session.id}:exit`,
-        event: "exit",
-        entryTime,
-        exitTime,
-        plate: session.plate,
-        province: session.province,
-        vehicleType: session.vehicleType,
-        fee: session.fee,
-      });
-    }
+    };
+    rows.push({ id: `${session.id}:entry`, event: "entry", ...common });
+    if (session.exitAt) rows.push({ id: `${session.id}:exit`, event: "exit", ...common });
   }
 
-  return rows.sort((a, b) => {
-    const timeA = a.event === "entry" ? a.entryTime : a.exitTime ?? "";
-    const timeB = b.event === "entry" ? b.entryTime : b.exitTime ?? "";
-    return timeB.localeCompare(timeA);
-  });
+  const at = (r: ActivityRow) => (r.event === "entry" ? r.entryAt : (r.exitAt ?? ""));
+  // The id breaks ties so the order is stable; an exit sorts above the entry of the same minute.
+  return rows.sort((a, b) => at(b).localeCompare(at(a)) || (a.event === b.event ? a.id.localeCompare(b.id) : a.event === "exit" ? -1 : 1));
 }
 
 /** Revenue per type exists for Sedan and SUV only (the Figma comparison card). */

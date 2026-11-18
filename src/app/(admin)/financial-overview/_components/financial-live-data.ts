@@ -2,12 +2,15 @@ import type { Building } from "@/db/floors/floors";
 import { slotOf } from "@/db/floors/floors";
 import type { Payment } from "@/db/payments/payments";
 import {
+  FINANCIAL_PERIODS,
   FINANCIAL_SLOT_TYPES,
+  getFinancial,
   type FinancialData,
   type FinancialDelta,
   type FinancialPeriod,
 } from "@/db/reports/reports";
 import type { Session } from "@/db/sessions/session-schema";
+import { THAI_MONTHS } from "@/utils/thai-date";
 import { sliceLabel, type View } from "./period";
 
 function matchesPeriod(payment: Payment, period: FinancialPeriod): boolean {
@@ -53,6 +56,28 @@ function minutesBetween(start: string, end: string): number {
         60_000,
     ),
   );
+}
+
+const WEEKDAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."] as const;
+
+/**
+ * The seed of a day Figma has no frame for (today, once the real day is past the seed days): the newest seed day
+ * with every number at zero, so buildFinancialData fills it from the payments.
+ */
+export function emptyDayFinancial(period: Extract<FinancialPeriod, { kind: "day" }>): FinancialData {
+  const newest = FINANCIAL_PERIODS.find((p) => p.kind === "day");
+  const base = newest && getFinancial(newest);
+  if (!base) throw new Error("financial.json has no day period to build from");
+  const [year, month, day] = period.date.split("-").map(Number);
+  const weekday = WEEKDAYS[new Date(`${period.date}T00:00:00Z`).getUTCDay()];
+  return {
+    ...base,
+    period,
+    label: `${weekday} ${day} ${THAI_MONTHS[month - 1]} ${year}`,
+    series: { ...base.series, points: base.series.points.map((point) => ({ x: point.x, revenue: 0 })) },
+    bySlotType: { car: 0, ev: 0, accessible: 0, vip: 0 },
+    byDuration: base.byDuration.map((duration) => ({ ...duration, revenue: 0, count: 0 })),
+  };
 }
 
 export function buildFinancialData(

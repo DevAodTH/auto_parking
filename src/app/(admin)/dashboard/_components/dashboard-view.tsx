@@ -3,7 +3,7 @@
 import { CalendarDate } from "@internationalized/date";
 import { Calendar, Clock, LogIn, Map as MapIcon, SquareParking, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Dialog, Popover } from "react-aria-components";
 
 import { buttonVariants } from "@/components/tailgrids/core/button";
@@ -12,7 +12,9 @@ import { DateRangePicker, formatDateRange, type DateRange } from "@/components/t
 import { KpiCard, KpiDelta } from "@/components/tailgrids/core/kpi-card";
 import { SegmentedControl } from "@/components/tailgrids/core/segmented-control";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
-import { getDashboard, getRecentActivityCount, type DashboardRange, type DashboardRangeId } from "@/db/reports/reports";
+import { useDemoNow } from "@/db/clock/use-demo-now";
+import { getDashboard, type DashboardRange, type DashboardRangeId } from "@/db/reports/reports";
+import { useAllSessions } from "@/db/sessions/all-sessions";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { formatBaht, formatInt, formatMinutes } from "@/utils/format";
 import { datesEndingOn, shortDate } from "@/utils/thai-date";
@@ -93,7 +95,9 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
   const preset = range === "custom" ? null : getDashboard(range);
   const counts = slotCounts(buildings);
   const alerts = slotAlerts(buildings);
-  const rows = recentActivity();
+  const sessions = useAllSessions();
+  const now = useDemoNow();
+  const rows = useMemo(() => recentActivity(sessions), [sessions]);
   const usable = counts.free + counts.occupied;
   const usedPct = usable > 0 ? Math.round((counts.occupied / usable) * 100) : 0;
   const labels = range === "custom" ? CUSTOM_LABEL : KPI_LABEL[range];
@@ -217,7 +221,7 @@ export function DashboardView({ initialRange, initialCustom }: { initialRange: R
 
       <CompareCard />
 
-      <RecentActivityCard rows={rows} total={getRecentActivityCount()} description="วันนี้ · 16 พ.ย. 2026 · 190 รายการ" />
+      <RecentActivityCard rows={rows} today={now.slice(0, 10)} description={`รถเข้า–ออกทุกช่วงเวลา · ${formatInt(rows.length)} รายการ`} />
     </div>
   );
 }

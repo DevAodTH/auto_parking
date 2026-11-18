@@ -5,6 +5,7 @@ import {
   type ActivityData,
   type ActivityVehicleType,
 } from "@/db/reports/reports";
+import { SEED_NOW } from "@/db/clock/demo-clock";
 import type { Session, VehicleType } from "@/db/sessions/sessions";
 
 // Everything the Activity Log page shows is derived here, so the view only draws.
@@ -12,9 +13,6 @@ import type { Session, VehicleType } from "@/db/sessions/sessions";
 // any other criteria are computed from the sessions seed.
 
 export const PAGE_SIZE = 10;
-
-/** The mock "now" of the seed data (Figma 14 is drawn at 21:59 of the seed day, now 16 Nov 2026 after the re-dating). Parked cars count their stay up to here. */
-export const REFERENCE_NOW = "2026-11-16 21:59";
 
 export type TypeFilter = ActivityVehicleType | "all";
 
@@ -42,6 +40,9 @@ export const DEFAULT_CRITERIA: Criteria = {
   type: "all",
   q: "",
 };
+
+/** The default filter moved to one day: the demo's real "today" (cars made at /kiosk/demo are dated now, not on the seed day). */
+export const todayCriteria = (today: string): Criteria => ({ ...DEFAULT_CRITERIA, from: today, to: today });
 
 export const isDefaultCriteria = (c: Criteria) =>
   c.from === DEFAULT_CRITERIA.from &&
@@ -153,7 +154,8 @@ export function formatStay(min: number): string {
   return m < 60 ? `${m} นาที` : `${Math.floor(m / 60)} ชม. ${String(m % 60).padStart(2, "0")} น.`;
 }
 
-export const stayMinutes = (s: Session) => Math.max(0, minutesOf(s.exitAt ?? REFERENCE_NOW) - minutesOf(s.entryAt));
+/** Minutes parked; a car still inside counts up to `now` (the demo clock). */
+export const stayMinutes = (s: Session, now: string = SEED_NOW) => Math.max(0, minutesOf(s.exitAt ?? now) - minutesOf(s.entryAt));
 
 // ---------------------------------------------------------------------------
 // Filtering and sorting
@@ -220,7 +222,7 @@ function computeSummary(rows: readonly Session[], c: Criteria): Summary {
       entriesPerDay: Math.round(rows.length / days),
       exits: exited.length,
       parkedNow: rows.length - exited.length,
-      avgStayMin: Math.round(average(exited.map(stayMinutes))),
+      avgStayMin: Math.round(average(exited.map((s) => stayMinutes(s)))),
       avgStayBasis: exited.length,
       rows: rows.length,
     },

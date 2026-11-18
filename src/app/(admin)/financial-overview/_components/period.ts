@@ -11,21 +11,41 @@ export function periodKey(p: FinancialPeriod): string {
   return p.kind === "day" ? p.date : p.kind === "month" ? p.month : String(p.year);
 }
 
-/** The periods Figma has frames for in one view, newest first. */
-export const periodsOf = (view: View): readonly FinancialPeriod[] => FINANCIAL_PERIODS.filter((p) => p.kind === view);
+const FIXTURE_PERIODS = (view: View): readonly FinancialPeriod[] => FINANCIAL_PERIODS.filter((p) => p.kind === view);
 
 const KEY_LENGTH: Record<View, number> = { day: 10, month: 7, year: 4 };
 
 export const isView = (v: unknown): v is View => (VIEWS as readonly unknown[]).includes(v);
 
+const isDay = (v: string | undefined): v is string =>
+  v !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+
+/** A day after the newest seed day has no Figma frame but is real (a car made at /kiosk/demo is dated now); it opens as a day with computed numbers. */
+function laterDay(date: string | undefined): FinancialPeriod | null {
+  const newest = FIXTURE_PERIODS("day")[0];
+  return isDay(date) && newest.kind === "day" && date > newest.date ? { kind: "day", date } : null;
+}
+
 /**
- * The period to show for a view and a URL key. An unknown key falls back to the period of that view that
- * contains the key (day 2026-11-16 → month 2026-11 → year 2026), then to the newest one.
+ * The periods to pick from in one view, newest first: the ones Figma has frames for, and for the day view
+ * the real `today` when it is later than the newest of them.
+ */
+export function periodsOf(view: View, today?: string): readonly FinancialPeriod[] {
+  const later = view === "day" ? laterDay(today) : null;
+  return later ? [later, ...FIXTURE_PERIODS(view)] : FIXTURE_PERIODS(view);
+}
+
+/**
+ * The period to show for a view and a URL key. A day later than the seed days opens as itself. Any other unknown key
+ * falls back to the period of that view that contains the key (day 2026-11-16 → month 2026-11 → year 2026),
+ * then to the newest one.
  */
 export function resolvePeriod(view: View, key: string | undefined): FinancialPeriod {
-  const list = periodsOf(view);
+  const list = FIXTURE_PERIODS(view);
   const exact = list.find((p) => periodKey(p) === key);
   if (exact) return exact;
+  const later = view === "day" ? laterDay(key) : null;
+  if (later) return later;
   const stem = key?.slice(0, KEY_LENGTH[view]);
   return (stem ? list.find((p) => periodKey(p).startsWith(stem)) : undefined) ?? list[0];
 }

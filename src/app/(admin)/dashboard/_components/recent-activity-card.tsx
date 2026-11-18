@@ -32,11 +32,19 @@ function EventBadge({ event }: { event: ActivityRow["event"] }) {
   );
 }
 
-/**
- * `total` is the count Figma prints ("แสดง 1–10 จาก 190"); the pages come from the sessions the seed has,
- * which are fewer.
- */
-export function RecentActivityCard({ rows, total, description }: { rows: readonly ActivityRow[]; total: number; description: string }) {
+/** A time cell: "HH:mm", with the date under it when it is not today (the list mixes seed days and demo days). */
+function When({ stamp, today }: { stamp: string; today: string }) {
+  const date = stamp.slice(0, 10);
+  return (
+    <>
+      {stamp.slice(11, 16)}
+      {date !== today && <span className="block text-caption text-fg-3">{Number(date.slice(8))}/{Number(date.slice(5, 7))}/{date.slice(0, 4)}</span>}
+    </>
+  );
+}
+
+/** Every movement of every session, newest first; `today` decides which rows show a date. */
+export function RecentActivityCard({ rows, description, today }: { rows: readonly ActivityRow[]; description: string; today: string }) {
   const [page, setPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const start = (page - 1) * PAGE_SIZE;
@@ -67,8 +75,10 @@ export function RecentActivityCard({ rows, total, description }: { rows: readonl
         <tbody>
           {visible.map((r) => (
             <tr key={r.id} className="border-b border-line">
-              <td className={cn(TD, "tabular-nums")}>{r.entryTime}</td>
-              <td className={cn(TD, "tabular-nums", r.exitTime === null && "text-fg-3")}>{r.exitTime ?? "ยังไม่ออก"}</td>
+              <td className={cn(TD, "tabular-nums")}><When stamp={r.entryAt} today={today} /></td>
+              <td className={cn(TD, "tabular-nums", r.exitAt === null && "text-fg-3")}>
+                {r.exitAt === null ? "ยังไม่ออก" : <When stamp={r.exitAt} today={today} />}
+              </td>
               <td className={TD}>
                 <EventBadge event={r.event} />
               </td>
@@ -85,7 +95,7 @@ export function RecentActivityCard({ rows, total, description }: { rows: readonl
       </table>
       <footer className="flex items-center gap-3 px-5 py-3">
         <p className="text-label text-fg-2 tabular-nums">
-          แสดง {start + 1}–{start + visible.length} จาก {formatInt(total)}
+          แสดง {start + (visible.length > 0 ? 1 : 0)}–{start + visible.length} จาก {formatInt(rows.length)}
         </p>
         <Pagination
           page={page}
