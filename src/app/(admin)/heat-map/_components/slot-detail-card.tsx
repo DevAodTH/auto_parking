@@ -1,5 +1,5 @@
 import type { Floor, Slot } from "@/db/floors/floors";
-import { getHeatMap, getSlotRank, type HeatMapPeriod, type HeatMetric } from "@/db/reports/reports";
+import { getSlotRank, type HeatMapData, type HeatMapPeriod, type HeatMetric } from "@/db/reports/reports";
 import { cn } from "@/utils/cn";
 
 import { formatRate, formatStay, getSlotStats } from "./heat-map-model";
@@ -33,6 +33,7 @@ export function SlotDetailCard({
   metric,
   type,
   slotId,
+  data,
 }: {
   floor: Floor;
   /** The slots the rank is counted over. */
@@ -41,6 +42,8 @@ export function SlotDetailCard({
   metric: HeatMetric;
   type: string | null;
   slotId: string | null;
+  /** The data of the page: the stored heat data plus the live cars. */
+  data: HeatMapData;
 }) {
   const slot = floor.slots.find((s) => s.id === slotId);
   if (!slot) {
@@ -53,9 +56,9 @@ export function SlotDetailCard({
       </section>
     );
   }
-  const stats = getSlotStats(period, slot.id);
-  const rank = getSlotRank(period, slot.id, slots, { metric, type: type ?? undefined });
-  const panel = getHeatMap(period)?.panels[slot.id];
+  const stats = getSlotStats(period, slot.id, data);
+  const rank = getSlotRank(period, slot.id, slots, { metric, type: type ?? undefined }, data);
+  const panel = data.panels[slot.id];
   const status = STATUS[slot.status];
 
   return (

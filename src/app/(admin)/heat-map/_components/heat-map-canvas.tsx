@@ -126,7 +126,7 @@ export function HeatMapCanvas({
   const H = px(floor.length);
   const selected = floor.slots.find((s) => s.id === selectedId);
   const hovered = hover ? floor.slots.find((s) => s.id === hover.id) : undefined;
-  const stats = hover ? getSlotStats(period, hover.id) : null;
+  const stats = hover ? getSlotStats(period, hover.id, data) : null;
 
   const objects = (kind: LayoutObject["kind"]) => floor.objects.filter((o) => o.kind === kind);
   const keyDown = (id: string) => (e: KeyboardEvent) => {

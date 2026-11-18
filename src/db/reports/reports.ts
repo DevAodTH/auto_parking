@@ -167,8 +167,8 @@ const SLOT_ROWS = ["A", "B", "C", "D"] as const;
  * The given slots that match the query, most used first. Ties keep slot-id order (as Figma lists them).
  * A slot with no heat data for the period (for example one added in the layout editor) counts as 0.
  */
-function ranked(period: string, slots: readonly Slot[], { metric = "count", type }: HeatQuery = {}): RankedSlot[] {
-  const data = getHeatMap(period);
+function ranked(period: string, slots: readonly Slot[], { metric = "count", type }: HeatQuery = {}, merged?: HeatMapData | null): RankedSlot[] {
+  const data = merged ?? getHeatMap(period);
   if (!data) return [];
   const out: RankedSlot[] = [];
   for (const s of slots) {
@@ -178,14 +178,17 @@ function ranked(period: string, slots: readonly Slot[], { metric = "count", type
   return out.sort((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1));
 }
 
-/** The "ใช้บ่อยที่สุด" list (default 6). */
-export function mostUsedSlots(period: string, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
-  return ranked(period, slots, query).slice(0, query.limit ?? 6);
+/**
+ * The "ใช้บ่อยที่สุด" list (default 6). The functions below take the data of the page as an optional last argument
+ * (the stored data plus the live cars); without it they read the stored data of the period.
+ */
+export function mostUsedSlots(period: string, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}, data?: HeatMapData | null): RankedSlot[] {
+  return ranked(period, slots, query, data).slice(0, query.limit ?? 6);
 }
 
 /** The "ใช้น้อยที่สุด" list (default 5): the tail of the ranking, least used first. */
-export function leastUsedSlots(period: string, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}): RankedSlot[] {
-  return ranked(period, slots, query)
+export function leastUsedSlots(period: string, slots: readonly Slot[], query: HeatQuery & { limit?: number } = {}, data?: HeatMapData | null): RankedSlot[] {
+  return ranked(period, slots, query, data)
     .slice(-(query.limit ?? 5))
     .reverse();
 }
@@ -193,8 +196,8 @@ export function leastUsedSlots(period: string, slots: readonly Slot[], query: He
 export type RowAverage = { row: string; slots: number; mean: number; average: number };
 
 /** "ค่าเฉลี่ยตามแถว": slot count, exact mean and the mean rounded half up, as printed. */
-export function getRowAverages(period: string, slots: readonly Slot[], query: HeatQuery = {}): RowAverage[] {
-  const list = ranked(period, slots, query);
+export function getRowAverages(period: string, slots: readonly Slot[], query: HeatQuery = {}, data?: HeatMapData | null): RowAverage[] {
+  const list = ranked(period, slots, query, data);
   return SLOT_ROWS.map((row) => {
     const values = list.filter((s) => s.id.startsWith(`${row}-`)).map((s) => s.value);
     const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
@@ -208,8 +211,9 @@ export function getSlotRank(
   slotId: string,
   slots: readonly Slot[],
   query: HeatQuery = {},
+  data?: HeatMapData | null,
 ): { rank: number; of: number } | null {
-  const list = ranked(period, slots, query);
+  const list = ranked(period, slots, query, data);
   const index = list.findIndex((s) => s.id === slotId);
   return index < 0 ? null : { rank: index + 1, of: list.length };
 }
@@ -217,8 +221,8 @@ export function getSlotRank(
 /**
  * Average stay per visit in minutes, based on the period's hours and visit count.
  */
-export function getAverageStayMinutes(period: string, slotId: string): number | null {
-  const data = getHeatMap(period);
+export function getAverageStayMinutes(period: string, slotId: string, merged?: HeatMapData | null): number | null {
+  const data = merged ?? getHeatMap(period);
   if (!data) return null;
   if (period !== "30d" && data.panels[slotId]) return data.panels[slotId].avgStayMin;
   const slot = data.slots[slotId];
@@ -229,8 +233,8 @@ export function getAverageStayMinutes(period: string, slotId: string): number | 
 /**
  * Usage rate in percent. `exact` is true when a one-decimal value is available.
  */
-export function getSlotRate(slotId: string, period: HeatMapPeriod = "30d"): { pct: number; exact: boolean } | null {
-  const data = HEAT_MAP.periods[period];
+export function getSlotRate(slotId: string, period: HeatMapPeriod = "30d", merged?: HeatMapData | null): { pct: number; exact: boolean } | null {
+  const data = merged ?? HEAT_MAP.periods[period];
   const exact = data.rateExact?.[slotId];
   if (exact !== undefined) return { pct: exact, exact: true };
   const rate = data.slots[slotId]?.rate;

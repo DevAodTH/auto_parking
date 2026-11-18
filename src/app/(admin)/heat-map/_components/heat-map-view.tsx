@@ -8,11 +8,14 @@ import { SegmentedControl } from "@/components/tailgrids/core/segmented-control"
 import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportHeatMapInfo } from "@/db/audit/audit-actions";
-import { countSlotsByType, findFloor } from "@/db/floors/floors";
+import { useDemoNow } from "@/db/clock/use-demo-now";
+import { countSlotsByType } from "@/db/floors/floors";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
+import { useLiveDelta } from "@/db/reports/live-store";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 
+import { applyHeatDelta, liveVisits } from "./heat-live";
 import { SWATCH, HeatMapCanvas } from "./heat-map-canvas";
 import { downloadHeatMapXlsx, exportFileName, exportRows } from "./heat-map-export";
 import {
@@ -58,9 +61,14 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
   const building = buildingOf(buildings, state.buildingId);
   const floors = [...building.floors].sort((a, b) => a.order - b.order);
   const floor = floorOf(building, state.floorName);
-  const data = heatDataFor(floor, state.period);
+  // The stored heat data of the floor plus the live cars; a floor with no stored data is drawn from the live cars alone.
+  const live = useLiveDelta();
+  const now = useDemoNow();
+  const stored = heatDataFor(floor, state.period);
+  const visits = liveVisits(live.sessions, building, floor, buildings, state.period, now.slice(0, 10));
+  const data = floor.slots.length > 0 ? applyHeatDelta(stored, state.period, floor, visits, now) : null;
   const metric = state.metric;
-  const slotId = floor.slots.some((s) => s.id === state.slot) ? state.slot : defaultSlotId(floor, data);
+  const slotId = floor.slots.some((s) => s.id === state.slot) ? state.slot : defaultSlotId(floor, stored ?? data);
 
   const onFloor = countSlotsByType(floor);
   // The edited layout may no longer have a slot of the type in the URL; fall back to all types.
@@ -72,8 +80,6 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
       .map((t) => ({ id: t.id, label: t.name })),
   ];
   const slotCount = floor.slots.filter((s) => type === null || s.type === type).length;
-  // The rankings are for floor b1, as before; heat data is keyed by slot id.
-  const b1Slots = findFloor(buildings, "b1")?.slots ?? [];
   const range = data ? (data.legend[metric] ?? data.legend.count) : null;
 
   const exportExcel = async () => {
@@ -89,7 +95,7 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
         setToast((t) => ({ ...t, open: false }));
         return;
       }
-      await downloadHeatMapXlsx(exportRows(floor, state.period, type, slotTypes), fileName);
+      await downloadHeatMapXlsx(exportRows(floor, state.period, type, slotTypes, data), fileName);
       audit({
         actor: info.actor,
         role: info.role,
@@ -215,9 +221,9 @@ export function HeatMapView({ initial }: { initial: HeatState }) {
 
       {data && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <SlotDetailCard floor={floor} slots={b1Slots} period={state.period} metric={metric} type={type} slotId={slotId} />
-          <MostUsedCard slots={b1Slots} period={state.period} metric={metric} type={type} />
-          <LeastUsedCard slots={b1Slots} period={state.period} metric={metric} type={type} />
+          <SlotDetailCard floor={floor} slots={floor.slots} period={state.period} metric={metric} type={type} slotId={slotId} data={data} />
+          <MostUsedCard slots={floor.slots} period={state.period} metric={metric} type={type} data={data} />
+          <LeastUsedCard slots={floor.slots} period={state.period} metric={metric} type={type} data={data} />
         </div>
       )}
 
