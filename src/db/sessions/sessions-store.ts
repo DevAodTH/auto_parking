@@ -55,7 +55,9 @@ export function getFreshStoredSessions(): readonly Session[] {
 
 export function ensureCustomerSession(sessionId: string): Session {
   // คืน runtime ที่มีอยู่ก่อน; ป้องกันเพิ่ม seed ซ้ำเมื่อหลาย flow อ้าง session เดียวกัน
-  const existing = store.get().find((session) => session.id === sessionId);
+  // อ่านจาก storage ล่าสุดก่อนเขียนทุกครั้ง เพื่อไม่ทับสิ่งที่อีกแท็บเพิ่งบันทึก (event ของอีกแท็บมาช้ากว่า)
+  const stored = store.getFresh();
+  const existing = stored.find((session) => session.id === sessionId);
   if (existing) return existing;
 
   const seededSession = getCustomerSessions().find(
@@ -65,7 +67,7 @@ export function ensureCustomerSession(sessionId: string): Session {
     throw new Error(`Parking session ${sessionId} does not exist`);
   }
 
-  const next = [...store.get(), seededSession];
+  const next = [...stored, seededSession];
   if (!isStoredSessionList(next)) throw new Error("Cannot save an invalid parking session");
   store.set(next);
   return seededSession;
@@ -87,7 +89,8 @@ export function useRuntimeSessions(): readonly Session[] {
 export function createSession(input: Omit<Session, "id">): Session {
   // ID สุ่มถูกสร้างใน store action (ไม่ใช่ระหว่าง React render)
   const session: Session = Object.freeze({ ...input, id: newSessionId() });
-  const next = [...store.get(), session];
+  // อ่านจาก storage ล่าสุดก่อนเขียน เพื่อไม่ทับรถที่อีกแท็บเพิ่งบันทึก
+  const next = [...store.getFresh(), session];
   if (!isStoredSessionList(next)) throw new Error("Cannot create an invalid parking session");
   if (session.demoParking) {
     if (!store.setPersisted(next)) throw new Error("บันทึก Session ลง Browser Storage ไม่สำเร็จ");
@@ -99,7 +102,7 @@ export function updateSession(
   sessionId: string,
   changes: Partial<Omit<Session, "id">>,
 ): Session {
-  const sessions = store.get();
+  const sessions = store.getFresh(); // ล่าสุดจาก storage: ไม่ทับสิ่งที่อีกแท็บเพิ่งบันทึก
   const index = sessions.findIndex((session) => session.id === sessionId);
   if (index < 0) throw new Error(`Parking session ${sessionId} does not exist`);
 

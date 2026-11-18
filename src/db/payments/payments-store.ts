@@ -133,9 +133,11 @@ export function recordMockPayment(input: {
   // ใช้เวลาที่ caller ส่งมาเพื่อทดสอบ/ทำรายการย้อนหลังได้ มิฉะนั้นใช้เวลาปัจจุบัน
   const paidAt = input.paidAt ?? new Date();
   // รับ reference จาก flow เดิมได้ หรือสร้างเลขใหม่จากรายการใน store
-  const ref = input.reference ?? nextPaymentReference(paidAt, store.get());
+  // อ่านรายการล่าสุดจาก storage ก่อน (อีกแท็บอาจเพิ่งบันทึก) เพื่อไม่ซ้ำเลขอ้างอิงและไม่ทับรายการของแท็บอื่น
+  const stored = store.getFresh();
+  const ref = input.reference ?? nextPaymentReference(paidAt, stored);
   // การเรียกซ้ำด้วย reference เดิมต้อง idempotent เพื่อกันบันทึกธุรกรรมซ้ำ
-  const existing = store.get().find((payment) => payment.ref === ref);
+  const existing = stored.find((payment) => payment.ref === ref);
   if (existing) return existing;
 
   // ตรวจว่ารถพร้อมอยู่ใน runtime session ก่อนอัปเดตยอดสะสม
@@ -150,7 +152,7 @@ export function recordMockPayment(input: {
     paidAt: `${paidAt.getFullYear()}-${String(paidAt.getMonth() + 1).padStart(2, "0")}-${String(paidAt.getDate()).padStart(2, "0")} ${String(paidAt.getHours()).padStart(2, "0")}:${String(paidAt.getMinutes()).padStart(2, "0")}`,
   });
   // วางธุรกรรมล่าสุดไว้ต้นรายการเพื่อให้หน้าที่อ่านข้อมูลแสดงรายการใหม่ก่อน
-  const next = [payment, ...store.get()];
+  const next = [payment, ...store.getFresh()];
   // ตรวจก่อนแตะ session: รายการ seed ของ Customer อ้าง session ใน customer seed ซึ่งไม่อยู่ใน store sessions
   // จึงต้องใช้ชุด session เดียวกับตัวตรวจของ store (customer seed + runtime) ไม่เช่นนั้นจ่ายเงินไม่ได้เลย
   if (!isPaymentList(next, [...getCustomerSessions(), ...getStoredSessions()])) {

@@ -155,6 +155,7 @@ export const AUDIT_MAX_STORED = 1_000;
 /** Prepend an entry to the audit log (keeping the newest AUDIT_MAX_STORED). Call only from event handlers. */
 export function audit(entry: Omit<AuditEntry, "id" | "time">, now: Date = new Date()): AuditEntry {
   const full: AuditEntry = Object.freeze({ ...entry, id: newId(), time: formatTime(now) });
-  store.set([full, ...store.get()].slice(0, AUDIT_MAX_STORED));
+  // อ่านจาก storage ล่าสุดก่อนเขียน เพื่อไม่ทับรายการที่อีกแท็บเพิ่งบันทึก
+  store.set([full, ...store.getFresh()].slice(0, AUDIT_MAX_STORED));
   return full;
 }
