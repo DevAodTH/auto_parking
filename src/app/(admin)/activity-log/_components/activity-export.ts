@@ -1,3 +1,4 @@
+import { SEED_NOW } from "@/db/clock/demo-clock";
 import type { Session } from "@/db/sessions/sessions";
 
 import { formatStay, stayMinutes } from "./activity-stats";
@@ -18,7 +19,7 @@ export const EXPORT_HEADERS = [
 export type ExportRow = Record<(typeof EXPORT_HEADERS)[number], string | number>;
 
 // Values that have not happened yet are written as words, never "-" (AGENTS §3).
-export function exportRows(rows: readonly Session[]): ExportRow[] {
+export function exportRows(rows: readonly Session[], now: string = SEED_NOW): ExportRow[] {
   return rows.map((s) => ({
     เวลาเข้า: s.entryAt,
     เวลาออก: s.exitAt ?? "ยังไม่ออก",
@@ -26,7 +27,7 @@ export function exportRows(rows: readonly Session[]): ExportRow[] {
     จังหวัด: s.province,
     ประเภทรถ: s.vehicleType ?? "",
     ช่องจอด: s.slot ?? "",
-    ระยะเวลา: formatStay(stayMinutes(s)),
+    ระยะเวลา: formatStay(stayMinutes(s, now)),
     "ค่าจอด (บาท)": s.fee ?? "ยังไม่ชำระ",
     สถานะ: s.exitAt === null ? "จอดอยู่" : "ออกแล้ว",
   }));

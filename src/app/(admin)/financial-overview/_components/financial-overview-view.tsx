@@ -35,7 +35,7 @@ import { SegmentedControl } from "@/components/tailgrids/core/segmented-control"
 import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportFinancialInfo } from "@/db/audit/audit-actions";
-import { getCustomerSessions } from "@/db/customer/customer";
+import { useDemoNow } from "@/db/clock/use-demo-now";
 import { usePayments } from "@/db/payments/payments-store";
 import {
   FINANCIAL_SLOT_TYPES,
@@ -44,15 +44,14 @@ import {
   type FinancialSlotType,
 } from "@/db/reports/reports";
 import { useParkingLayout } from "@/db/floors/parking-layout-store";
-import { useSessions } from "@/db/sessions/sessions-store";
-import type { Session } from "@/db/sessions/session-schema";
+import { useAllSessions } from "@/db/sessions/all-sessions";
 import { useSlotTypes } from "@/db/slot-types/slot-types-store";
 import { cn } from "@/utils/cn";
 import { formatBaht, formatInt } from "@/utils/format";
 
 import { BreakdownList, type BreakdownRow } from "./breakdown-card";
 import { downloadFinancialXlsx, exportFileName } from "./financial-export";
-import { buildFinancialData } from "./financial-live-data";
+import { buildFinancialData, emptyDayFinancial } from "./financial-live-data";
 import { paymentRows } from "./payment-rows";
 import { PaymentsTable } from "./payments-table";
 import {
@@ -86,13 +85,13 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   const slotTypes = useSlotTypes();
   const buildings = useParkingLayout();
   const paymentsData = usePayments();
-  const storedSessions = useSessions();
+  const sessionList = useAllSessions();
+  const today = useDemoNow().slice(0, 10);
   const [state, setState] = useState<{ view: View; period: FinancialPeriod }>(() => ({
     view: initialView,
     period: resolvePeriod(initialView, initialKey),
   }));
   const { view, period } = state;
-  const sessionList: readonly Session[] = [...getCustomerSessions(), ...storedSessions];
   const paymentList = paymentRows(period, slotTypes, buildings, paymentsData, sessionList);
 
   const [exportToast, setExportToast] = useState({ open: false, done: false, description: "" });
@@ -107,12 +106,13 @@ export function FinancialOverviewView({ initialView, initialKey }: { initialView
   };
   const changeView = (nextView: View) => go(nextView, resolvePeriod(nextView, periodKey(period)));
 
-  const list = periodsOf(view);
+  const list = periodsOf(view, today);
   const index = list.findIndex((p) => periodKey(p) === periodKey(period));
   const older = list[index + 1];
   const newer = index > 0 ? list[index - 1] : undefined;
 
-  const seedData = getFinancial(period);
+  // A day after the seed days (today) has no Figma frame: it starts from zero and fills from the payments.
+  const seedData = getFinancial(period) ?? (period.kind === "day" ? emptyDayFinancial(period) : null);
   if (!seedData) return null;
   const data = buildFinancialData(seedData, period, view, paymentsData, sessionList, buildings);
   const { kpis } = data;

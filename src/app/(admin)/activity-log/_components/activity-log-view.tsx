@@ -28,13 +28,14 @@ import { Toast } from "@/components/tailgrids/core/toast";
 import { audit } from "@/db/audit/audit";
 import { exportActivityInfo } from "@/db/audit/audit-actions";
 import { ACTIVITY_VEHICLE_TYPES } from "@/db/reports/reports";
-import { getSessions, type Session } from "@/db/sessions/sessions";
+import { useDemoNow } from "@/db/clock/use-demo-now";
+import { useAllSessions } from "@/db/sessions/all-sessions";
+import type { Session } from "@/db/sessions/sessions";
 import { cn } from "@/utils/cn";
 
 import {
   DEFAULT_CRITERIA,
   PAGE_SIZE,
-  REFERENCE_NOW,
   TYPE_ID,
   TYPE_META,
   filterSessions,
@@ -47,6 +48,7 @@ import {
   sortSessions,
   stayMinutes,
   toQuery,
+  todayCriteria,
   totalRows,
   type Criteria,
 } from "./activity-stats";
@@ -129,7 +131,8 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
   const exportingRef = useRef(false);
   const [exportToast, setExportToast] = useState({ open: false, done: false, description: "" });
 
-  const filtered = filterSessions(getSessions(), criteria);
+  const now = useDemoNow();
+  const filtered = filterSessions(useAllSessions(), criteria);
   const summary = getSummary(filtered, criteria);
   const total = totalRows(filtered, criteria, summary);
   const rows = sortSessions(filtered, order);
@@ -153,6 +156,12 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
     go(DEFAULT_CRITERIA);
   };
 
+  const showToday = () => {
+    const c = todayCriteria(now.slice(0, 10));
+    setDraft(c);
+    go(c);
+  };
+
   const range: DateRange = { start: parseDate(draft.from), end: parseDate(draft.to) };
   const applyRange = (r: DateRange) => {
     setDraft({ ...draft, from: r.start.toString(), to: r.end.toString() });
@@ -174,7 +183,7 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
         setExportToast((t) => ({ ...t, open: false }));
         return;
       }
-      await downloadActivityXlsx(exportRows(snapshot), fileName);
+      await downloadActivityXlsx(exportRows(snapshot, now), fileName);
       audit({
         actor: info.actor,
         role: info.role,
@@ -201,7 +210,7 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
   };
 
   const { kpis } = summary;
-  const reference = parseDate(REFERENCE_NOW.slice(0, 10));
+  const reference = parseDate(now.slice(0, 10));
   const today = new CalendarDate(reference.year, reference.month, reference.day);
 
   return (
@@ -287,7 +296,10 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
               aria-label="ทะเบียน"
             />
           </Field>
-          <Button variant="ghost" onClick={clear} className="ml-auto">
+          <Button variant="ghost" onClick={showToday} className="ml-auto">
+            วันนี้
+          </Button>
+          <Button variant="ghost" onClick={clear}>
             ล้างตัวกรอง
           </Button>
           <Button type="submit" icon={Search}>
@@ -297,7 +309,7 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
         <div className="flex items-baseline gap-3 border-t border-line px-5 py-3 text-body">
           <span className="font-semibold text-fg tabular-nums">{formatInt(total)} รายการ</span>
           <span className="text-fg-2 tabular-nums">{periodText}</span>
-          <span className="text-label text-fg-3">ค่าตั้งต้น: 7 วันล่าสุด</span>
+          <span className="text-label text-fg-3">ค่าตั้งต้น: 7 วันของข้อมูลตั้งต้น · กดปุ่มวันนี้เพื่อดูรถที่เพิ่งเข้า</span>
         </div>
       </section>
 
@@ -432,7 +444,7 @@ export function ActivityLogView({ criteria, page }: { criteria: Criteria; page: 
                     )}
                   </td>
                   <td className={cn(TD, "text-body text-fg tabular-nums")}>{s.slot}</td>
-                  <td className={cn(TD, "text-body text-fg tabular-nums")}>{formatStay(stayMinutes(s))}</td>
+                  <td className={cn(TD, "text-body text-fg tabular-nums")}>{formatStay(stayMinutes(s, now))}</td>
                   <td className={cn(TD, "text-right tabular-nums")}>
                     {s.fee === null ? (
                       <span className="text-label text-fg-3">ยังไม่ชำระ</span>

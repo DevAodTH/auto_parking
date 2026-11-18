@@ -3,7 +3,7 @@ import { loadSessions, type Session } from "@/db/sessions/session-schema";
 
 /**
  * Seed เฉพาะ flow Customer Pay ตามข้อมูลทดสอบใน README §8 / Figma 17
- * แยกจาก sessions.json เพื่อให้ทดสอบทะเบียนซ้ำต่างจังหวัดและไม่เปิดเผยรายการรถใน Admin
+ * แยกจาก sessions.json เพื่อให้ทดสอบทะเบียนซ้ำต่างจังหวัด · หน้า Admin รวมรายการนี้ผ่าน useAllSessions() (PM อนุมัติ 18 พ.ย. 2026)
  * customer-store.ts จะรวม seed นี้กับ runtime session ก่อนใช้ค้นหรือเปิด checkout
  */
 // Customer Pay มี seed แยกจาก session ฝั่ง Admin เพื่อใช้จำลองข้อมูลรถที่ลูกค้าค้นหา
