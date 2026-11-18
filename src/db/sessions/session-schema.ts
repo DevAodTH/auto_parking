@@ -11,7 +11,6 @@ export const VEHICLE_TYPES = [
   "Pickup",
   "Hatchback",
   "Van / MPV",
-  "รถไฟฟ้า",
 ] as const;
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
 

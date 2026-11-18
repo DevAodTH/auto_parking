@@ -194,7 +194,7 @@ export function compareData(
 
   const entries = zeros();
   const revenue = zeros();
-  const stays: Record<ActivityVehicleType, number[]> = { sedan: [], suv: [], pickup: [], hatchback: [], van: [], ev: [] };
+  const stays: Record<ActivityVehicleType, number[]> = { sedan: [], suv: [], pickup: [], hatchback: [], van: [] };
   const dayStays = new Map<string, number[]>();
   for (const s of typed) {
     const id = TYPE_ID[s.vehicleType as keyof typeof TYPE_ID];

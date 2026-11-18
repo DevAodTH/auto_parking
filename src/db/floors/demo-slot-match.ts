@@ -5,7 +5,6 @@ import type { VehicleType } from "@/db/sessions/session-schema";
  * Accessible, VIP and motorcycle slots are never used. An empty or exhausted list means "full".
  */
 export function slotTypePreference(vehicleType: VehicleType): readonly string[] {
-  if (vehicleType === "รถไฟฟ้า") return ["ev", "car"];
   if (vehicleType === "Van / MPV") return ["van", "car"];
   return ["car"];
 }

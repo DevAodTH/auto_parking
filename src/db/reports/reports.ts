@@ -3,7 +3,7 @@
 // The numbers themselves are computed from the sessions (activity-stats.ts, dashboard-stats.ts).
 // ---------------------------------------------------------------------------
 
-export const ACTIVITY_VEHICLE_TYPES = ["sedan", "suv", "pickup", "hatchback", "van", "ev"] as const;
+export const ACTIVITY_VEHICLE_TYPES = ["sedan", "suv", "pickup", "hatchback", "van"] as const;
 export type ActivityVehicleType = (typeof ACTIVITY_VEHICLE_TYPES)[number];
 export const ACTIVITY_DAYS = ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."] as const;
 
