@@ -118,12 +118,36 @@ export function getLatestParkingLayout(): readonly Building[] {
   return getParkingLayout();
 }
 
+type ClaimSpot = { buildingId: string; floorId: string; slotId: string };
+
+/**
+ * A slot that holds a parked car (it carries a `demoClaimId`) must stay on its floor until the car leaves.
+ * Renaming keeps the claim, and releasing it on exit leaves the slot itself in place, so both stay allowed.
+ */
+function claimedSlotError(before: readonly Building[], after: readonly Building[]): string | null {
+  const claims = new Map<string, ClaimSpot>();
+  const slotsAfter = new Set<string>();
+  for (const building of after) for (const floor of building.floors) for (const slot of floor.slots) {
+    slotsAfter.add(`${building.id}/${floor.id}/${slot.id}`);
+    if (slot.demoClaimId) claims.set(slot.demoClaimId, { buildingId: building.id, floorId: floor.id, slotId: slot.id });
+  }
+  for (const building of before) for (const floor of building.floors) for (const slot of floor.slots) {
+    if (!slot.demoClaimId) continue;
+    const moved = claims.get(slot.demoClaimId);
+    const stillThere = moved ? moved.buildingId === building.id && moved.floorId === floor.id : slotsAfter.has(`${building.id}/${floor.id}/${slot.id}`);
+    if (!stillThere) return `ช่อง ${slot.id} (ชั้น ${floor.name}) มีรถจอดอยู่ ลบหรือย้ายไม่ได้จนกว่ารถจะออก`;
+  }
+  return null;
+}
+
 export const PARKING_SAVE_ERROR = "ไม่สามารถบันทึกผังลง Browser Storage ได้ กรุณาตรวจสอบพื้นที่หรือสิทธิ์การจัดเก็บข้อมูล";
 export function parkingLayoutChangeError(before: readonly Building[], after: readonly Building[], restoredDefaults?: readonly Building[]): string | null {
   if (!isParkingLayout(after)) return "ข้อมูลผังไม่ถูกต้อง กรุณาตรวจสอบขนาด พื้นที่ และเลขช่องจอด";
   for (const building of after) for (const floor of building.floors) {
     if (new Set(floor.slots.map((slot) => slot.id.toUpperCase())).size !== floor.slots.length) return `เลขช่องจอดซ้ำในชั้น ${floor.name}`;
   }
+  const claimError = claimedSlotError(before, after);
+  if (claimError) return claimError;
   if (slotTypeBuildingViolation(after, getStoredSlotTypes(), getParkingLotTypes())) return SLOT_TYPE_BUILDING_ERROR;
   const limit = capacityViolation(before, after, getStoredSettings().totalSlotsByType, restoredDefaults);
   if (limit) return `จำนวนช่องจอดประเภทนี้ถึงขีดจำกัดแล้ว (${limit.building}: ${limit.requested} / ${limit.limit} ช่อง)`;
