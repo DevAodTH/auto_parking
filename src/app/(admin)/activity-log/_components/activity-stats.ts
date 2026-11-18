@@ -6,11 +6,14 @@ import {
   type ActivityVehicleType,
 } from "@/db/reports/reports";
 import { SEED_NOW } from "@/db/clock/demo-clock";
+import { shiftDate, type LiveDelta } from "@/db/reports/live";
+import type { Payment } from "@/db/payments/payments";
 import type { Session, VehicleType } from "@/db/sessions/sessions";
 
 // Everything the Activity Log page shows is derived here, so the view only draws.
-// The default criteria (11–17 Oct, the Figma 14 frame) read the pre-aggregated seed in reports/activity.json;
-// any other criteria are computed from the sessions seed.
+// The default criteria (the 7 days that end today; the Figma 14 frame is the same 7 days ending 16 Nov) read the
+// pre-aggregated seed in reports/activity.json plus the live cars (applyActivityDelta);
+// any other criteria are computed from the sessions (the seed and the live ones).
 
 export const PAGE_SIZE = 10;
 
@@ -32,25 +35,27 @@ const SEED = getActivity();
 if (!SEED) throw new Error("activity.json has no default period");
 const SEED_DATA: ActivityData = SEED;
 
-export const DEFAULT_CRITERIA: Criteria = {
-  from: SEED_DATA.period.from,
-  to: SEED_DATA.period.to,
+/** The day the stored activity data ends; the page moves the stored data forward so this day is the real today. */
+const SEED_END = SEED_DATA.period.to;
+const DAY_COUNT = 7;
+
+/** The default filter: the last 7 days, ending today. On the stored day it is the stored 10–16 Nov range. */
+export const defaultCriteria = (today: string): Criteria => ({
+  from: shiftDate(today, 1 - DAY_COUNT),
+  to: today,
   fromTime: "00:00",
   toTime: "23:59",
   type: "all",
   q: "",
+});
+
+/** One day: the demo's real "today" (cars made at /kiosk/demo are dated now, not on the seed day). */
+export const todayCriteria = (today: string): Criteria => ({ ...defaultCriteria(today), from: today, to: today });
+
+export const isDefaultCriteria = (c: Criteria, today: string) => {
+  const d = defaultCriteria(today);
+  return c.from === d.from && c.to === d.to && c.fromTime === d.fromTime && c.toTime === d.toTime && c.type === "all" && c.q === "";
 };
-
-/** The default filter moved to one day: the demo's real "today" (cars made at /kiosk/demo are dated now, not on the seed day). */
-export const todayCriteria = (today: string): Criteria => ({ ...DEFAULT_CRITERIA, from: today, to: today });
-
-export const isDefaultCriteria = (c: Criteria) =>
-  c.from === DEFAULT_CRITERIA.from &&
-  c.to === DEFAULT_CRITERIA.to &&
-  c.fromTime === DEFAULT_CRITERIA.fromTime &&
-  c.toTime === DEFAULT_CRITERIA.toTime &&
-  c.type === "all" &&
-  c.q === "";
 
 // ---------------------------------------------------------------------------
 // URL <-> criteria (filters and page live in the URL: ?from=&to=&fromTime=&toTime=&type=&q=&page=)
@@ -64,17 +69,18 @@ const isDate = (v: string | undefined): v is string =>
   v !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 const isTime = (v: string | undefined): v is string => v !== undefined && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
-export function parseCriteria(params: Params): Criteria {
+export function parseCriteria(params: Params, today: string): Criteria {
+  const fallback = defaultCriteria(today);
   const from = first(params.from);
   const to = first(params.to);
   const fromTime = first(params.fromTime);
   const toTime = first(params.toTime);
   const type = first(params.type);
   let c: Criteria = {
-    from: isDate(from) ? from : DEFAULT_CRITERIA.from,
-    to: isDate(to) ? to : DEFAULT_CRITERIA.to,
-    fromTime: isTime(fromTime) ? fromTime : DEFAULT_CRITERIA.fromTime,
-    toTime: isTime(toTime) ? toTime : DEFAULT_CRITERIA.toTime,
+    from: isDate(from) ? from : fallback.from,
+    to: isDate(to) ? to : fallback.to,
+    fromTime: isTime(fromTime) ? fromTime : fallback.fromTime,
+    toTime: isTime(toTime) ? toTime : fallback.toTime,
     type: ACTIVITY_VEHICLE_TYPES.includes(type as ActivityVehicleType) ? (type as ActivityVehicleType) : "all",
     q: (first(params.q) ?? "").trim().slice(0, 20),
   };
@@ -89,10 +95,11 @@ export function parsePage(params: Params): number {
 }
 
 /** "" for the defaults, otherwise "?from=…" with only the values that differ. */
-export function toQuery(c: Criteria, page = 1): string {
+export function toQuery(c: Criteria, page: number, today: string): string {
   const p = new URLSearchParams();
+  const fallback = defaultCriteria(today);
   (["from", "to", "fromTime", "toTime"] as const).forEach((k) => {
-    if (c[k] !== DEFAULT_CRITERIA[k]) p.set(k, c[k]);
+    if (c[k] !== fallback[k]) p.set(k, c[k]);
   });
   if (c.type !== "all") p.set("type", c.type);
   if (c.q) p.set("q", c.q);
@@ -244,9 +251,90 @@ function computeSummary(rows: readonly Session[], c: Criteria): Summary {
   };
 }
 
-/** The seed for the default criteria (so the page matches Figma exactly); computed from the sessions otherwise. */
-export function getSummary(rows: readonly Session[], c: Criteria): Summary {
-  return isDefaultCriteria(c) ? SEED_DATA : computeSummary(rows, c);
+/** The stored data plus the live cars for the default criteria (so the page matches Figma at the start); computed from the sessions otherwise. */
+export function getSummary(rows: readonly Session[], c: Criteria, live: LiveDelta, today: string): Summary {
+  return isDefaultCriteria(c, today) ? applyActivityDelta(SEED_DATA, live, today) : computeSummary(rows, c);
+}
+
+/**
+ * The stored 7-day data moved forward so its last day is `today`, plus the live cars that entered in those 7 days.
+ * A live car is counted like a row of the table: by its entry day. The average stays are weighted by the stored
+ * counts (the stored per-type count of exited cars is not known, so its vehicle count stands for it).
+ * With no live car the result is the stored data (only the dates of the daily bars move).
+ */
+export function applyActivityDelta(base: ActivityData, live: LiveDelta, today: string): Summary {
+  const shift = dayOf(today) - dayOf(SEED_END);
+  const from = shiftDate(today, 1 - DAY_COUNT);
+  const rows = live.sessions.filter((s) => s.entryAt.slice(0, 10) >= from && s.entryAt.slice(0, 10) <= today);
+  const dailyByType = base.dailyByType.map((d) => ({ ...d, date: shiftDate(d.date, shift) }));
+  const { kpis, types, total, heatGrid, hourlyByType } = base;
+  if (rows.length === 0) return { kpis, types, total, heatGrid, hourlyByType, dailyByType };
+
+  const exited = rows.filter((s) => s.exitAt !== null);
+  const stayOf = (list: readonly Session[]) => list.reduce((sum, s) => sum + stayMinutes(s), 0);
+  const weighted = (avg: number, count: number, extra: readonly Session[]) =>
+    count + extra.length === 0 ? 0 : Math.round((avg * count + stayOf(extra)) / (count + extra.length));
+
+  const typed = rows.filter((s) => s.vehicleType !== null);
+  const perType = new Map(ACTIVITY_VEHICLE_TYPES.map((id) => [id, typed.filter((s) => TYPE_ID[s.vehicleType as VehicleType] === id)]));
+  const totalVehicles = total.vehicles + typed.length;
+
+  const values = heatGrid.values.map((row) => [...row]);
+  rows.forEach((s) => (values[weekdayIndex(s.entryAt.slice(0, 10))][Number(s.entryAt.slice(11, 13))] += 1));
+  const hourly = hourlyByType.map((h) => ({ ...h }));
+  const daily = dailyByType.map((d) => ({ ...d }));
+  typed.forEach((s) => {
+    const id = TYPE_ID[s.vehicleType as VehicleType];
+    hourly[Number(s.entryAt.slice(11, 13))][id] += 1;
+    const day = daily.find((d) => d.date === s.entryAt.slice(0, 10));
+    if (day) day[id] += 1;
+  });
+
+  const entries = kpis.entries + rows.length;
+  return {
+    kpis: {
+      entries,
+      entriesPerDay: Math.round(entries / DAY_COUNT),
+      exits: kpis.exits + exited.length,
+      parkedNow: kpis.parkedNow + rows.length - exited.length,
+      avgStayMin: weighted(kpis.avgStayMin, kpis.avgStayBasis, exited),
+      avgStayBasis: kpis.avgStayBasis + exited.length,
+      rows: kpis.rows + rows.length,
+    },
+    types: types.map((t) => {
+      const mine = perType.get(t.id) ?? [];
+      const vehicles = t.vehicles + mine.length;
+      return {
+        ...t,
+        vehicles,
+        sharePct: totalVehicles === 0 ? 0 : Math.round((vehicles / totalVehicles) * 1000) / 10,
+        avgStayMin: weighted(t.avgStayMin, t.vehicles, mine.filter((s) => s.exitAt !== null)),
+      };
+    }),
+    total: {
+      vehicles: totalVehicles,
+      sharePct: totalVehicles === 0 ? 0 : 100,
+      avgStayMin: weighted(total.avgStayMin, total.vehicles, typed.filter((s) => s.exitAt !== null)),
+    },
+    heatGrid: { ...heatGrid, values },
+    hourlyByType: hourly,
+    dailyByType: daily,
+  };
+}
+
+/** Money of the live payments inside the 7 days that end today, by the type of the car that paid (the compare card's revenue). */
+export function liveRevenueByType(live: LiveDelta, sessions: readonly Session[], today: string): Partial<Record<ActivityVehicleType, number>> {
+  const from = shiftDate(today, 1 - DAY_COUNT);
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const out: Partial<Record<ActivityVehicleType, number>> = {};
+  live.payments.forEach((p: Payment) => {
+    const day = p.paidAt.slice(0, 10);
+    const type = byId.get(p.sessionId)?.vehicleType;
+    if (day < from || day > today || !type) return;
+    const id = TYPE_ID[type];
+    out[id] = (out[id] ?? 0) + p.amount;
+  });
+  return out;
 }
 
 /** The busiest cell of the grid; the first one wins a tie. */
@@ -267,5 +355,5 @@ export function axisTicks(max: number): number[] {
 }
 
 /** The "1,395 รายการ" of the result bar and table footer: the seed count for the default criteria, the real count otherwise. */
-export const totalRows = (rows: readonly Session[], c: Criteria, summary: Summary) =>
-  isDefaultCriteria(c) ? summary.kpis.rows : rows.length;
+export const totalRows = (rows: readonly Session[], c: Criteria, summary: Summary, today: string) =>
+  isDefaultCriteria(c, today) ? summary.kpis.rows : rows.length;
