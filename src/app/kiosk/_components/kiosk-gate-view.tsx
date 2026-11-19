@@ -13,7 +13,9 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { audit } from "@/db/audit/audit";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { useSessions } from "@/db/sessions/sessions-store";
+import { settingsForSession } from "@/db/settings/session-rate";
 import {
   getSessionPaymentStatus,
   type Payment,
@@ -148,6 +150,7 @@ export function KioskGateView({
   // settings เป็นกติกาค่าจอด; sessions รวม customer seed กับ runtime store; payments รวม seed/runtime
   const settings = useSettings();
   const sessions = useSessions();
+  const buildings = useParkingLayout();
   const payments = usePayments();
   // ID ที่เลือกใน select; ว่างหมายถึงให้ใช้ parked session ตัวแรกเป็นค่าเริ่มต้น
   const [selectedSessionId, setSelectedSessionId] = useState("");
@@ -214,7 +217,7 @@ export function KioskGateView({
       ? calculateExitAmount(
           selectedSession,
           payments,
-          settings,
+          settingsForSession(settings, selectedSession, buildings),
           parsedEntryTime,
           parsedExitTime,
         )
