@@ -13,7 +13,9 @@ import { useRouter } from "next/navigation";
 import { siteConfig } from "@/config/site";
 import { getBanks } from "@/db/banks/banks";
 import { openBankApp } from "@/db/payments/payments";
+import { useParkingLayout } from "@/db/floors/parking-layout-store";
 import { recordMockPayment, usePayments } from "@/db/payments/payments-store";
+import { rateForSession } from "@/db/settings/session-rate";
 import { calculateParkingCharge, useSettings } from "@/db/settings/settings";
 import type { Session } from "@/db/sessions/sessions";
 import {
@@ -70,6 +72,8 @@ export function PayCheckoutView({
 
   // Settings เป็นแหล่งอัตราค่าจอด/ชั่วโมงฟรี/เวลาผ่อนผันที่ใช้คำนวณยอดด้านล่าง
   const settings = useSettings();
+  // ราคาต่อชั่วโมงของอาคารที่รถจอด (Settings → ค่าจอด); อาคารที่ไม่มีราคาเฉพาะใช้ราคาตั้งต้น
+  const buildings = useParkingLayout();
   // เวลาจาก hook เป็น null ระหว่างรอ client พร้อม เพื่อเลี่ยงผลคำนวณคนละเวลาระหว่าง server/client
   const { now: currentTime } = useCurrentDateTime();
   // รายการธนาคารเป็น seed คงที่; ตัวเลือกที่แสดงและ mock handoff อ้าง ID จากชุดนี้
@@ -98,7 +102,7 @@ export function PayCheckoutView({
   const currentPayment = payments.find((payment) => payment.ref === reference);
   // รวมเวลาเข้า ระยะเวลาจอด และชั่วโมงคิดเงินตาม Settings
   const parking = getParkingTime(session, settings.freeParkingHours, currentTime);
-  const pricePerHour = settings.pricePerHour;
+  const pricePerHour = rateForSession(session, settings, buildings);
   // ยอดก่อนจ่าย = ชั่วโมงที่คิดเงิน × ราคาต่อชั่วโมง
   const amount = parking.billedHours * pricePerHour;
   // paidAt คือเวลาชำระรอบก่อนจาก URL; ใช้คิดยอดรอบใหม่หลังออกเกินเวลา
