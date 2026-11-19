@@ -112,6 +112,14 @@
     "paidAt": "2026-11-16 20:17"
   },
   {
+    "ref": "PAY-20261116-0067",
+    "sessionId": "sess_019",
+    "amount": 40,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 20:18"
+  },
+  {
     "ref": "PAY-20261116-0013",
     "sessionId": "sess_customer_016",
     "amount": 20,
@@ -123,6 +131,14 @@
     "ref": "PAY-20261116-0014",
     "sessionId": "sess_005",
     "amount": 160,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 20:23"
+  },
+  {
+    "ref": "PAY-20261116-0069",
+    "sessionId": "sess_024",
+    "amount": 40,
     "method": "qr",
     "bank": null,
     "paidAt": "2026-11-16 20:23"
@@ -224,6 +240,14 @@
     "paidAt": "2026-11-16 21:06"
   },
   {
+    "ref": "PAY-20261116-0068",
+    "sessionId": "sess_020",
+    "amount": 60,
+    "method": "bank",
+    "bank": "SCB",
+    "paidAt": "2026-11-16 21:06"
+  },
+  {
     "ref": "PAY-20261116-0031",
     "sessionId": "sess_003",
     "amount": 140,
@@ -235,6 +259,14 @@
     "ref": "PAY-20261116-0032",
     "sessionId": "sess_021",
     "amount": 60,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 21:19"
+  },
+  {
+    "ref": "PAY-20261116-0073",
+    "sessionId": "sess_032",
+    "amount": 40,
     "method": "qr",
     "bank": null,
     "paidAt": "2026-11-16 21:19"
@@ -262,6 +294,14 @@
     "method": "qr",
     "bank": null,
     "paidAt": "2026-11-16 21:23"
+  },
+  {
+    "ref": "PAY-20261116-0071",
+    "sessionId": "sess_028",
+    "amount": 40,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 21:29"
   },
   {
     "ref": "PAY-20261116-0038",
@@ -312,12 +352,44 @@
     "paidAt": "2026-11-16 21:48"
   },
   {
+    "ref": "PAY-20261116-0076",
+    "sessionId": "sess_036",
+    "amount": 40,
+    "method": "bank",
+    "bank": "KTB",
+    "paidAt": "2026-11-16 21:49"
+  },
+  {
+    "ref": "PAY-20261116-0074",
+    "sessionId": "sess_033",
+    "amount": 60,
+    "method": "bank",
+    "bank": "SCB",
+    "paidAt": "2026-11-16 21:55"
+  },
+  {
     "ref": "PAY-20261116-0047",
     "sessionId": "sess_customer_017",
     "amount": 40,
     "method": "bank",
     "bank": "TTB",
     "paidAt": "2026-11-16 22:00"
+  },
+  {
+    "ref": "PAY-20261116-0078",
+    "sessionId": "sess_043",
+    "amount": 40,
+    "method": "bank",
+    "bank": "TTB",
+    "paidAt": "2026-11-16 22:04"
+  },
+  {
+    "ref": "PAY-20261116-0070",
+    "sessionId": "sess_025",
+    "amount": 80,
+    "method": "bank",
+    "bank": "KTB",
+    "paidAt": "2026-11-16 22:09"
   },
   {
     "ref": "PAY-20261116-0049",
@@ -334,6 +406,14 @@
     "method": "qr",
     "bank": null,
     "paidAt": "2026-11-16 22:19"
+  },
+  {
+    "ref": "PAY-20261116-0072",
+    "sessionId": "sess_031",
+    "amount": 60,
+    "method": "bank",
+    "bank": "TTB",
+    "paidAt": "2026-11-16 22:25"
   },
   {
     "ref": "PAY-20261116-0053",
@@ -376,12 +456,28 @@
     "paidAt": "2026-11-16 22:49"
   },
   {
+    "ref": "PAY-20261116-0079",
+    "sessionId": "sess_046",
+    "amount": 40,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 22:50"
+  },
+  {
     "ref": "PAY-20261116-0060",
     "sessionId": "sess_customer_007",
     "amount": 40,
     "method": "qr",
     "bank": null,
     "paidAt": "2026-11-16 22:52"
+  },
+  {
+    "ref": "PAY-20261116-0081",
+    "sessionId": "sess_048",
+    "amount": 40,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 22:54"
   },
   {
     "ref": "PAY-20261116-0061",
@@ -398,6 +494,30 @@
     "method": "qr",
     "bank": null,
     "paidAt": "2026-11-16 22:57"
+  },
+  {
+    "ref": "PAY-20261116-0077",
+    "sessionId": "sess_041",
+    "amount": 60,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 22:59"
+  },
+  {
+    "ref": "PAY-20261116-0075",
+    "sessionId": "sess_034",
+    "amount": 80,
+    "method": "qr",
+    "bank": null,
+    "paidAt": "2026-11-16 23:12"
+  },
+  {
+    "ref": "PAY-20261116-0080",
+    "sessionId": "sess_047",
+    "amount": 60,
+    "method": "bank",
+    "bank": "SCB",
+    "paidAt": "2026-11-16 23:45"
   },
   {
     "ref": "PAY-20261116-0066",
