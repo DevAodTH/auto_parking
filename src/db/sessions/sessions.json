@@ -259,11 +259,11 @@
     "floor": "b1",
     "slot": "A-03",
     "entryAt": "2026-11-16 18:46",
-    "exitAt": null,
+    "exitAt": "2026-11-16 20:21",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 1"
   },
   {
     "id": "sess_020",
@@ -273,11 +273,11 @@
     "floor": "b1",
     "slot": "B-13",
     "entryAt": "2026-11-16 18:54",
-    "exitAt": null,
+    "exitAt": "2026-11-16 21:14",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 60,
+    "exitGate": "ประตู 2"
   },
   {
     "id": "sess_021",
@@ -329,11 +329,11 @@
     "floor": "b1",
     "slot": "D-02",
     "entryAt": "2026-11-16 19:12",
-    "exitAt": null,
+    "exitAt": "2026-11-16 20:27",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 3"
   },
   {
     "id": "sess_025",
@@ -343,11 +343,11 @@
     "floor": "b1",
     "slot": "A-14",
     "entryAt": "2026-11-16 19:13",
-    "exitAt": null,
+    "exitAt": "2026-11-16 22:18",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 80,
+    "exitGate": "ประตู 4"
   },
   {
     "id": "sess_026",
@@ -385,11 +385,11 @@
     "floor": "b1",
     "slot": "C-04",
     "entryAt": "2026-11-16 19:44",
-    "exitAt": null,
+    "exitAt": "2026-11-16 21:34",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 1"
   },
   {
     "id": "sess_029",
@@ -427,11 +427,11 @@
     "floor": "b1",
     "slot": "B-07",
     "entryAt": "2026-11-16 19:55",
-    "exitAt": null,
+    "exitAt": "2026-11-16 22:35",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 60,
+    "exitGate": "ประตู 2"
   },
   {
     "id": "sess_032",
@@ -441,11 +441,11 @@
     "floor": "b1",
     "slot": "D-13",
     "entryAt": "2026-11-16 19:55",
-    "exitAt": null,
+    "exitAt": "2026-11-16 21:25",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 3"
   },
   {
     "id": "sess_033",
@@ -455,11 +455,11 @@
     "floor": "b1",
     "slot": "A-04",
     "entryAt": "2026-11-16 19:56",
-    "exitAt": null,
+    "exitAt": "2026-11-16 22:06",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 60,
+    "exitGate": "ประตู 4"
   },
   {
     "id": "sess_034",
@@ -469,11 +469,11 @@
     "floor": "b1",
     "slot": "D-04",
     "entryAt": "2026-11-16 19:59",
-    "exitAt": null,
+    "exitAt": "2026-11-16 23:19",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 80,
+    "exitGate": "ประตู 1"
   },
   {
     "id": "sess_035",
@@ -497,11 +497,11 @@
     "floor": "b1",
     "slot": "C-11",
     "entryAt": "2026-11-16 20:12",
-    "exitAt": null,
+    "exitAt": "2026-11-16 21:52",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 2"
   },
   {
     "id": "sess_037",
@@ -567,11 +567,11 @@
     "floor": "b1",
     "slot": "A-10",
     "entryAt": "2026-11-16 20:37",
-    "exitAt": null,
+    "exitAt": "2026-11-16 23:07",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 60,
+    "exitGate": "ประตู 3"
   },
   {
     "id": "sess_042",
@@ -595,11 +595,11 @@
     "floor": "b1",
     "slot": "A-02",
     "entryAt": "2026-11-16 20:43",
-    "exitAt": null,
+    "exitAt": "2026-11-16 22:08",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 4"
   },
   {
     "id": "sess_044",
@@ -637,11 +637,11 @@
     "floor": "b1",
     "slot": "B-12",
     "entryAt": "2026-11-16 20:59",
-    "exitAt": null,
+    "exitAt": "2026-11-16 22:59",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 1"
   },
   {
     "id": "sess_047",
@@ -651,11 +651,11 @@
     "floor": "b1",
     "slot": "C-05",
     "entryAt": "2026-11-16 21:10",
-    "exitAt": null,
+    "exitAt": "2026-11-16 23:50",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 60,
+    "exitGate": "ประตู 2"
   },
   {
     "id": "sess_048",
@@ -665,11 +665,11 @@
     "floor": "b1",
     "slot": "B-10",
     "entryAt": "2026-11-16 21:19",
-    "exitAt": null,
+    "exitAt": "2026-11-16 23:04",
     "entryGate": "ประตู 1",
     "entryImage": null,
-    "fee": null,
-    "exitGate": null
+    "fee": 40,
+    "exitGate": "ประตู 3"
   },
   {
     "id": "sess_101",
