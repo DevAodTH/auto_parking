@@ -9,8 +9,8 @@ import type { Building } from "./floors";
 
 const keyOf = (buildingId: string, floorId: string, slotId: string) => `${buildingId}/${floorId}/${slotId}`;
 
-/** The building a parked car sits in: the one a Demo car recorded, else the first building with its floor. */
-function buildingOf(layout: readonly Building[], session: Session): string | undefined {
+/** The id of the building a car is in: the one a Demo car recorded, else the first building with its floor. */
+export function buildingIdOfSession(layout: readonly Building[], session: Session): string | undefined {
   if (session.demoParking) return session.demoParking.buildingId;
   return layout.find((building) => building.floors.some((floor) => floor.id === session.floor))?.id;
 }
@@ -24,7 +24,7 @@ export function parkedSlotKeys(layout: readonly Building[], sessions: readonly S
   const keys = new Set<string>();
   for (const session of sessions) {
     if (session.exitAt !== null || session.floor === null || session.slot === null) continue;
-    const building = buildingOf(layout, session);
+    const building = buildingIdOfSession(layout, session);
     if (building === undefined) continue;
     const key = keyOf(building, session.floor, session.slot);
     if (existing.has(key)) keys.add(key);

@@ -8,12 +8,15 @@
  * Demo นี้เป็นข้อมูลจำลอง ไม่เรียกกล้อง ไม้กั้น หรือ payment gateway จริง
  */
 import { THAI_PROVINCES } from "@/components/functions";
+import type { Building } from "@/db/floors/floors";
 import { pickDemoParkingSlot } from "@/db/floors/demo-parking-store";
+import { getLatestParkingLayout } from "@/db/floors/parking-layout-store";
 import { slotTypePreference } from "@/db/floors/demo-slot-match";
 import type { Payment } from "@/db/payments/payments";
 import { getFreshStoredPayments, recordMockPayment } from "@/db/payments/payments-store";
 import { GATES, VEHICLE_TYPES, type Session, type VehicleType } from "@/db/sessions/session-schema";
-import { amountDueAtExit, getStoredSettings } from "@/db/settings/settings";
+import { settingsForSession } from "@/db/settings/session-rate";
+import { amountDueAtExit, getStoredSettings, type Settings } from "@/db/settings/settings";
 import { formatPlate } from "@/utils/plate";
 import {
   createSession,
@@ -25,7 +28,7 @@ const pad = (value: number) => String(value).padStart(2, "0");
 
 /** ใช้ local getters: toISOString() จะเลื่อนเวลาของ datetime-local เป็น UTC */
 /** The field of a Kiosk Demo form that an error is about, so the form can mark it and move focus there. */
-export type DemoField = "plate" | "province" | "vehicleType" | "entryTime" | "exitSession" | "exitTime";
+export type DemoField = "plate" | "province" | "vehicleType" | "building" | "entryTime" | "exitSession" | "exitTime";
 
 /** An error with a message for the user and the field to point at. */
 export class DemoFormError extends Error {
@@ -61,18 +64,23 @@ export function saveDemoEntry(input: {
   plate: string;
   province: string;
   vehicleType: VehicleType;
+  /** The building to park in; the first building when left out. */
+  buildingId?: string;
   entryTime: string;
 }): SaveResult {
   const plate = formatPlate(input.plate);
   if (!plate) throw new DemoFormError("กรุณากรอกทะเบียนรถ", "plate");
   if (!THAI_PROVINCES.includes(input.province)) throw new DemoFormError("กรุณาเลือกจังหวัดจากรายการ", "province");
   if (!VEHICLE_TYPES.includes(input.vehicleType)) throw new DemoFormError("กรุณาเลือกประเภทรถ", "vehicleType");
+  const buildings = getLatestParkingLayout();
+  const buildingId = input.buildingId ?? buildings[0]?.id;
+  if (buildingId === undefined || !buildings.some((building) => building.id === buildingId)) throw new DemoFormError("กรุณาเลือกอาคารจากรายการ", "building");
   const entryAt = sessionTimeFromInput(input.entryTime);
   if (!entryAt) throw new DemoFormError("กรุณาระบุเวลาเข้าให้ถูกต้อง", "entryTime");
 
   // Refresh cache ก่อน createSession; store ตรวจ schema/timeline กับทั้ง runtime และ Customer seed
   getFreshStoredSessions();
-  const spot = pickDemoParkingSlot(slotTypePreference(input.vehicleType));
+  const spot = pickDemoParkingSlot(slotTypePreference(input.vehicleType), buildingId);
   let session: Session;
   try {
     session = createSession({
@@ -106,14 +114,15 @@ function openSession(sessionId: string): Session {
 
 /** ยอดที่ต้องจ่ายถ้ารถคันนี้ออกเวลา exitStamp ("YYYY-MM-DD HH:mm") จากรายการชำระและ Settings ที่ให้มา (ใช้ทั้งตอน render และตอนบันทึก) */
 export function amountDueFor(
-  session: Pick<Session, "id" | "entryAt">,
+  session: Session,
   payments: readonly Pick<Payment, "sessionId" | "paidAt">[],
-  settings: Parameters<typeof amountDueAtExit>[0]["settings"],
+  settings: Settings,
   exitStamp: string,
+  buildings: readonly Building[],
 ): number {
   const paidTimes = payments.filter((payment) => payment.sessionId === session.id).map((payment) => payment.paidAt).sort();
   const last = paidTimes[paidTimes.length - 1];
-  return amountDueAtExit({ entryAt: session.entryAt, exitAt: toDate(exitStamp), lastPaidAt: last ? toDate(last) : null, settings });
+  return amountDueAtExit({ entryAt: session.entryAt, exitAt: toDate(exitStamp), lastPaidAt: last ? toDate(last) : null, settings: settingsForSession(settings, session, buildings) });
 }
 
 /** ยอดที่ต้องจ่ายถ้ารถออกเวลานี้ นับรายการชำระล่าสุดจาก storage (รวมที่จ่ายจาก /pay ในอีกแท็บ) */
@@ -121,7 +130,7 @@ export function demoAmountDue(sessionId: string, exitTime: string): number {
   const current = openSession(sessionId);
   const exitStamp = sessionTimeFromInput(exitTime);
   if (!exitStamp) throw new DemoFormError("กรุณาระบุเวลาออกให้ถูกต้อง", "exitTime");
-  return amountDueFor(current, getFreshStoredPayments(), getStoredSettings(), exitStamp);
+  return amountDueFor(current, getFreshStoredPayments(), getStoredSettings(), exitStamp, getLatestParkingLayout());
 }
 
 /** ชำระจำลอง (QR) เต็มยอดที่ค้าง ณ เวลาออกที่เลือก ไม่ลง Audit Logs */

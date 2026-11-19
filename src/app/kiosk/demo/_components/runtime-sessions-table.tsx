@@ -4,13 +4,15 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { Card, CardBody, CardHeader } from "@/components/tailgrids/core/card";
 import { Pagination } from "@/components/tailgrids/core/pagination";
+import type { Building } from "@/db/floors/floors";
 import type { Session } from "@/db/sessions/session-schema";
+import { buildingNameOfSession } from "@/db/settings/session-rate";
 import { cn } from "@/utils/cn";
 import { formatInt } from "@/utils/format";
 
 const PAGE_SIZE = 10;
 
-export function RuntimeSessionsTable({ sessions }: { sessions: readonly Session[] }) {
+export function RuntimeSessionsTable({ sessions, buildings }: { sessions: readonly Session[]; buildings: readonly Building[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -31,7 +33,7 @@ export function RuntimeSessionsTable({ sessions }: { sessions: readonly Session[
             <table className="w-full text-left text-body text-fg">
               <caption className="sr-only">รายการรถ Runtime และสถานะการจอด</caption>
               <thead className="bg-subtle text-label text-fg-2">
-                <tr>{["ทะเบียนรถ", "จังหวัด", "ประเภทรถ", "ช่องจอด", "เวลาเข้า", "เวลาออก", "สถานะ"].map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-3 font-medium">{label}</th>)}</tr>
+                <tr>{["ทะเบียนรถ", "จังหวัด", "ประเภทรถ", "อาคาร", "ช่องจอด", "เวลาเข้า", "เวลาออก", "สถานะ"].map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-3 font-medium">{label}</th>)}</tr>
               </thead>
               <tbody>
                 {rows.map((session) => (
@@ -39,6 +41,7 @@ export function RuntimeSessionsTable({ sessions }: { sessions: readonly Session[
                     <th scope="row" className="whitespace-nowrap px-5 py-4 font-semibold tabular-nums">{session.plate}</th>
                     <td className="whitespace-nowrap px-5 py-4">{session.province}</td>
                     <td className="whitespace-nowrap px-5 py-4">{session.vehicleType ?? "ไม่ระบุ"}</td>
+                    <td className="whitespace-nowrap px-5 py-4">{buildingNameOfSession(session, buildings)}</td>
                     <td className="whitespace-nowrap px-5 py-4 tabular-nums">{session.slot ?? "ยังไม่ระบุ"}</td>
                     <td className="whitespace-nowrap px-5 py-4 tabular-nums">{session.entryAt}</td>
                     <td className={cn("whitespace-nowrap px-5 py-4 tabular-nums", session.exitAt === null && "text-fg-3")}>{session.exitAt ?? "ยังไม่ออก"}</td>
